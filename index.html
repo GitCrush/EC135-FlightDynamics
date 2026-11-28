@@ -3,16 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>EC135 Flight Dynamics — Helicopter Flight Simulator</title>
-<meta name="description" content="Realistic helicopter flight simulator in your browser. Learn to hover and fly the twin-engine EC135 step by step, with a tutor, a coach and a blade-element rotor model. Free, nothing to install.">
-<meta property="og:type" content="website">
-<meta property="og:title" content="EC135 Flight Dynamics — Helicopter Flight Simulator">
-<meta property="og:description" content="Realistic helicopter flight simulator in your browser. Learn to hover and fly the twin-engine EC135 step by step, with a tutor, a coach and a blade-element rotor model. Free, nothing to install.">
-<meta property="og:url" content="https://gitcrush.github.io/EC135-FlightDynamics/">
-<meta property="og:image" content="https://gitcrush.github.io/EC135-FlightDynamics/docs/screenshots/hospital-rooftop.png">
-<meta property="og:image:alt" content="EC135 hovering over a hospital rooftop pad">
-<meta name="twitter:card" content="summary_large_image">
-<link rel="canonical" href="https://gitcrush.github.io/EC135-FlightDynamics/">
+<title>EC135 Flight Dynamics — Helicopter Trainer</title>
 <style>
 :root{
   --void:#0d0c0a; --panel:#131210; --ink:#e8e2d6; --mute:#8a8274; --line:#6e675b;
@@ -69,6 +60,47 @@ select{width:100%}
 /* ---- (2.17.1) the menu: one window over the view, six tabs of cards; it pauses while open ---- */
 #menu{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(13,12,10,.6);z-index:9}
 #menu.open{display:flex}
+/* ---- (2.19.0) the controller mapping screen ---- */
+#padCfg{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(13,12,10,.72);z-index:12}
+#padCfg.open{display:flex}
+#padCfg .win{width:min(1160px,calc(100% - 20px));height:min(800px,calc(100% - 20px));background:var(--panel);border:1px solid #2e2924;border-top:2px solid var(--amber);display:flex;flex-direction:column;min-height:0}
+#padCfg .mhead{display:flex;gap:12px;align-items:baseline;padding:10px 14px;border-bottom:1px solid #2e2924}
+#padCfg .mhead b{font-size:15px;letter-spacing:.2em;text-transform:uppercase;color:var(--amber)}
+#padCfg .dev{flex:1;min-width:0;color:var(--mute);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#padCfg .pcbody{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+#padCfg .pccol{min-height:0;overflow:auto;padding:4px 14px 14px}
+#padCfg .pccol+.pccol{border-left:1px solid #2e2924}
+#padCfg h4{font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--amber);font-weight:400;margin:12px 0 6px;opacity:.85}
+#padCfg table{width:100%;border-collapse:collapse;font-size:12.5px}
+#padCfg td{padding:3px 6px;border-bottom:1px solid #221f1b;vertical-align:middle}
+#padCfg td.fn{white-space:nowrap}
+#padCfg td.src{color:var(--mute);font-size:11.5px}
+#padCfg td.src.warn{color:var(--hot)}
+#padCfg tr.busy td{background:#2a2110}
+#padCfg tr.busy td.src{color:var(--amber)}
+#padCfg .lv{display:block;width:80px;height:8px;background:#0d0c0a;position:relative}
+#padCfg .lv i{position:absolute;top:0;bottom:0;background:var(--ok)}
+#padCfg .lv u{position:absolute;top:-2px;bottom:-2px;left:50%;width:1px;background:var(--line)}
+#padCfg .dot{display:inline-block;width:11px;height:11px;border-radius:50%;border:1px solid var(--line)}
+#padCfg .dot.on{background:var(--ok);border-color:var(--ok)}
+#padCfg td.act{white-space:nowrap;text-align:right}
+#padCfg td.act button{padding:2px 7px;font-size:11.5px;margin-left:3px}
+#padCfg canvas{width:100%;max-width:520px;display:block;background:#0d0c0a}
+#padCfg .out{font-size:12.5px;line-height:1.6;margin-top:6px}
+#padCfg .out b{color:var(--amber);font-weight:400;display:inline-block;min-width:76px}
+#padCfg .opts{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--mute)}
+#padCfg .opts select{width:auto}
+#padCfg .opts input[type=range]{width:90px;accent-color:var(--amber);vertical-align:middle}
+#padCfg .raw{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:4px}
+#padCfg .raw span{font-size:10.5px;padding:3px 5px;border:1px solid #2e2924;color:var(--mute);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#padCfg .raw span.on{border-color:var(--ok);color:var(--ink)}
+#padCfg .raw .dv{grid-column:1/-1;font-size:11px;color:var(--amber);margin-top:4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#padCfg .note{font-size:11.5px;color:var(--mute);line-height:1.45;margin-top:10px}
+#padCfg .foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px;border-top:1px solid #2e2924}
+#padCfg .foot select{width:auto}
+#padCfg .foot .msg{flex:1;min-width:160px;color:var(--amber);font-size:12px}
+#padCfg .foot input{background:#0d0c0a;color:var(--ink);border:1px solid #2e2924;padding:5px 6px;font:11px ui-monospace,monospace;width:180px}
+@media (max-width:860px){#padCfg .pcbody{grid-template-columns:minmax(0,1fr)}#padCfg .pccol+.pccol{border-left:0;border-top:1px solid #2e2924}}
 #menu .win{width:min(940px,calc(100% - 32px));height:min(660px,calc(100% - 32px));background:var(--panel);border:1px solid #2e2924;border-top:2px solid var(--amber);display:flex;flex-direction:column;box-shadow:0 12px 40px rgba(0,0,0,.5)}
 #menu .mhead{display:flex;align-items:baseline;gap:14px;padding:14px 18px 0}
 #menu .mhead b{font-size:15px;letter-spacing:.2em;text-transform:uppercase;color:var(--amber)}
@@ -146,6 +178,14 @@ table.keys td:first-child{white-space:nowrap;color:var(--amber);width:1%;text-al
 #welcome #wLevel button{padding:7px 6px;font-size:13px}
 #welcome .lvln{font-size:12px;line-height:1.4;color:var(--mute);min-height:34px;margin:6px 0 14px}
 @media (max-width:820px){#hud{display:none}}
+/* (2.20.0) an extra window: the view only, a bar to aim it while the mouse moves */
+body.viewmode #hud,body.viewmode #menu,body.viewmode #menuTab,body.viewmode #apTab,body.viewmode #apMenu,body.viewmode #padCfg,body.viewmode #welcome{display:none!important}
+body.viewmode #stage{cursor:grab}
+#viewBar{position:absolute;left:50%;top:10px;transform:translateX(-50%);display:flex;align-items:center;gap:5px;padding:5px 8px;background:rgba(13,12,10,.84);border:1px solid #26221d;border-radius:4px;font-size:11px;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap;max-width:calc(100% - 20px);overflow:hidden}
+#viewBar.on{opacity:1;pointer-events:auto}
+#viewBar b{color:var(--amber);letter-spacing:.12em;text-transform:uppercase;font-size:10px;margin-right:4px}
+#viewBar button{padding:3px 7px;font-size:11px}#viewBar button.on{border-color:#49e36b}
+#viewBar .data{min-width:34px;text-align:center;color:var(--ink)}
 </style>
 </head>
 <body>
@@ -154,9 +194,29 @@ table.keys td:first-child{white-space:nowrap;color:var(--amber);width:1%;text-al
   <canvas id="ovl"></canvas>
   <div id="menu" role="dialog" aria-label="Menu">
     <div class="win">
-      <div class="mhead"><b>Menu</b><span class="ver">EC135 Flight Dynamics 2.17.3</span><span class="pz" id="menuPz">paused</span><button id="menuClose" title="Esc">Close <kbd>Esc</kbd></button></div>
+      <div class="mhead"><b>Menu</b><span class="ver">EC135 Flight Dynamics 2.21.0</span><span class="pz" id="menuPz">paused</span><button id="menuClose" title="Esc">Close <kbd>Esc</kbd></button></div>
       <nav id="menuTabs"></nav>
       <div id="menuBody"></div>
+    </div>
+  </div>
+  <div id="padCfg" role="dialog" aria-label="Controller mapping">
+    <div class="win">
+      <div class="mhead"><b>Controller</b><span class="dev" id="pcDev"></span><button id="pcClose" title="Esc">Done <kbd>Esc</kbd></button></div>
+      <div class="pcbody">
+        <div class="pccol" id="pcMap"></div>
+        <div class="pccol">
+          <h4>What the aircraft gets</h4>
+          <canvas id="pcCv" width="760" height="300"></canvas>
+          <div class="out" id="pcOut"></div>
+          <h4>Mappings in this browser</h4><div class="opts" id="pcProf"></div>
+          <p class="note">Every controller keeps its own mapping, under the name the browser gives it; the first time a controller is seen it gets one from the template that fits it. A stick, a throttle and pedals can share one mapping: assign their controls in it.</p>
+          <h4>Settings</h4><div class="opts" id="pcOpt"></div>
+          <h4>Every input of the controllers</h4><div class="raw" id="pcRaw"></div>
+          <p class="note">Assign: press its button, then move or press the control on the controller within 10 s (Esc stops). A control on two functions shows red. The pedals: the triggers (right minus left) and an axis, if one is assigned, add up. Nothing here flies the aircraft while this is open.</p>
+          <p class="note">A control that lights nothing here does not reach the browser: extra buttons such as the GameSir G7 Pro's L4 / R4 / L5 / R5 send nothing until they are given a button on the controller (hold M + the extra button until the Xbox light flashes, then press the button it should be). A trigger whose bar only jumps between empty and full is in hair-trigger mode or on its short trigger stop.</p>
+        </div>
+      </div>
+      <div class="foot"><select id="pcPreset" aria-label="Template"></select><button id="pcLoad" title="This controller’s mapping starts again from the template">Load template</button><button id="pcWiz">Set up step by step</button><span class="msg" id="pcMsg"></span></div>
     </div>
   </div>
   <div id="menuTab" title="Esc">Menu</div>
@@ -265,7 +325,7 @@ const wrapPi=a=>{a=(a+Math.PI)%(2*Math.PI);if(a<0)a+=2*Math.PI;return a-Math.PI;
 /* Deterministic PRNG (mulberry32): the harness needs identical turbulence
    between runs. */
 function makeRng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
-const APP_VERSION='2.17.3';   // (2.12.6) set by build.py from package.json
+const APP_VERSION='2.21.0';   // (2.12.6) set by build.py from package.json
 
 /* ═══════════════ ATMOSPHERE, WIND, TERRAIN ═══════════════ */
 /* ISA with a temperature offset (hot-and-high is a helicopter's main
@@ -1318,7 +1378,7 @@ const cfg={
   mass:2500, cgx:0.0, dT:0, qnh:1013,             // aircraft & atmosphere
   sas:true, attHold:true, hdgHold:true, hoverAssist:false, assistK:1, cycLaw:'auto',   // stability augmentation (training aids); assistK blends hover assist with the raw stick; cycLaw: above 45 kt rate command (2.13.1) or attitude command
   kbdCol:'metered', kbdPed:'heading', pedRate:25,            // keyboard pilot models; yaw rate per pedal key, °/s
-  mouse:true, mouseMode:'stick', mouseTravel:1600, mouseCurve:'linear', mouseButtons:'look', padDead:0.06, padCurve:'mild',   // px of mouse movement for full stick (real stick: 80 mm lateral, 108 mm longitudinal per side)
+  mouse:true, mouseMode:'stick', mouseTravel:1600, mouseCurve:'linear', mouseButtons:'look', padDead:0.06, padCurve:'mild', padCyc:'normal', padColSpd:'normal', padPed:'rate', padLook:'both',   // px of mouse movement for full stick (real stick: 80 mm lateral, 108 mm longitudinal per side)
   view:'cockpit', hud:true, rotorDisc:true, fpm:true, predict:true,predictT:'auto', sound:true,volume:70, cloud:0.4,tod:11,vis:12,apr:'off',
   engFail:'none',
   profile:'beginner', weather:'calm',   // (2.14) the setup's profile and weather preset ('custom' once a setting differs)
@@ -1817,7 +1877,7 @@ function sasApply(dt,raw){
     if(rc){
       const fold=(o,v)=>o*v<=0?0:Math.abs(v)<Math.abs(o)?v:o;SAS.rcL=fold(SAS.rcL||0,raw.lon);SAS.rcR=fold(SAS.rcR||0,raw.lat);   // the held stick at the switch folds back to the centre with the hand
       const dz=v=>Math.sign(v)*Math.max(0,Math.abs(v)-0.03)/0.97,uL=dz(raw.lon-SAS.rcL),uR=dz(raw.lat-SAS.rcR);
-      qC=-40*DEG*uL;pC=90*DEG*uR;   // stick forward = nose down; about the bare aircraft's rates (80 to 100°/s of roll at the stop)
+      const kR=raw.rcK||1;qC=-40*DEG*kR*uL;pC=90*DEG*kR*uR;   // (2.20.0) a gamepad (raw.rcK, setup 'Cyclic response'): 0.6 of it by default, 24°/s of pitch and 54°/s of roll at the stop   // stick forward = nose down; about the bare aircraft's rates (80 to 100°/s of roll at the stop)
       /* (2.16.6) The envelope (±26° of pitch, ±43° of bank): the reference slows over the last 8° before its
          limit and stops there, and the commanded rate is the reference's own, so the damping stops the
          aircraft with it. Until now the full rate was still fed forward at the limit: full stick held at
@@ -2042,7 +2102,7 @@ const wrapPi=a=>{a=(a+Math.PI)%(2*Math.PI);if(a<0)a+=2*Math.PI;return a-Math.PI;
 /* Deterministic PRNG (mulberry32): the harness needs identical turbulence
    between runs. */
 function makeRng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
-const APP_VERSION='2.17.3';   // (2.12.6) set by build.py from package.json
+const APP_VERSION='2.21.0';   // (2.12.6) set by build.py from package.json
 
 /* ═══════════════ ATMOSPHERE, WIND, TERRAIN ═══════════════ */
 /* ISA with a temperature offset (hot-and-high is a helicopter's main
@@ -3095,7 +3155,7 @@ const cfg={
   mass:2500, cgx:0.0, dT:0, qnh:1013,             // aircraft & atmosphere
   sas:true, attHold:true, hdgHold:true, hoverAssist:false, assistK:1, cycLaw:'auto',   // stability augmentation (training aids); assistK blends hover assist with the raw stick; cycLaw: above 45 kt rate command (2.13.1) or attitude command
   kbdCol:'metered', kbdPed:'heading', pedRate:25,            // keyboard pilot models; yaw rate per pedal key, °/s
-  mouse:true, mouseMode:'stick', mouseTravel:1600, mouseCurve:'linear', mouseButtons:'look', padDead:0.06, padCurve:'mild',   // px of mouse movement for full stick (real stick: 80 mm lateral, 108 mm longitudinal per side)
+  mouse:true, mouseMode:'stick', mouseTravel:1600, mouseCurve:'linear', mouseButtons:'look', padDead:0.06, padCurve:'mild', padCyc:'normal', padColSpd:'normal', padPed:'rate', padLook:'both',   // px of mouse movement for full stick (real stick: 80 mm lateral, 108 mm longitudinal per side)
   view:'cockpit', hud:true, rotorDisc:true, fpm:true, predict:true,predictT:'auto', sound:true,volume:70, cloud:0.4,tod:11,vis:12,apr:'off',
   engFail:'none',
   profile:'beginner', weather:'calm',   // (2.14) the setup's profile and weather preset ('custom' once a setting differs)
@@ -3594,7 +3654,7 @@ function sasApply(dt,raw){
     if(rc){
       const fold=(o,v)=>o*v<=0?0:Math.abs(v)<Math.abs(o)?v:o;SAS.rcL=fold(SAS.rcL||0,raw.lon);SAS.rcR=fold(SAS.rcR||0,raw.lat);   // the held stick at the switch folds back to the centre with the hand
       const dz=v=>Math.sign(v)*Math.max(0,Math.abs(v)-0.03)/0.97,uL=dz(raw.lon-SAS.rcL),uR=dz(raw.lat-SAS.rcR);
-      qC=-40*DEG*uL;pC=90*DEG*uR;   // stick forward = nose down; about the bare aircraft's rates (80 to 100°/s of roll at the stop)
+      const kR=raw.rcK||1;qC=-40*DEG*kR*uL;pC=90*DEG*kR*uR;   // (2.20.0) a gamepad (raw.rcK, setup 'Cyclic response'): 0.6 of it by default, 24°/s of pitch and 54°/s of roll at the stop   // stick forward = nose down; about the bare aircraft's rates (80 to 100°/s of roll at the stop)
       /* (2.16.6) The envelope (±26° of pitch, ±43° of bank): the reference slows over the last 8° before its
          limit and stops there, and the commanded rate is the reference's own, so the damping stops the
          aircraft with it. Until now the full rate was still fed forward at the limit: full stick held at
@@ -3798,7 +3858,7 @@ function afcsHandback(ch){const [phi,th,psi]=S.eul;
      gamepad   any axis of any connected device per function (cyclic
                lateral / longitudinal, pedals, collective as rate or as
                position), learned in the setup or from a preset; scaled
-               dead zone on sticks; triggers as collective up/down */
+               dead zone on sticks; (2.18.3) the triggers as the pedals (right minus left) */
 const DEV={keys:{},mouse:{x:0,y:0,on:false,down:false,armed:false,vx:0,vy:0},pad:null,padMap:'gamepad',lastPad:0,
            kbd:{col:0.45,ped:0,lon:0,lat:0,thRef:0,phiRef:0,psiRef:0},
            look:{on:false,yaw:0,pitch:0,yawT:0,pitchT:0,locked:false,ownLock:false,stage:null}};
@@ -3816,30 +3876,131 @@ function lookStop(){if(!DEV.look.on)return;DEV.look.on=false;
    throttle (position). Positive means: stick right, stick forward, right
    pedal, collective up. */
 const PAD_PRESETS={
-  gamepad:{lat:{d:0,a:2,inv:false},lon:{d:0,a:3,inv:true},ped:{d:0,a:0,inv:false},col:{d:0,a:1,inv:true,mode:'rate'},trig:true,
-    btn:{trim:{d:0,b:5},look:{d:0,b:4},beepU:{d:0,b:12},beepD:{d:0,b:13},beepL:{d:0,b:14},beepR:{d:0,b:15},pause:{d:0,b:9},reset:{d:0,b:8},apdemo:{d:0,b:3},view:{d:0,b:1},hover:{d:0,b:2}}},
+  /* (2.18.3) the gamepad: the right stick the cyclic, the left stick up and down the collective; (2.19.0) the triggers the pedals
+     (right minus left); (2.19.3) a press on the left stick (L3) looks around with the left stick (lookX / lookY: a click, on until
+     the next click; held, while held), the right stick flying on and the collective held meanwhile; LB and RB glance left and
+     right; A trims: a GameSir G7 Pro's L5 / R5 send nothing until they are given a button on the controller (M + L5 held until
+     the Xbox light flashes, then A; the same for R5) */
+  gamepad:{lat:{d:0,a:2,inv:false},lon:{d:0,a:3,inv:true},ped:null,pedR:{d:0,b:7},pedL:{d:0,b:6},col:{d:0,a:1,inv:true,mode:'rate'},lookX:{d:0,a:0,inv:false},lookY:{d:0,a:1,inv:true},trig:false,
+    btn:{trim:{d:0,b:0},look:{d:0,b:10},glanceL:{d:0,b:4},glanceR:{d:0,b:5},beepU:{d:0,b:12},beepD:{d:0,b:13},beepL:{d:0,b:14},beepR:{d:0,b:15},pause:{d:0,b:9},reset:{d:0,b:8},apdemo:{d:0,b:3},view:{d:0,b:1},hover:{d:0,b:2}}},
+  /* (2.18.5) Firefox on Linux calls some controllers 'standard' and still passes the driver's axes: a GameSir G7 Pro (3537-1022)
+     measured with 8 axes, the left stick on 0 and 1, 2 and 3 dead, the right stick on 4 and 5, the triggers on 6 and 7 (resting
+     at -1 once touched, before that 0) and as digital buttons 6 and 7 as well; the buttons where the standard puts them. Which
+     trigger axis is which side is checked by the trigger buttons at the first squeeze (pairB). */
+  'gamepad-ff':{lat:{d:0,a:4,inv:false},lon:{d:0,a:5,inv:true},ped:null,pedR:{d:0,a:7,rest:-1,full:1,pairB:7,pairAx:[6,7]},pedL:{d:0,a:6,rest:-1,full:1,pairB:6,pairAx:[6,7]},col:{d:0,a:1,inv:true,mode:'rate'},lookX:{d:0,a:0,inv:false},lookY:{d:0,a:1,inv:true},trig:false,
+    btn:{trim:{d:0,b:0},look:{d:0,b:10},glanceL:{d:0,b:4},glanceR:{d:0,b:5},beepU:{d:0,b:12},beepD:{d:0,b:13},beepL:{d:0,b:14},beepR:{d:0,b:15},pause:{d:0,b:9},reset:{d:0,b:8},apdemo:{d:0,b:3},view:{d:0,b:1},hover:{d:0,b:2}}},
+  /* (2.18.3) the same controller as Linux reports it without the standard layout (Firefox: an Xbox-type pad through the kernel's
+     driver): the right stick on axes 3 and 4, the triggers on axes 2 and 5 resting at -1, the D-pad on axes 6 and 7 */
+  'gamepad-raw':{lat:{d:0,a:3,inv:false},lon:{d:0,a:4,inv:true},ped:null,pedR:{d:0,a:5,rest:-1,full:1},pedL:{d:0,a:2,rest:-1,full:1},col:{d:0,a:1,inv:true,mode:'rate'},lookX:{d:0,a:0,inv:false},lookY:{d:0,a:1,inv:true},trig:false,
+    btn:{trim:{d:0,b:0},look:{d:0,b:9},glanceL:{d:0,b:4},glanceR:{d:0,b:5},beepU:{d:0,a:7,dir:-1},beepD:{d:0,a:7,dir:1},beepL:{d:0,a:6,dir:-1},beepR:{d:0,a:6,dir:1},pause:{d:0,b:7},reset:{d:0,b:6},apdemo:{d:0,b:3},view:{d:0,b:1},hover:{d:0,b:2}}},
   joystick:{lat:{d:0,a:0,inv:false},lon:{d:0,a:1,inv:true},ped:{d:0,a:2,inv:false},col:{d:0,a:3,inv:true,mode:'position'},trig:false,
     btn:{trim:{d:0,b:0},look:{d:0,b:1}}},
 };
+/* (2.21.0) These are templates now, not the mapping: every controller keeps a mapping of its own (a profile under the name the
+   browser gives it), made from the template that fits its layout the first time it is seen and changed on the mapping screen from
+   there; the gamepad templates are the standard layout and the forms Firefox and Linux report it in (measured on a GameSir G7 Pro),
+   'joystick' a long-travel stick with a twist grip and a throttle, 'empty' nothing assigned. A binding names its controller
+   (id) as well as its place in the browser's list (d), so a stick, a throttle and pedals plugged in another order still find their
+   own controls. The profile's kind, 'gamepad' (thumb sticks) or 'stick' (long travel), sets the cyclic's curve, lag and rate. */
+PAD_PRESETS.empty={lat:null,lon:null,ped:null,col:null,trig:false,btn:{}};
+const PAD_TPL={gamepad:'Gamepad · standard layout (Xbox, PlayStation, GameSir …)','gamepad-ff':'Gamepad · Firefox with 8 axes (e.g. GameSir G7 Pro)','gamepad-raw':'Gamepad · Linux without the standard layout',
+  joystick:'Joystick · stick, twist grip as pedals, throttle as collective',empty:'Empty · assign every function yourself'};
+function padTplKind(t){return t==='joystick'?'stick':'gamepad';}
+function padShort(id){return String(id||'').replace(/\s*\((?:STANDARD GAMEPAD\s*)?Vendor:.*$/i,'').replace(/^[0-9a-f]{4}-[0-9a-f]{4}-/i,'').trim()||String(id||'controller');}
 /* (2.17.0) The buttons, per function a device and a button (the standard mapping's numbers in the gamepad
    preset: RB trim, LB held look around, the D-pad the beep trim, Start pause, Back reset, Y the autopilot
    demonstration, X the hover assist, B the next view; the joystick: the trigger trims, the thumb button looks).
    'edge' acts once per press, 'hold' while held. Learned like the axes: press the button. */
-const PAD_BTN=[['trim','Trim (release)','edge'],['look','Look around (held, the stick turns the head)','hold'],['beepU','Beep trim forward','hold'],['beepD','Beep trim aft','hold'],
+const PAD_BTN=[['trim','Trim (release)','edge'],['glanceL','Glance left (held)','hold'],['glanceR','Glance right (held)','hold'],['approach','Approach view on / off (key 4)','edge'],['cockpit3d','3D cockpit / flat panel (key 5)','edge'],['look','Look around (a click: on / off; held: while held; the look stick pans the head)','hold'],['beepU','Beep trim forward','hold'],['beepD','Beep trim aft','hold'],
   ['beepL','Beep trim left','hold'],['beepR','Beep trim right','hold'],['pause','Pause','edge'],['reset','Reset','edge'],['apdemo','Autopilot demonstration','edge'],['view','Next view','edge'],['hover','Hover assist','edge']];
-const PAD={map:JSON.parse(JSON.stringify(PAD_PRESETS.gamepad)),learn:null,pads:[],blocked:false,colPosSeen:null};
-function padPreset(name){if(!PAD_PRESETS[name])return;PAD.map=JSON.parse(JSON.stringify(PAD_PRESETS[name]));PAD.colPosSeen=null;padSave();}
-function padSave(){try{localStorage.setItem('ec135fd.pad',JSON.stringify({map:PAD.map,dead:cfg.padDead,curve:cfg.padCurve,preset:DEV.padMap}));}catch(e){}}
-function padLoad(){try{const j=JSON.parse(localStorage.getItem('ec135fd.pad')||'null');if(j&&j.map){PAD.map=j.map;if(j.dead!==undefined)cfg.padDead=j.dead;if(j.curve)cfg.padCurve=j.curve;if(j.preset)DEV.padMap=j.preset;}}catch(e){}
-  if(!PAD.map.btn)PAD.map.btn=JSON.parse(JSON.stringify(PAD_PRESETS[DEV.padMap==='joystick'?'joystick':'gamepad'].btn));}   // (2.17.0) a mapping saved before the buttons gets the preset's
+const PAD={map:JSON.parse(JSON.stringify(PAD_PRESETS.gamepad)),prof:{},active:'default',learn:null,pads:[],blocked:false,colPosSeen:null,seen:{},known:{},wiz:null,pair:{},mv:{}};
+PAD.prof.default={name:'',kind:'gamepad',tpl:'gamepad',edited:false,map:PAD.map};   // (2.21.0) until a controller claims it
+function padProf(){return PAD.prof[PAD.active]||null;}
+function padKind(){const p=padProf();return p&&p.kind?p.kind:DEV.padMap==='joystick'?'stick':'gamepad';}
+// the controller a binding names: by its id (the one at the same place in the list first), else by its place
+function padDev(m){if(!m)return null;const ps=PAD.pads;if(m.id){let f=null;for(const p of ps)if(p&&p.connected&&p.id===m.id){if(p.index===m.d)return p;if(!f)f=p;}if(f)return f;if(ps.some(p=>p&&p.connected&&p.id))return null;}
+  const p=ps[m.d];return p&&p.connected?p:null;}
+function padIdAt(d){const p=PAD.pads[d];return p&&p.id?p.id:undefined;}
+// a template's bindings onto the profile's own controller (its name), where it is in the list now
+function padBind(pr){if(!pr||!pr.name)return;const g=PAD.pads.find(p=>p&&p.connected&&p.id===pr.name);if(!g)return;const set=m=>{if(m&&typeof m==='object'){m.id=g.id;if(typeof g.index==='number')m.d=g.index;}};
+  for(const k in pr.map){if(k==='btn'){for(const b in pr.map.btn)set(pr.map.btn[b]);}else set(pr.map[k]);}}
+function padUse(key){const pr=PAD.prof[key];if(!pr)return;PAD.active=key;PAD.map=pr.map;if(!PAD.map.btn)PAD.map.btn={};DEV.padMap=pr.edited?'custom':(pr.tpl||'custom');PAD.pair={};PAD.mv={};PAD.colPosSeen=null;padSave();}
+function padEdited(){DEV.padMap='custom';const p=padProf();if(p)p.edited=true;padSave();}
+function padProfOn(key){return !!key&&PAD.pads.some(p=>p&&p.connected&&p.id===key);}
+function padPreset(name){if(!PAD_PRESETS[name])return;PAD.map=JSON.parse(JSON.stringify(PAD_PRESETS[name]));PAD.colPosSeen=null;
+  const p=padProf();if(p){p.map=PAD.map;p.tpl=name;p.edited=false;p.kind=padTplKind(name);padBind(p);}DEV.padMap=name;padSave();}
+function padSave(){try{localStorage.setItem('ec135fd.pad',JSON.stringify({v:9,prof:PAD.prof,active:PAD.active,map:PAD.map,dead:cfg.padDead,curve:cfg.padCurve,cyc:cfg.padCyc,colSpd:cfg.padColSpd,ped:cfg.padPed,look:cfg.padLook,preset:DEV.padMap}));}catch(e){}}
+function padLoad(){try{const j=JSON.parse(localStorage.getItem('ec135fd.pad')||'null');
+  if(j&&(j.v||1)>=9&&j.prof&&typeof j.prof==='object'&&Object.keys(j.prof).length){   // (2.21.0) a mapping per controller
+    if(j.dead!==undefined)cfg.padDead=j.dead;if(j.curve)cfg.padCurve=j.curve;if(j.cyc)cfg.padCyc=j.cyc;if(j.colSpd)cfg.padColSpd=j.colSpd;if(j.ped)cfg.padPed=j.ped;if(j.look)cfg.padLook=j.look;
+    PAD.prof=j.prof;for(const k in PAD.prof){const pr=PAD.prof[k];if(!pr||!pr.map)delete PAD.prof[k];else{if(!pr.map.btn)pr.map.btn={};if(pr.kind!=='stick')pr.kind='gamepad';}}
+    const key=PAD.prof[j.active]?j.active:Object.keys(PAD.prof)[0];if(key){const pr=PAD.prof[key];PAD.active=key;PAD.map=pr.map;DEV.padMap=pr.edited?'custom':(pr.tpl||'custom');}}
+  else if(j&&j.map){PAD.map=j.map;if(j.dead!==undefined)cfg.padDead=j.dead;if(j.curve)cfg.padCurve=j.curve;if(j.cyc)cfg.padCyc=j.cyc;if(j.colSpd)cfg.padColSpd=j.colSpd;if(j.ped)cfg.padPed=j.ped;if(j.look)cfg.padLook=j.look;if(j.preset)DEV.padMap=j.preset;
+    if((j.v||1)<3&&DEV.padMap!=='joystick'){DEV.padMap='gamepad';PAD.map=JSON.parse(JSON.stringify(PAD_PRESETS.gamepad));}   // (2.18.5) and again: the pedals back on the stick
+    else if((j.v||1)<5&&DEV.padMap!=='joystick'){if(PAD_PRESETS[DEV.padMap])PAD.map=JSON.parse(JSON.stringify(PAD_PRESETS[DEV.padMap]));else{if(PAD.map.ped&&PAD.map.ped.a===0)PAD.map.ped=null;}}   // (2.19.0) the pedals off the left stick, R3 looks
+    if((j.v||1)<6&&DEV.padMap!=='joystick'){if(PAD_PRESETS[DEV.padMap])PAD.map=JSON.parse(JSON.stringify(PAD_PRESETS[DEV.padMap]));   // (2.19.1) LB looks, the stick clicks glance
+      else if(PAD.map.btn){const B=PAD.map.btn,used=b=>Object.keys(B).some(k=>B[k]&&B[k].b===b);
+        if(B.glanceL&&B.glanceL.b===17)B.glanceL=null;if(B.glanceR&&B.glanceR.b===18)B.glanceR=null;
+        if(B.look&&B.look.b===11){B.look=null;if(!used(4))B.look={d:0,b:4};}
+        if(!B.glanceL&&!used(10))B.glanceL={d:0,b:10};if(!B.glanceR&&!used(11))B.glanceR={d:0,b:11};}}
+    if((j.v||1)<7&&DEV.padMap!=='joystick'){if(PAD_PRESETS[DEV.padMap])PAD.map=JSON.parse(JSON.stringify(PAD_PRESETS[DEV.padMap]));   // (2.19.2) L3 looks, LB and A glance
+      else if(PAD.map.btn){const B=PAD.map.btn,is=(m,b)=>m&&m.b===b;if(is(B.look,4)&&is(B.glanceL,10)&&is(B.glanceR,11)){B.look={d:0,b:10};B.glanceL={d:0,b:4};B.glanceR={d:0,b:0};}}}
+    if((j.v||1)<8&&DEV.padMap!=='joystick'){DEV.padMap='gamepad';PAD.map=JSON.parse(JSON.stringify(PAD_PRESETS.gamepad));}}}catch(e){}   // (2.19.3) A trims, LB / RB glance, L3 looks with the left stick   // (2.18.3) a gamepad mapping from before (preset or learned): the new layout, the triggers are the pedals now
+  if(!PAD.map.btn)PAD.map.btn=JSON.parse(JSON.stringify(PAD_PRESETS[DEV.padMap==='joystick'?'joystick':'gamepad'].btn));
+  {const pr=PAD_PRESETS[DEV.padMap];if(pr&&pr.btn)for(const k in pr.btn)if(PAD.map.btn[k]===undefined)PAD.map.btn[k]=JSON.parse(JSON.stringify(pr.btn[k]));}
+  // (2.21.0) a mapping from before 2.21 (one for every controller): the first controller seen takes it as its own
+  {const pr=padProf();if(!pr||pr.map!==PAD.map){PAD.prof={default:{name:'',kind:DEV.padMap==='joystick'?'stick':'gamepad',tpl:PAD_PRESETS[DEV.padMap]?DEV.padMap:null,edited:DEV.padMap==='custom',map:PAD.map}};PAD.active='default';}}}   // (2.17.0) a mapping saved before the buttons gets the preset's; (2.18.6) a function added since: the preset's button
 function padPoll(){
   if(PAD.blocked||typeof navigator==='undefined'||!navigator.getGamepads){PAD.pads=[];return PAD.pads;}
   try{PAD.pads=Array.from(navigator.getGamepads()||[]);}
-  catch(e){PAD.blocked=true;PAD.pads=[];}   // embedded frames may forbid the Gamepad API: check once, then stay quiet
+  catch(e){PAD.blocked=true;PAD.pads=[];}
+  {const fw=typeof viewPadIn==='function'?viewPadIn():null;if(fw)PAD.pads=fw;}   // (2.20.0) from the extra window in front   // embedded frames may forbid the Gamepad API: check once, then stay quiet
+  /* (2.21.0) a controller unplugged is new again when it comes back; the mapping in use whose controller is gone gives way to the
+     mapping of one still there */
+  {const on={};for(const g of PAD.pads)if(g&&g.connected)on[g.index+'|'+g.id]=1;for(const k in PAD.known)if(!on[k])delete PAD.known[k];
+   if(PAD.active!=='default'&&!padProfOn(PAD.active)&&!PAD.learn&&!PAD.learnT&&!PAD.learnB&&!PAD.wiz){const g=PAD.pads.find(p=>p&&p.connected&&p.id&&PAD.prof[p.id]);if(g){padUse(g.id);dlNote(`Controller: ${padShort(g.id)} · its own mapping`);}
+     else{const n=PAD.pads.find(p=>p&&p.connected&&p.id&&!padAside(p.id));if(n){PAD.active='default';PAD.prof.default=null;delete PAD.prof.default;padNew(n);}}}}
+  for(const g of PAD.pads)if(g&&g.connected){const k=g.index+'|'+g.id;if(!PAD.known[k]){PAD.known[k]=true;padSeen(g);}   // (2.18.3) a new controller
+    /* (2.18.4) some systems report a trigger axis as 0 until it is first touched: both resting at -1 for 0.7 s after that, under the
+       standard preset on a pad without the standard layout, is the Linux layout */
+    if(g.index===0&&g.mapping==='standard'&&g.axes.length>=6&&(DEV.padMap==='gamepad'||DEV.padMap==='gamepad-ff')&&(PAD.active===g.id||PAD.active==='default')){const mv=PAD.mv;for(const a of [2,3,4,5])if(Math.abs(g.axes[a])>0.6)mv[a]=true;   // (2.18.5) which pair the thumb really moves
+      const pre=(mv[4]||mv[5])&&!mv[2]&&!mv[3]?'gamepad-ff':(mv[2]||mv[3])&&!mv[4]&&!mv[5]?'gamepad':null;
+      if(pre&&pre!==DEV.padMap){DEV.padMap=pre;padPreset(pre);dlNote('Gamepad: the right stick found on axes '+(pre==='gamepad'?'2/3':'4/5')+', mapping corrected');}}
+    if(DEV.padMap==='gamepad'&&(PAD.active===g.id||PAD.active==='default')&&g.mapping!=='standard'&&g.axes.length>=6&&g.axes[2]<-0.9&&g.axes[5]<-0.9){const now=performance.now();if(!PAD.rawT)PAD.rawT=now;else if(now-PAD.rawT>700){PAD.rawT=0;padAutoLayout(g);}}else PAD.rawT=0;}
   return PAD.pads;
 }
+/* (2.18.3) A source of 0..1: a button's value (the standard layout's triggers are analogue buttons), an axis from its rest to
+   its full travel (a trigger reported as an axis, resting at -1: it counts once seen at rest, some systems report 0 until it first
+   moves), or an axis as a button (dir: the D-pad as a hat). */
+function padSrc(m){if(!m)return 0;const p=padDev(m);if(!p)return 0;
+  if(m.b!==undefined){const b=p.buttons[m.b];return b?clamp(+b.value||0,0,1):0;}
+  if(m.pairB!==undefined&&m.pairAx){const pk=m.d+':'+m.pairB;let a=PAD.pair[pk];   // (2.18.5) the axis that rises with this trigger's button
+    if(a===undefined){const b=p.buttons[m.pairB];if(b&&(b.value>0.5||b.pressed)){const up=m.pairAx.filter(i=>p.axes[i]>0.2);if(up.length===1){a=PAD.pair[pk]=up[0];}}}
+    if(a!==undefined&&a!==m.a)m=Object.assign({},m,{a});}
+  const v=p.axes[m.a];if(v===undefined||v===null)return 0;if(m.dir)return v*m.dir>0.5?1:0;
+  const k=m.d+':'+m.a,full=m.full||1;if(v!==0)PAD.seen[k]=true;if(v<-0.9)(PAD.neg||(PAD.neg={}))[k]=true;   // seen: anything but the exact 0 of an axis not yet reported
+  const rest=(m.rest||0)>-0.5&&full>0&&PAD.neg&&PAD.neg[k]?-1:(m.rest||0);   // (2.18.5) learned at 0 before its first touch, it rests at -1
+  if(rest<-0.5&&!PAD.seen[k])return 0;
+  return clamp((v-rest)/(full-rest),0,1);}
+/* (2.19.0) What the controller gives, as the aircraft takes it (inputStep) and the mapping screen shows it: the cyclic and the pedal
+   axis through the dead zone and the curve, the triggers' difference, the collective's raw value. Whatever is assigned works: the
+   pedals by an axis and by the triggers add up. */
+function padSample(){const M=PAD.map;let lat=padAxis(M.lat,true)||0,lon=padAxis(M.lon,true)||0,ped=padAxis(M.ped,true)||0;const pedT=(M.pedR||M.pedL)?padTrig(M.pedR)-padTrig(M.pedL):0;
+  if(ped&&M.ped&&M.col&&M.ped.d===M.col.d&&Math.abs(M.ped.a-M.col.a)===1){const a=Math.abs(ped),dz=0.12;ped=a<dz?0:Math.sign(ped)*(a-dz)/(1-dz);}   // on the collective's stick: a wider dead band, the thumb pushing up drifts sideways
+  /* (2.17.0) the stick curve (setup): 'mild' (the default) expo 1.25, 'strong' 1.5, on the cyclic and the pedals; a thumb stick
+     has a few millimetres of travel, and around its centre the small corrections are most of the flying */
+  const pc=cfg.padCurve==='strong'?1.5:cfg.padCurve==='linear'?1:1.25,pex=v=>Math.sign(v)*Math.pow(Math.abs(v),pc);
+  /* (2.20.0) the thumb stick's cyclic: a cubic blend, (1-e)·x + e·x³ with e 0.6 ('mild') or 0.8 ('strong'). The power 1.25 left
+     half the travel 42 % of the command, and a thumb rarely moves less: 30 % of the travel is now 14 %, half 27 %, the stop the full
+     command. A joystick (long travel) keeps the power curve. */
+  const e=cfg.padCurve==='strong'?0.8:cfg.padCurve==='linear'?0:0.6,cx=padKind()==='stick'?pex:v=>(1-e)*v+e*v*v*v;
+  return {lat:cx(lat),lon:cx(lon),ped:pex(ped),pedT,cv:padAxis(M.col,!M.col||M.col.mode!=='position')};}
+// the yaw-rate demand (°/s, rate mode) or the pedal position the pedal inputs make
+function padPedOut(ped,pedT){const st=Math.sign(ped)*Math.pow(Math.abs(ped),1.3),tr=Math.sign(pedT)*Math.pow(Math.abs(pedT),1.6);
+  return cfg.padPed==='direct'||padKind()==='stick'?{pos:clamp(ped+tr*0.5,-1,1)}:{rate:clamp(st+tr,-1,1)*(cfg.pedRate||25)};}
+function padTrig(m){const u=padSrc(m);return u<0.04?0:(u-0.04)/0.96;}   // a small dead band: a trigger at rest is not quite 0
 function padAxis(m,stick){
-  if(!m)return null;const p=PAD.pads[m.d];if(!p||!p.connected)return null;let v=p.axes[m.a];if(v===undefined||v===null)return null;
+  if(!m)return null;const p=padDev(m);if(!p)return null;let v=p.axes[m.a];if(v===undefined||v===null)return null;
   if(m.inv)v=-v;
   if(stick){const dz=cfg.padDead||0;const a=Math.abs(v);v=a<dz?0:Math.sign(v)*(a-dz)/(1-dz);}   // scaled dead zone: no step at its edge
   return clamp(v,-1,1);
@@ -3851,23 +4012,81 @@ function padLearnStart(f){padPoll();PAD.learn={f,base:PAD.pads.map(p=>p&&p.conne
 function padLearnStep(dt){
   const L=PAD.learn;if(!L)return;L.t+=dt;if(L.t>10){PAD.learn=null;return;}
   let best=null;PAD.pads.forEach((p,d)=>{if(!p||!p.connected||!L.base[d])return;p.axes.forEach((v,a)=>{const dv=v-(L.base[d][a]||0);if(!best||Math.abs(dv)>Math.abs(best.dv))best={d,a,dv,base:L.base[d][a]||0};});});
-  if(best&&Math.abs(best.dv)>0.5){const m={d:best.d,a:best.a,inv:best.dv<0};if(L.f==='col')m.mode=Math.abs(best.base)>0.5?'position':'rate';
-    PAD.map[L.f]=m;PAD.learn=null;DEV.padMap='custom';PAD.colPosSeen=null;padSave();}
+  // (2.18.3) the axis has to go out towards an end: a stick let go back to the centre is not a movement
+  if(best&&Math.abs(best.dv)>0.5&&Math.abs(best.base+best.dv)>0.5){const m={d:best.d,a:best.a,inv:best.dv<0,id:padIdAt(best.d)};if(L.f==='col')m.mode=Math.abs(best.base)>0.5?'position':'rate';
+    PAD.map[L.f]=m;PAD.learn=null;PAD.colPosSeen=null;padEdited();}
 }
-function padBtnOn(f){const m=PAD.map.btn&&PAD.map.btn[f];if(!m)return false;const p=PAD.pads[m.d];const b=p&&p.connected&&p.buttons[m.b];return !!b&&b.value>0.5;}
-function padBtnAct(f){if(f==='trim')trimKey();else if(f==='pause')UI.paused=!UI.paused;else if(f==='reset')keyAction('KeyR');else if(f==='apdemo')keyAction('KeyV');else if(f==='hover')keyAction('KeyH');
+function padBtnOn(f){const m=PAD.map.btn&&PAD.map.btn[f];if(!m)return false;if(m.b===undefined)return padSrc(m)>0.5;const p=padDev(m);const b=p&&p.buttons[m.b];return !!b&&b.value>0.5;}
+function padBtnAct(f){if(f==='trim')trimKey();else if(f==='approach')keyAction('Digit4');else if(f==='cockpit3d')keyAction('Digit5');else if(f==='pause')UI.paused=!UI.paused;else if(f==='reset')keyAction('KeyR');else if(f==='apdemo')keyAction('KeyV');else if(f==='hover')keyAction('KeyH');
   else if(f==='view'){const v=['cockpit','chase','tower'];setView(v[(v.indexOf(cfg.view)+1)%v.length]);}}
 /* Each frame from the main loop, also while paused (the pause button has to come back) */
 function padButtonsStep(dt){
+  if(UI.paused||UI.freeze){if(PAD.learn)padLearnStep(dt);if(PAD.learnT)padLearnTStep(dt);}   // (2.18.3) the menu pauses: learning has to go on there
+  else if(PAD.learnT)padLearnTStep(dt);
+  if(PAD.wiz)padWizStep(dt);
   if(PAD.learnB){padLearnBStep(dt);return;}
+  if(PAD.learnT)return;
   if(PAD.learn||!PAD.pads.some(p=>p&&p.connected))return;
   const st=PAD.bst||(PAD.bst={});
+  if(PC.open){for(const [f] of PAD_BTN)st[f]=padBtnOn(f);return;}   // (2.19.0) the mapping screen open: the buttons only show
   for(const [f,,kind] of PAD_BTN){const on=padBtnOn(f),was=!!st[f];st[f]=on;
     if(kind==='edge'&&on&&!was)padBtnAct(f);
-    if(f==='look'){if(on&&!was&&!DEV.look.on){DEV.look.pad=true;lookStart();}else if(!on&&was&&DEV.look.pad){DEV.look.pad=false;lookStop();}}}}
-function padLearnBStart(f){padPoll();PAD.learn=null;PAD.learnB={f,base:PAD.pads.map(p=>p&&p.connected?p.buttons.map(b=>b.value>0.5):null),t:0};}
+    if(f==='look'){const L=DEV.look;
+      if(on&&!was){if(L.on&&L.pad&&L.padToggled){L.pad=false;L.padToggled=false;lookStop();}else if(!L.on){L.pad=true;L.padToggled=false;PAD.lookT0=performance.now();lookStart();}}
+      else if(!on&&was&&L.pad&&!L.padToggled){if(cfg.padLook!=='hold'&&performance.now()-(PAD.lookT0||0)<350)L.padToggled=true;else{L.pad=false;lookStop();}}}}}   // (2.19.0) a short click: on until the next click; held longer: while held
+/* (2.18.3) Learning a pedal trigger: the button whose value rises past half, or the axis that moves half its range (its rest kept) */
+function padLearnTStart(f){padPoll();PAD.learn=null;PAD.learnB=null;PAD.learnT={f,ax:PAD.pads.map(p=>p&&p.connected?p.axes.slice():null),bt:PAD.pads.map(p=>p&&p.connected?p.buttons.map(b=>+b.value||0):null),t:0};}
+function padLearnTStep(dt){const L=PAD.learnT;if(!L)return;L.t+=dt;if(L.t>10){PAD.learnT=null;return;}let got=null;
+  PAD.pads.forEach((p,d)=>{if(got||!p||!p.connected||!L.bt[d])return;p.buttons.forEach((b,i)=>{if(!got&&(+b.value||0)>0.5&&(L.bt[d][i]||0)<0.2)got={d,b:i};});
+    if(!got)p.axes.forEach((v,a)=>{const b0=L.ax[d][a]||0;if(!got&&Math.abs(v-b0)>0.5&&Math.abs(v)>0.5)got={d,a,rest:b0<-0.5?-1:Math.round(b0*100)/100,full:v>b0?1:-1};});});
+  if(got){got.id=padIdAt(got.d);PAD.map[L.f]=got;PAD.map.trig=false;PAD.learnT=null;padEdited();}}
+function padLearnBStart(f){padPoll();PAD.learn=null;PAD.learnT=null;PAD.learnB={f,base:PAD.pads.map(p=>p&&p.connected?p.buttons.map(b=>b.value>0.5):null),t:0};}
 function padLearnBStep(dt){const L=PAD.learnB;L.t+=dt;if(L.t>10){PAD.learnB=null;return;}
-  PAD.pads.forEach((p,d)=>{if(!PAD.learnB||!p||!p.connected||!L.base[d])return;p.buttons.forEach((b,i)=>{if(PAD.learnB&&b.value>0.5&&!L.base[d][i]){PAD.map.btn[L.f]={d,b:i};PAD.learnB=null;PAD.bst=PAD.bst||{};PAD.bst[L.f]=true;DEV.padMap='custom';padSave();}});});}
+  PAD.pads.forEach((p,d)=>{if(!PAD.learnB||!p||!p.connected||!L.base[d])return;p.buttons.forEach((b,i)=>{if(PAD.learnB&&b.value>0.5&&!L.base[d][i]){if(!PAD.map.btn)PAD.map.btn={};PAD.map.btn[L.f]={d,b:i,id:padIdAt(d)};PAD.learnB=null;PAD.bst=PAD.bst||{};PAD.bst[L.f]=true;padEdited();}});});}
+/* (2.18.3) Setting up step by step: each function learned in turn (the right stick, the collective, the two triggers, trim and
+   look); a step not answered within 10 s is skipped and keeps what it had */
+function padWizSteps(){return padKind()==='stick'?PAD_WIZ_STICK:PAD_WIZ.filter(s=>s[0]!=='ped');}   // (2.19.0) the pedals by the triggers; an axis for them can be assigned on the mapping screen
+const PAD_WIZ=[['lat','ax','Move the RIGHT stick to the right'],['lon','ax','Push the RIGHT stick forward'],['col','ax','Push the LEFT stick up (collective)'],['ped','ax','Push the LEFT stick to the right (right pedal)'],
+  ['pedR','tr','Squeeze the RIGHT trigger (right pedal)'],['pedL','tr','Squeeze the LEFT trigger (left pedal)'],['trim','bt','Press the trim button (A by default)'],['look','bt','Press the look-around button (press the left stick)'],['glanceL','bt','Press the button for a glance to the left (LB)'],['glanceR','bt','Press the button for a glance to the right (RB)']];
+// (2.21.0) a long-travel stick: the pedals on an axis (rudder pedals or the twist grip), the collective on the throttle
+const PAD_WIZ_STICK=[['lat','ax','Move the stick to the right'],['lon','ax','Push the stick forward'],['col','ax','Move the collective (the throttle lever) up / forward'],['ped','ax','Push the right pedal (or twist the stick to the right)'],
+  ['trim','bt','Press the trim button (the trigger, say)'],['look','bt','Press the look-around button'],['glanceL','bt','Press the button for a glance to the left'],['glanceR','bt','Press the button for a glance to the right']];
+function padWizStart(){padPoll();PAD.learn=PAD.learnT=PAD.learnB=null;PAD.wiz={i:0,steps:padWizSteps(),pending:true,qT:0,rest:PAD.pads.map(p=>p&&p.connected?p.axes.slice():null)};}
+/* the control just learned let go for 0.3 s before the next step listens (2.18.5: only that one: Firefox reports a trigger axis as 0
+   until it is first touched and at -1 after, so 'everything back where it was' never came) */
+function padQuiet(){const W=PAD.wiz,L=W.last;if(!L)return PAD.pads.every(p=>!p||!p.connected||p.buttons.every(b=>(+b.value||0)<0.2));const p=PAD.pads[L.d];if(!p||!p.connected)return true;
+  if(L.b!==undefined){const b=p.buttons[L.b];return !b||((+b.value||0)<0.2&&!b.pressed);}
+  const v=p.axes[L.a],r=(W.rest[L.d]||[])[L.a]||0;return Math.abs(v-r)<0.3||(L.trig&&v<=-0.95);}
+function padWizStep(dt){const W=PAD.wiz;if(!W)return;
+  if(W.pending){W.qT=padQuiet()?W.qT+dt:0;if(W.qT>=0.3){W.pending=false;const [f,kind]=W.steps[W.i];if(kind==='ax')padLearnStart(f);else if(kind==='tr')padLearnTStart(f);else padLearnBStart(f);}return;}
+  if(!PAD.learn&&!PAD.learnT&&!PAD.learnB){const [f0,k0]=W.steps[W.i],m0=k0==='bt'?(PAD.map.btn||{})[f0]:PAD.map[f0];W.last=m0?Object.assign({trig:k0==='tr'},m0):null;W.i++;if(W.i>=W.steps.length){PAD.wiz=null;dlNote('Controller set up: try it in the air, Menu › Controls shows what each control gives');return;}W.pending=true;W.qT=0;}}
+/* (2.21.0) A controller seen for the first time on this page: its own mapping if it has one (unless the one flying is plugged in
+   too); the single mapping from before 2.21 goes to the first controller seen; a controller that only adds to the one flying (a
+   throttle, pedals) changes nothing, its controls can be assigned; any other gets a mapping from the template that fits it. */
+function padSeen(g){const P=PAD.prof,cur=P[PAD.active];if(!g.id){padAutoLayout(g);return;}   // nameless: the mapping in use
+  if(P[g.id]){if(PAD.active!==g.id&&!(PAD.active!=='default'&&padProfOn(PAD.active))){padUse(g.id);dlNote(`Controller: ${padShort(g.id)} · its own mapping`);}else if(PAD.active===g.id)padAutoLayout(g);return;}
+  if(padAside(g.id)){dlNote(`Controller connected: ${padShort(g.id)} · its controls can be assigned in the controller mapping`);return;}   // pedals, a throttle: beside a stick, never its own
+  if(PAD.active==='default'&&cur){delete P.default;P[g.id]=cur;cur.name=g.id;PAD.active=g.id;if(!cur.edited)padBind(cur);padSave();padAutoLayout(g);return;}
+  if(cur&&padProfOn(PAD.active)){dlNote(`Controller connected: ${padShort(g.id)} · its controls can be assigned in the controller mapping`);return;}
+  padNew(g);}
+// a mapping of its own for a controller, from the template its layout and name suggest
+function padNew(g){const tpl=padGuess(g);PAD.prof[g.id]={name:g.id,kind:padTplKind(tpl),tpl,edited:false,map:JSON.parse(JSON.stringify(PAD_PRESETS[tpl]))};padUse(g.id);padBind(PAD.prof[g.id]);padSave();padAutoLayout(g);}
+/* a controller that goes beside a stick: pedals or a throttle by its name, or one whose controls another controller's mapping
+   uses */
+function padUses(pr,id){const M=pr&&pr.map;if(!M)return false;for(const k in M){if(k==='btn'){for(const b in M.btn)if(M.btn[b]&&M.btn[b].id===id)return true;}else if(M[k]&&M[k].id===id)return true;}return false;}
+function padAside(id){return /pedal|rudder|throttle|crosswind|quadrant|\btpr\b|tfrp|twcs/i.test(String(id))||Object.keys(PAD.prof).some(k=>k!==id&&padUses(PAD.prof[k],id));}
+// the template a controller's layout and name suggest
+function padGuess(g){const n=String(g.id||'').toLowerCase();
+  if(g.mapping==='standard')return g.axes.length>=6?'gamepad-ff':'gamepad';
+  if(/joystick|flight|stick|hotas|throttle|t\.?16000|t\.?flight|x5[256]|extreme 3d|warthog|saitek|vkb|virpil|winwing|thrustmaster|ch products|sidewinder|cyborg/.test(n))return 'joystick';
+  if(g.axes.length>=6&&g.axes[2]<-0.5&&g.axes[5]<-0.5)return 'gamepad-raw';
+  return 'gamepad';}
+/* (2.18.3) A controller seen for the first time: under the gamepad presets the one that fits its layout, and a word on the
+   sidebar's line what it does or that it wants setting up */
+function padAutoLayout(g){if(!g||(DEV.padMap!=='gamepad'&&DEV.padMap!=='gamepad-raw'&&DEV.padMap!=='gamepad-ff')){if(g)dlNote(`Controller: ${padShort(g.id)} · `+(DEV.padMap==='custom'?'its own mapping':DEV.padMap==='joystick'?'joystick template: check it in Menu › Controls › Controller mapping':'nothing assigned yet: Menu › Controls › Controller mapping'));return;}
+  let pre=null;if(g.mapping==='standard')pre=g.axes.length>=6?'gamepad-ff':'gamepad';else if(g.axes.length>=6&&g.axes[2]<-0.5&&g.axes[5]<-0.5)pre='gamepad-raw';   // (2.18.5) a 'standard' with more than 4 axes: Firefox passing the driver's on
+  if(pre){if(DEV.padMap!==pre){DEV.padMap=pre;padPreset(pre);}dlNote('Gamepad: right stick cyclic · left stick collective · triggers pedals · A trim · press the left stick: look around with it · LB / RB glance');}
+  else dlNote('Controller without the standard layout: Menu › Controls › Controller mapping › “Set up step by step”');}
 /* (2.13.3) The stick wants the mouse's own movement: with the system's pointer acceleration a quick move out and a
    slow one back do not meet, and the stick creeps. Chrome passes the raw movement where it can (unadjustedMovement:
    Windows, macOS, ChromeOS; web.dev "Disable mouse acceleration"); elsewhere, or if it refuses, the plain lock, and
@@ -3925,7 +4144,7 @@ function inputInit(stage){
     const px=e.deltaY*(e.deltaMode===1?33:e.deltaMode===2?400:1),n=clamp(px/100,-3,3),now=performance.now(),W=DEV.wh||(DEV.wh={t:now,r:0});
     W.r=W.r*Math.exp(-Math.max(0,now-W.t)/250)+Math.abs(n);W.t=now;
     DEV.kbd.col=clamp(DEV.kbd.col-n*0.004*clamp(1+(W.r-2)/2,1,4),0,1);DEV.wheel=true;e.preventDefault();},{passive:false});
-  window.addEventListener('gamepadconnected',e=>{DEV.pad=e.gamepad.index;PAD.connectedT=performance.now();});
+  window.addEventListener('gamepadconnected',e=>{DEV.pad=e.gamepad.index;PAD.connectedT=performance.now();padPoll();});   // (2.18.3) padPoll sees it new and says what it does
   padLoad();
 }
 /* (2.16) The engines by hand: Shift+1 and Shift+2 move an engine's main switch one step (OFF - IDLE - FLIGHT,
@@ -3950,7 +4169,7 @@ function keyAction(code){
   const shift=DEV.keys.ShiftLeft||DEV.keys.ShiftRight;
   if(shift&&(code==='Digit1'||code==='Digit2')){engKey(code==='Digit1'?0:1);return;}
   if(shift&&code==='KeyB'){const on=!S.eng.brake,why=engBrake(S.eng,on,S.NR);engNote(why?`Rotor brake: ${ENG_WHY[why]}`:on?'Rotor brake ON':'Rotor brake off',why?'#ffb300':undefined);return;}
-  const map={KeyL:()=>replayStart(),KeyV:()=>apDemoToggle(),KeyU:()=>afcsToggle('alt'),KeyI:()=>afcsToggle(S.ias>40*KT?'ias':'hov'),KeyO:()=>afcsToggle('hdg'),KeyJ:()=>apMenuToggle(),Escape:()=>{if(UI.apMenu)apMenuShow(false);else menuToggle();},KeyK:()=>coachCycle(),Slash:()=>{UI.showKeys=!UI.showKeys;},F1:()=>{UI.showKeys=!UI.showKeys;},KeyR:()=>{const k=cfg.resetKind||'pad';if(k.startsWith('ex:'))startExercise(k.slice(3));else uiReset(k);},Digit1:()=>setView('cockpit'),Digit2:()=>setView('chase'),Digit3:()=>setView('tower'),Digit4:()=>{cfg.apr=cfg.apr==='on'?'off':'on';APR.ack=true;APR.fpsCmp={t:performance.now(),f0:UI.fps||0,on:cfg.apr==='on'};uiSync();dlNote('Approach view '+(cfg.apr==='on'?(cfg.aprChin?'on: the gaze lowers, the chin windows come into view (4: back)':'on: the gaze lowers 15° (4: back)'):'off'));},
+  const map={KeyL:()=>replayStart(),KeyV:()=>apDemoToggle(),KeyU:()=>afcsToggle('alt'),KeyI:()=>afcsToggle(S.ias>40*KT?'ias':'hov'),KeyO:()=>afcsToggle('hdg'),KeyJ:()=>apMenuToggle(),Escape:()=>{if(UI.apMenu)apMenuShow(false);else menuToggle();},KeyK:()=>coachCycle(),Slash:()=>{UI.showKeys=!UI.showKeys;},F1:()=>{UI.showKeys=!UI.showKeys;},KeyR:()=>{const k=cfg.resetKind||'pad';if(k.startsWith('ex:'))startExercise(k.slice(3));else uiReset(k);},Digit1:()=>setView('cockpit'),Digit2:()=>setView('chase'),Digit3:()=>setView('tower'),Digit5:()=>{cfg.panel3d=!cfg.panel3d;if(cfg.view!=='cockpit')setView('cockpit');dlNote(cfg.panel3d?'3D cockpit (trial) · 5 back to the flat panel':'Flat panel · 5 for the 3D cockpit');if(typeof uiSync==='function')uiSync();},Digit4:()=>{cfg.apr=cfg.apr==='on'?'off':'on';APR.ack=true;APR.fpsCmp={t:performance.now(),f0:UI.fps||0,on:cfg.apr==='on'};uiSync();dlNote('Approach view '+(cfg.apr==='on'?(cfg.aprChin?'on: the gaze lowers, the chin windows come into view (4: back)':'on: the gaze lowers 15° (4: back)'):'off'));},
     KeyZ:()=>{if(DEV.keys.ShiftLeft||DEV.keys.ShiftRight){if(HT.on)htStop();else htStart();dlNote(HT.on?'Head tracking off':'Head tracking: starting the webcam…');}else if(HT.on){htCentre();dlNote('Head tracking: centred');}},   // (2.13) Shift+Z head tracking on/off, Z centres it
     KeyT:()=>trimKey(),
     KeyY:()=>trimClear(),
@@ -3971,18 +4190,27 @@ function inputStep(dt){
   const [phi,th,psi]=S.eul;
   // ---- gamepad(s), through the learned or preset mapping
   padPoll();padLearnStep(dt);
-  let gLon=0,gLat=0,gPed=0,gColRate=0,gColPos=null,padActive=false;
+  let gLon=0,gLat=0,gPed=0,gPedT=0,gColRate=0,gColPos=null,padActive=false;
   if(PAD.pads.some(p=>p&&p.connected)&&!PAD.learn){
-    const M=PAD.map;gLat=padAxis(M.lat,true)||0;gLon=padAxis(M.lon,true)||0;gPed=padAxis(M.ped,true)||0;
-    /* (2.17.0) the stick curve (setup): 'mild' (the default) expo 1.25, 'strong' 1.5, on the cyclic and the pedals; a thumb stick
-       has a few millimetres of travel, and around its centre the small corrections are most of the flying */
-    {const pc=cfg.padCurve==='strong'?1.5:cfg.padCurve==='linear'?1:1.25,pex=v=>Math.sign(v)*Math.pow(Math.abs(v),pc);gLat=pex(gLat);gLon=pex(gLon);gPed=pex(gPed);}
-    if(DEV.look.on&&DEV.look.pad){DEV.look.yawT=gLat*2.4;DEV.look.pitchT=clamp(gLon*0.9,-1,1.2);gLat=0;gLon=0;}   // (2.17.0) the look button held: the cyclic stick turns the head, the stick input is centred (a spring stick let go)
-    const cv=padAxis(M.col,!M.col||M.col.mode!=='position');
+    const M=PAD.map,G=padSample();gLat=G.lat;gLon=G.lon;gPed=G.ped;gPedT=G.pedT;
+    /* (2.19.0) looking around with the controller as with the right mouse button: the cyclic stick pans the head (its deflection the
+       speed, up to 160°/s across and 90°/s up and down), the head stays where it was panned to until the look ends; the stick input is
+       centred meanwhile (a spring stick let go: the attitude is held) */
+    let cv=G.cv;
+    /* (2.19.3) with a look stick mapped (lookX / lookY, the left one by default) that stick pans the head and the cyclic flies on;
+       what else sits on it (the collective) holds meanwhile; without one the cyclic stick pans as before */
+    if(DEV.look.on&&DEV.look.pad){const q=v=>Math.sign(v)*v*v,lx=padAxis(M.lookX,true),ly=padAxis(M.lookY,true),own=lx!==null||ly!==null;
+      DEV.look.yawT=clamp((DEV.look.yawT||0)+q(own?lx||0:gLat)*2.8*dt,-2.6,2.6);DEV.look.pitchT=clamp((DEV.look.pitchT||0)+q(own?ly||0:gLon)*1.6*dt,-1,1.2);
+      if(!own){gLat=0;gLon=0;}
+      else{const on=m=>m&&[M.lookX,M.lookY].some(l=>l&&l.d===m.d&&l.a===m.a);if(on(M.col)&&M.col.mode!=='position')cv=0;if(on(M.ped))gPed=0;if(on(M.lat)||on(M.lon)){gLat=0;gLon=0;}}}
+    /* (2.20.0) a hand on a cyclic has mass, a thumb flicks the stick across in 20 ms: the gamepad's cyclic follows through a lag of
+       0.1 s (not a joystick's), so a flick of the thumb is not a full-stick step into the attitude loop */
+    if(padKind()!=='stick'){const F=PAD.cf||(PAD.cf={lat:0,lon:0}),a=1-Math.exp(-dt/0.1);F.lat+=(gLat-F.lat)*a;F.lon+=(gLon-F.lon)*a;
+      if(Math.abs(F.lat)<0.004&&!gLat)F.lat=0;if(Math.abs(F.lon)<0.004&&!gLon)F.lon=0;gLat=F.lat;gLon=F.lon;}
     if(cv!==null){if(M.col&&M.col.mode==='position'){const pos=clamp((cv+1)/2,0,1);if(PAD.colPosSeen===null)PAD.colPosSeen=pos;if(Math.abs(pos-PAD.colPosSeen)>0.02)PAD.colPosSeen=-1;if(PAD.colPosSeen===-1)gColPos=pos;}   // a slider takes over once it has been moved
-      else gColRate=cv;}
-    if(M.trig){const p=PAD.pads[M.lat?M.lat.d:0];const bt=p&&p.buttons;if(bt){const up=bt[7]?bt[7].value:0,dn=bt[6]?bt[6].value:0;if(up>0.05)gColRate+=up;if(dn>0.05)gColRate-=dn;}}
-    padActive=Math.abs(gLon)+Math.abs(gLat)+Math.abs(gPed)+Math.abs(gColRate)>0.02||gColPos!==null;
+      else{const k=cfg.padColSpd==='slow'?0.2:cfg.padColSpd==='fast'?0.6:0.36;gColRate=Math.sign(cv)*cv*cv*k;}}   // (2.18.3) a thumb stick has a few millimetres: squared and a third of the keys' rate, full stick 10 %/s, half 2.5 %/s (about 300 fpm a second)
+    if(M.trig){const p=padDev(M.lat)||PAD.pads[0];const bt=p&&p.buttons;if(bt){const up=bt[7]?bt[7].value:0,dn=bt[6]?bt[6].value:0;if(up>0.05)gColRate+=up;if(dn>0.05)gColRate-=dn;}}
+    padActive=Math.abs(gLon)+Math.abs(gLat)+Math.abs(gPed)+Math.abs(gPedT)+Math.abs(gColRate)>0.02||gColPos!==null;
     if(padActive)DEV.lastPad=S.t;
   }
   /* The pilot takes a control the autopilot's modes drive (70_pilot.js AFCS): a key, the wheel, the
@@ -3991,7 +4219,7 @@ function inputStep(dt){
   if(afcsAny()&&!UI.apDemo&&!TUTOR.on){const H_=AFCS.held,ov=AFCS_UI.ovAcc;
     ov.lon=Math.max(0,ov.lon-dt*0.08)+(H_.lon?Math.abs(DEV.mouse.vy):0);ov.lat=Math.max(0,ov.lat-dt*0.08)+(H_.lat?Math.abs(DEV.mouse.vx):0);
     if(H_.col&&((k.KeyW||k.KeyS)||DEV.wheel||Math.abs(gColRate)>0.15||(gColPos!==null&&padActive)))afcsPilotTakes('col');
-    if(H_.ped&&((k.KeyA||k.KeyD)||(cfg.mouseButtons==='pedals'&&DEV.mouse.armed&&(DEV.mouse.l||DEV.mouse.r))||Math.abs(gPed)>0.15))afcsPilotTakes('ped');
+    if(H_.ped&&((k.KeyA||k.KeyD)||(cfg.mouseButtons==='pedals'&&DEV.mouse.armed&&(DEV.mouse.l||DEV.mouse.r))||Math.abs(gPed)+Math.abs(gPedT)>0.15))afcsPilotTakes('ped');
     if(H_.lon&&(k.ArrowUp||k.ArrowDown||Math.abs(gLon)>0.15||ov.lon>0.016))afcsPilotTakes('lon');
     if(H_.lat&&(k.ArrowLeft||k.ArrowRight||Math.abs(gLat)>0.15||ov.lat>0.016))afcsPilotTakes('lat');}
   DEV.wheel=false;
@@ -4031,7 +4259,10 @@ function inputStep(dt){
   // ---- pedals: an offset from the trim pedal; 'heading' = key is a yaw-rate demand, the SAS holds the heading when released
   const pedKey=(k.KeyD?1:0)-(k.KeyA?1:0)+(cfg.mouseButtons==='pedals'&&DEV.mouse.armed?((DEV.mouse.r?1:0)-(DEV.mouse.l?1:0)):0);
   raw.yawCmd=0;
-  if(padActive&&Math.abs(gPed)>0){raw.ped=gPed;}
+  if(padActive&&(Math.abs(gPed)>0||Math.abs(gPedT)>0)){const o=padPedOut(gPed,gPedT);if(o.pos!==undefined)raw.ped=o.pos;else{raw.ped=0;raw.yawCmd=o.rate*DEG;}}   // (2.18.5) a spring stick: a yaw-rate demand, the heading held when let go (half way about 9°/s); 'direct': the pedal position. (2.18.6) the triggers added
+  /* (2.18.4) The triggers spring back and travel a centimetre: as pedal positions (2.18.3) a light squeeze was a large pedal and
+     letting go threw the pedals back. Now, like the pedal keys, a yaw-rate demand the SAS flies, the heading held when both are
+     let go: squeezed half way 8°/s, fully 25°/s (the curve 1.6). 'direct': pedal positions at half travel, squared. */
   else if(cfg.kbdPed==='heading'){raw.ped=0;raw.yawCmd=sat(pedKey,1)*(cfg.pedRate||25)*DEG;}   // key = yaw-rate demand; the SAS closes the loop
   else{if(pedKey!==0)DEV.kbd.ped=sat(DEV.kbd.ped+pedKey*1.2*dt,1);else DEV.kbd.ped=approach(DEV.kbd.ped,0,0.8*dt);raw.ped=DEV.kbd.ped;}
   // ---- cyclic: mouse (virtual stick), gamepad, or arrow keys (stick moves while pressed, centres when released)
@@ -4061,6 +4292,7 @@ function inputStep(dt){
   lon+=DEV.kbd.lon;lat+=DEV.kbd.lat;if(src==='none'&&(kx||ky))src='keys';
   if(padActive&&Math.abs(gLon)+Math.abs(gLat)>0.1)DEV.cycDev='pad';else if((kx||ky)&&!beep)DEV.cycDev='keys';   // (2.16.8) the device that last moved the cyclic chooses the law under 'auto'
   raw.dev=DEV.cycDev||'mouse';
+  raw.rcK=raw.dev==='pad'&&padKind()!=='stick'?(cfg.padCyc==='gentle'?0.45:cfg.padCyc==='sharp'?1:0.6):1;   // (2.20.0) the rate command's gain on a thumb stick
   raw.att=false;
   raw.lon=sat(lon,1);raw.lat=sat(lat,1);raw.ped=sat(raw.ped,1);   // the trim lives in TRIM (SAS), not as a stick offset
   raw.src=src;
@@ -4388,7 +4620,18 @@ void main(){vec3 d=normalize(vD);float up=clamp(-d.z,-0.05,1.0);
   gl_FragColor=vec4(c,1.0);}`;
 /* Textured, unlit (the instrument displays light themselves) */
 const VS_TEX=`attribute vec3 aP;attribute vec2 aT;uniform mat4 uMVP;varying vec2 vT;void main(){vT=aT;gl_Position=uMVP*vec4(aP,1.0);}`;
-const FS_TEX=`${GLSL_PREC}varying vec2 vT;uniform sampler2D uTex;uniform float uAlpha;void main(){vec4 c=texture2D(uTex,vT);gl_FragColor=vec4(c.rgb,c.a*uAlpha);}`;
+const FS_TEX=`${GLSL_PREC}varying vec2 vT;uniform sampler2D uTex;uniform float uAlpha;uniform vec3 uTint;void main(){vec4 c=texture2D(uTex,vT);gl_FragColor=vec4(c.rgb*uTint,c.a*uAlpha);}`;   // (2.18.1) uTint: the panel a little darker at dusk, its screens still lit
+/* (2.18.1) The 3D cockpit's own light: the sky through the windows above and the windscreen ahead (by the
+   normal in the airframe), the sun at a little under half its outdoor strength, the footwell darker towards
+   the floor but lighter again at the chin windows, a soft sheen. No fog: it is all within a metre and a half. */
+const VS_CPT=`attribute vec3 aP;attribute vec3 aN;attribute vec3 aC;uniform mat4 uMVP;uniform mat4 uM;varying vec3 vN;varying vec3 vNB;varying vec3 vB;varying vec3 vC;varying vec3 vW;
+void main(){vec4 w=uM*vec4(aP,1.0);vW=w.xyz;vN=normalize(mat3(uM)*aN);vNB=aN;vB=aP;vC=aC;gl_Position=uMVP*vec4(aP,1.0);}`;
+const FS_CPT=`${GLSL_PREC}varying vec3 vN;varying vec3 vNB;varying vec3 vB;varying vec3 vC;varying vec3 vW;uniform vec3 uSun;uniform vec3 uCam;uniform vec3 uSunC;uniform vec3 uAmbC;
+void main(){vec3 n=normalize(vN),nb=normalize(vNB);
+  float amb=0.20+0.34*clamp(-nb.z,0.0,1.0)+0.08*clamp(nb.x,0.0,1.0)+0.05*abs(nb.y);
+  float ao=1.0-0.40*smoothstep(0.10,0.58,vB.z)*(1.0-0.55*smoothstep(1.95,2.35,vB.x));
+  float d=max(dot(n,uSun),0.0)*0.45;vec3 v=normalize(uCam-vW);float sp=pow(max(dot(reflect(-uSun,n),v),0.0),18.0)*0.10*step(0.0,dot(n,uSun));
+  gl_FragColor=vec4(vC*(amb*uAmbC+d*uSunC)*ao+uSunC*sp,1.0);}`;
 function glProg(gl,vs,fs){const p=gl.createProgram();for(const [t,s] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){const sh=gl.createShader(t);gl.shaderSource(sh,s);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh));gl.attachShader(p,sh);}
   gl.linkProgram(p);const o={p,a:{},u:{}};for(const n of ['aP','aN','aC','aT','aI0','aI1','aI2'])o.a[n]=gl.getAttribLocation(p,n);for(const n of ['uMVP','uM','uSun','uCam','uAlpha','uFog','uT','uCloud','uWind','uTex','uSpec','uWash','uScale','uNoise','uTint','uFogK','uSunC','uAmbC','uZen','uK','uEye','uBand','uKD','uKV','uCE','uShore','uBW'])o.u[n]=gl.getUniformLocation(p,n);return o;}
 /* ---- mesh builder: primitives appended with a transform, chunked at 60k vertices ---- */
@@ -4479,7 +4722,7 @@ function gfxPixelRatio(W,H){   // drawing-buffer pixels per page pixel: the scre
 function drsStep(dt){
   DRS.t+=dt;if(cfg.gfx==='full'||PERF.on||!(dt>0)||dt>0.25||DRS.t<2)return;
   const w=DRS.win;w.push(dt);if(w.length<45)return;
-  const mean=w.reduce((a,b)=>a+b,0)/w.length;w.length=0;const T=1/60;
+  const mean=w.reduce((a,b)=>a+b,0)/w.length;w.length=0;const T=VIEW.side&&VIEW.q==='light'?1/30:1/60;   // (2.20.0) an extra window draws at 30
   if(DRS.capT>0&&(DRS.capT-=45*mean)<=0)DRS.cap=1;
   if(DRS.check){const c=DRS.check;DRS.check=null;
     if(c.down&&mean>c.mean*0.94){DRS.floor=c.s;DRS.s=c.s;GFX.why=`resolution held at ${Math.round(DRS.s*100)} % (more pixels are not what it waits for)`;return;}
@@ -4513,7 +4756,7 @@ function glInit(canvas){
   if(!gl)throw new Error('WebGL not available');
   R3.deriv=!!gl.getExtension('OES_standard_derivatives');   // footprint filtering in the ground and sky shaders (enabled before they compile)
   R3.gl=gl;R3.canvas=canvas;R3.pr.lit=glProg(gl,VS_LIT,FS_LIT);R3.pr.gndFull=glProg(gl,VS_LIT,FS_GND);R3.pr.gndLite=glProg(gl,VS_LIT,'#define LITE\n'+FS_GND);
-  R3.pr.skyFull=glProg(gl,VS_SKY,FS_SKY);R3.pr.skyLite=glProg(gl,VS_SKY,'#define LITE\n'+FS_SKY);R3.pr.tex=glProg(gl,VS_TEX,FS_TEX);R3.pr.shadow=glProg(gl,VS_LIT,FS_SHADOW);R3.pr.water=glProg(gl,VS_WATER,FS_WATER);R3.ext=gl.getExtension('ANGLE_instanced_arrays');R3.pr.inst=glProg(gl,VS_INST,FS_LIT.replace('varying vec3 vN;','varying vec3 vN;varying float vA;').replace('gl_FragColor=vec4(c,uAlpha);','gl_FragColor=vec4(c,uAlpha*vA);'));   // (2.9.2) the vegetation, instanced; (2.12) its alpha from the vertex shader, to the coverage
+  R3.pr.skyFull=glProg(gl,VS_SKY,FS_SKY);R3.pr.skyLite=glProg(gl,VS_SKY,'#define LITE\n'+FS_SKY);R3.pr.tex=glProg(gl,VS_TEX,FS_TEX);R3.pr.cpt=glProg(gl,VS_CPT,FS_CPT);R3.pr.shadow=glProg(gl,VS_LIT,FS_SHADOW);R3.pr.water=glProg(gl,VS_WATER,FS_WATER);R3.ext=gl.getExtension('ANGLE_instanced_arrays');R3.pr.inst=glProg(gl,VS_INST,FS_LIT.replace('varying vec3 vN;','varying vec3 vN;varying float vA;').replace('gl_FragColor=vec4(c,uAlpha);','gl_FragColor=vec4(c,uAlpha*vA);'));   // (2.9.2) the vegetation, instanced; (2.12) its alpha from the vertex shader, to the coverage
   R3.pr.shd=glProg(gl,VS_SHD,FS_SHD);R3.pr.shd.sway=true;R3.pr.instShd=glProg(gl,VS_INST_SHD,FS_SHD);   // (2.11) the scenery's shadows
   // what this GPU gives us; the far plane follows the depth buffer
   const hp=gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER,gl.HIGH_FLOAT);
@@ -5002,99 +5245,169 @@ function buildAircraft(gl){
    the chin windows show the ground right at the skids, the hover pilot's
    most used view. The instruments are a live texture. Dimensions are
    estimates from photographs (cabin width ~1.5 m, low glareshield). */
+/* ═══ THE 3D COCKPIT (2.18.1) ═══
+   From the right seat (the eye 1.45 m ahead of the CG, 0.42 m right, 0.35 m up): a padded glareshield with a
+   rounded lip over the instrument panel; the panel carries the flat panel's groups (89_panel.js), the flight
+   instruments straight ahead of the pilot, the CPDS in the middle, the navigation display, the control
+   positions and the rotor state further left; the centre console with the radios under it; the nose with the
+   two chin windows in their frames and the pedals over them; the door with its armrest, the copilot's seat,
+   the pillars as smooth tubes. Rounded boxes (gRBox), a lofted glareshield and swept tubes (gSweep) instead of
+   the plain boxes of 2.0, lit by their own shader (FS_CPT: light from the windows above and ahead, the
+   footwell darker). Right of the panel the lower windscreen shows the ground, as in 2.0. */
+/* (2.19.0) 0.75 mm a nominal pixel: the flight instruments 72 mm across, the size of the real 3-inch ones (at 1 mm the navigation
+   display and the rotor state lay outside the view); the rotor state right of the flight instruments, the panel to y 0.70 */
+const P3_K=0.75,P3_WN=1947,P3_Y0=-0.76,P3_SIX=1573;   // mm a nominal pixel; the panel's width in nominal pixels, its left edge (body y), the flight instruments' centre (nominal x: body y 0.42, ahead of the eye)
+const P3_H=252*P3_K/1000,P3_TOP=[2.20,-0.03],P3_BOT=[2.20-P3_H*Math.sin(18*DEG),-0.03+P3_H*Math.cos(18*DEG)];   // the panel face's top and bottom edge (body x, z): 18° back from the vertical
+const P3_Y1=P3_Y0+P3_WN*P3_K/1000;
+const P3={st:null,key:'',k:0,tw:0,th:0,T:-1};
+// rounded box centred at c with half sizes h and edge radius r (smooth normals; faces as gBox)
+function gRBox(c,h,r){r=Math.max(1e-4,Math.min(r,h[0],h[1],h[2]));const a=h.map(v=>Math.max(0,v-r)),T=[1,0.577,0.268,0],P=[],N=[],I=[];
+  const S=a.map(ai=>T.map(t=>-ai-r*t).concat(T.slice().reverse().map(t=>ai+r*t)));
+  for(let k=0;k<3;k++)for(const s of [-1,1]){const u=(k+1)%3,v=(k+2)%3,Su=S[u],Sv=S[v],nv=Sv.length,b=P.length/3;
+    for(const pu of Su)for(const pv of Sv){const p=[0,0,0];p[k]=s*h[k];p[u]=pu;p[v]=pv;const q=[0,1,2].map(i=>clamp(p[i],-a[i],a[i])),d=vnorm(vsub(p,q));
+      P.push(c[0]+q[0]+r*d[0],c[1]+q[1]+r*d[1],c[2]+q[2]+r*d[2]);N.push(d[0],d[1],d[2]);}
+    for(let i=0;i<Su.length-1;i++)for(let j=0;j<nv-1;j++){const q0=b+i*nv+j,q1=q0+nv,q2=q1+1,q3=q0+1;if(s>0)I.push(q0,q1,q2,q0,q2,q3);else I.push(q0,q2,q1,q0,q3,q2);}}
+  return {P,N,I};}
+// a quad a-b-c-d, turned to face the way its vertices' normals point
+function cpQuad(I,P,N,a,b,c,d){const p=i=>[P[i*3],P[i*3+1],P[i*3+2]],n=vcross(vsub(p(c),p(a)),vsub(p(d),p(b))),m=[N[a*3]+N[c*3],N[a*3+1]+N[c*3+1],N[a*3+2]+N[c*3+2]];
+  if(vdot(n,m)>=0)I.push(a,b,c,a,c,d);else I.push(a,c,b,a,d,c);}
+// a tube swept along a polyline (parallel-transported rings, smooth joints), closed or with flat ends
+function gSweep(pts,r,seg,closed){const P=[],N=[],I=[],n=pts.length;let nr=null;
+  const tan=i=>{const a=pts[closed?(i-1+n)%n:Math.max(0,i-1)],b=pts[closed?(i+1)%n:Math.min(n-1,i+1)];return vnorm(vsub(b,a));};
+  for(let i=0;i<n;i++){const t=tan(i);if(!nr){const up=Math.abs(t[2])<0.9?[0,0,1]:[1,0,0];nr=vnorm(vcross(t,up));}else nr=vnorm(vsub(nr,vscl(t,vdot(nr,t))));
+    const bn=vcross(t,nr);for(let k=0;k<seg;k++){const an=k/seg*2*Math.PI,d=vadd(vscl(nr,Math.cos(an)),vscl(bn,Math.sin(an)));P.push(pts[i][0]+r*d[0],pts[i][1]+r*d[1],pts[i][2]+r*d[2]);N.push(d[0],d[1],d[2]);}}
+  for(let i=0;i<(closed?n:n-1);i++){const i2=(i+1)%n;for(let k=0;k<seg;k++){const k2=(k+1)%seg;cpQuad(I,P,N,i*seg+k,i2*seg+k,i2*seg+k2,i*seg+k2);}}
+  if(!closed)for(const [i,s] of [[0,-1],[n-1,1]]){const t=vscl(tan(i),s),b=P.length/3;P.push(pts[i][0],pts[i][1],pts[i][2]);N.push(t[0],t[1],t[2]);
+    for(let k=0;k<seg;k++){const j=(i*seg+k)*3;P.push(P[j],P[j+1],P[j+2]);N.push(t[0],t[1],t[2]);}
+    for(let k=0;k<seg;k++){const a=b+1+k,c=b+1+(k+1)%seg,pa=[P[a*3],P[a*3+1],P[a*3+2]],pc=[P[c*3],P[c*3+1],P[c*3+2]];if(vdot(vcross(vsub(pa,pts[i]),vsub(pc,pts[i])),t)>=0)I.push(b,a,c);else I.push(b,c,a);}}
+  return {P,N,I};}
+// a polyline's inner corners rounded off (radius r, n points each)
+function cpRound(pts,r,n){const o=[pts[0]];for(let i=1;i<pts.length-1;i++){const p=pts[i],d1=vnorm(vsub(pts[i-1],p)),d2=vnorm(vsub(pts[i+1],p)),a=vadd(p,vscl(d1,r)),b=vadd(p,vscl(d2,r));
+    for(let k=0;k<=n;k++){const t=k/n,u=1-t;o.push([u*u*a[0]+2*u*t*p[0]+t*t*b[0],u*u*a[1]+2*u*t*p[1]+t*t*b[1],u*u*a[2]+2*u*t*p[2]+t*t*b[2]]);}}
+  o.push(pts[pts.length-1]);return o;}
+// a convex polygon with one normal
+function cpPoly(pts,nrm){const P=[],N=[],I=[];for(const p of pts){P.push(p[0],p[1],p[2]);N.push(nrm[0],nrm[1],nrm[2]);}
+  for(let i=1;i<pts.length-1;i++){if(vdot(vcross(vsub(pts[i],pts[0]),vsub(pts[i+1],pts[0])),nrm)>=0)I.push(0,i,i+1);else I.push(0,i+1,i);}return {P,N,I};}
+// a textured quad (corners top-left, top-right, bottom-right, bottom-left), its texture coordinates replaceable
+function texQuad(gl,P,T){const m={n:6},buf=(t,a,u)=>{const b=gl.createBuffer();gl.bindBuffer(t,b);gl.bufferData(t,a,u);return b;};
+  m.vp=buf(gl.ARRAY_BUFFER,new Float32Array(P),gl.STATIC_DRAW);m.vt=buf(gl.ARRAY_BUFFER,new Float32Array(T),gl.DYNAMIC_DRAW);m.ib=buf(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array([0,1,2,0,2,3]),gl.STATIC_DRAW);return m;}
+function cpTexture(gl,mip){const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,mip?gl.LINEAR_MIPMAP_LINEAR:gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  const an=gl.getExtension('EXT_texture_filter_anisotropic')||gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic');if(an&&mip)gl.texParameterf(gl.TEXTURE_2D,an.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(4,gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)||1));
+  return t;}
 function buildCockpit(gl){
-  const frame=[0.40,0.41,0.44],trim=[0.50,0.51,0.53],shield=[0.15,0.15,0.16],seat=[0.17,0.19,0.24],cons=[0.20,0.20,0.22];   // (2.6: lighter, the frame read as black bars)
-  const b=new MB();
-  const post=(pts,r,col)=>{for(let i=0;i<pts.length-1;i++)tube(b,pts[i],pts[i+1],r,r,col||frame,8);};
+  const frame=[0.33,0.34,0.37],trim=[0.27,0.28,0.30],shield=[0.075,0.078,0.085],rim=[0.13,0.135,0.145],cons=[0.16,0.165,0.18],floor=[0.105,0.11,0.12],chinRim=[0.40,0.41,0.43],
+    seat=[0.15,0.18,0.25],seatD=[0.11,0.13,0.18],pedalC=[0.13,0.13,0.14],pad=[0.05,0.05,0.055];
+  const b=new MB(),add=(g,col,M)=>b.add(g.P,g.N,col,g.I,M);
+  const post=(pts,r,col,seg)=>add(gSweep(cpRound(pts,Math.min(0.08,r*4),4),r,seg||10,false),col||frame);
+  // the frame: A-pillars, the windshield's centre post and top bow, the door posts, the roof rails
   for(const sy of [-1,1]){
-    post([[2.50,0.78*sy,0.40],[2.48,0.80*sy,0.02],[2.18,0.84*sy,-0.62],[1.66,0.80*sy,-1.12]],0.018);   // A-pillar along the windshield edge, down behind the panel (2.6: 3.6 cm, was 7)
-    post([[0.72,0.82*sy,-1.14],[0.72,0.84*sy,0.48]],0.045);                                       // door post behind the front doors
-    post([[0.72,0.84*sy,0.50],[2.42,0.82*sy,0.52]],0.035,trim);                                   // door sill
-    post([[0.72,0.84*sy,-1.14],[1.66,0.80*sy,-1.12]],0.03);                                       // roof rail
-    {const d=gBox([1.58,0.835*sy,0.36],[0.84,0.012,0.15]);b.add(d.P,d.N,trim,d.I);}                // lower door panel (the window above it)
+    post([[2.50,0.78*sy,0.40],[2.48,0.80*sy,0.02],[2.18,0.84*sy,-0.62],[1.66,0.80*sy,-1.12]],0.022);
+    post([[0.72,0.82*sy,-1.14],[0.72,0.84*sy,0.50]],0.045);
+    post([[0.72,0.84*sy,-1.14],[1.66,0.80*sy,-1.12]],0.03);
+    // the door: its window down to the armrest, the lower panel, the window's bottom frame running forward to the A-pillar
+    add(gRBox([1.43,0.824*sy,0.45],[0.69,0.014,0.15],0.012),trim);
+    add(gRBox([1.22,0.786*sy,0.305],[0.30,0.032,0.028],0.022),[0.22,0.23,0.25]);
+    post([[0.72,0.828*sy,0.30],[2.12,0.828*sy,0.30],[2.48,0.80*sy,0.385]],0.016,trim,8);
+    // the nose's side under the lower windscreen, from the door to the A-pillar's foot
+    add(cpPoly([[2.10,0.836*sy,0.30],[2.10,0.836*sy,0.585],[2.62,0.80*sy,0.41],[2.49,0.80*sy,0.38]],[0,-sy,0]),trim);
   }
-  post([[2.60,0,0.40],[2.56,0,0.07],[2.22,0,-0.68],[1.82,0,-1.16]],0.014);                         // windshield centre post
-  post([[1.66,-0.80,-1.12],[1.82,0,-1.17],[1.66,0.80,-1.12]],0.018);                              // windshield top bow
-  // roof with the overhead windows above the seats (tinted green, drawn as glass)
-  for(const [x0,x1,y0,y1] of [[0.62,1.68,-0.14,0.14],[0.62,0.95,-0.82,0.82],[0.62,1.68,0.72,0.84],[0.62,1.68,-0.84,-0.72]]){
-    const r=gBox([(x0+x1)/2,(y0+y1)/2,-1.20],[(x1-x0)/2,(y1-y0)/2,0.025]);b.add(r.P,r.N,trim,r.I);}
-  // glareshield and the panel housing; the panel face itself is the textured quad
-  // (the glareshield, its lip and the panel housing were boxes here until 2.5: seen from the eye a black table; the flat panel of the HUD is the panel since 2.6)
-  // centre pedestal with its switch panel, floor around the chin windows
-  {const ped=gBox([1.88,0,0.40],[0.33,0.16,0.22]);b.add(ped.P,ped.N,cons,ped.I);
-   const top=gBox([1.88,0,0.175],[0.30,0.14,0.005]);b.add(top.P,top.N,[0.20,0.20,0.21],top.I);
-   for(const [x0,x1,y0,y1] of [[0.62,2.08,-0.82,0.82],[2.08,2.70,-0.26,0.26],[2.08,2.70,0.76,0.84],[2.08,2.70,-0.84,-0.76],[2.62,2.70,-0.84,0.84]]){
-     const f=gBox([(x0+x1)/2,(y0+y1)/2,0.64],[(x1-x0)/2,(y1-y0)/2,0.02]);b.add(f.P,f.N,[0.17,0.17,0.18],f.I);}}
-  // left seat (the copilot's, empty) and the pilot's seat edge
-  for(const y of [-0.50]){const sp=gBox([1.32,y,0.40],[0.24,0.22,0.05]);b.add(sp.P,sp.N,seat,sp.I);
-    const bk=gBox([0,0,-0.32],[0.05,0.22,0.34]);b.add(bk.P,bk.N,seat,bk.I,{R:rotY(-0.25),T:[1.02,y,0.36]});}
+  post([[2.60,0,0.40],[2.56,0,0.07],[2.22,0,-0.68],[1.82,0,-1.16]],0.016);
+  post([[1.66,-0.80,-1.12],[1.82,0,-1.17],[1.66,0.80,-1.12]],0.02);
+  for(const [x0,x1,y0,y1] of [[0.62,1.68,-0.14,0.14],[0.62,0.95,-0.82,0.82],[0.62,1.68,0.72,0.84],[0.62,1.68,-0.84,-0.72]])add(gRBox([(x0+x1)/2,(y0+y1)/2,-1.20],[(x1-x0)/2,(y1-y0)/2,0.025],0.015),trim);
+  // the glareshield: one profile (x, z) lofted across, the lip rounded (2 cm), its ends rounded in plan
+  {const prof=[],arc=(cx,cz,r,a0,a1,n)=>{for(let i=0;i<=n;i++){const a=(a0+(a1-a0)*i/n)*DEG;prof.push([cx+r*Math.cos(a),cz+r*Math.sin(a)]);}};
+   prof.push([2.205,-0.031]);arc(2.175,-0.052,0.021,90,270,10);prof.push([2.23,-0.074],[2.265,-0.072]);arc(2.285,-0.058,0.014,270,360,4);prof.push([2.299,-0.02],[2.28,0.0],[2.235,-0.02]);
+   const yL=-0.82,yR=0.76,rc=0.07,ys=[];for(const d of [0,0.004,0.012,0.025,0.042,0.07])ys.push(yL+d);for(let y=yL+0.12;y<yR-0.1;y+=0.1)ys.push(y);for(const d of [0.07,0.042,0.025,0.012,0.004,0])ys.push(yR-d);
+   const np=prof.length,P=[],N=[],I=[],G=[];
+   for(const y of ys){const d=Math.min(y-yL,yR-y),dx=d<rc?rc-Math.sqrt(Math.max(0,rc*rc-(rc-d)*(rc-d))):0;G.push(prof.map(([px,pz])=>[px+dx*clamp((2.299-px)/0.145,0,1),y,pz]));}
+   const ns=ys.length;for(let j=0;j<ns;j++)for(let i=0;i<np;i++){const p=G[j][i],tp=vsub(G[j][(i+1)%np],G[j][(i-1+np)%np]),ts=vsub(G[Math.min(ns-1,j+1)][i],G[Math.max(0,j-1)][i]);let n=vnorm(vcross(tp,ts));
+     if(vdot(n,[p[0]-2.235,0,p[2]+0.045])<0)n=vscl(n,-1);P.push(p[0],p[1],p[2]);N.push(n[0],n[1],n[2]);}
+   for(let j=0;j<ns-1;j++)for(let i=0;i<np;i++){const i2=(i+1)%np;cpQuad(I,P,N,j*np+i,j*np+i2,(j+1)*np+i2,(j+1)*np+i);}
+   add({P,N,I},shield);
+   for(const [j,sy] of [[0,-1],[ns-1,1]]){const s=G[j],c=s.reduce((a,p)=>vadd(a,vscl(p,1/np)),[0,0,0]),P2=[c[0],c[1],c[2]],N2=[0,sy,0],I2=[];   // the ends closed
+     for(const p of s){P2.push(p[0],p[1],p[2]);N2.push(0,sy,0);}
+     for(let i=0;i<np;i++){const a=1+i,q=1+(i+1)%np;if(vdot(vcross(vsub(s[i],c),vsub(s[(i+1)%np],c)),[0,sy,0])>=0)I2.push(0,a,q);else I2.push(0,q,a);}
+     add({P:P2,N:N2,I:I2},shield);}
+   // a seam stitched along the top
+   add(gSweep([[2.21,yL+0.07,-0.0745],[2.21,yR-0.07,-0.0745]],0.0016,4,false),[0.20,0.20,0.22]);}
+  // the panel's rounded rim along its bottom and its ends
+  {const yl=P3_Y0,yr=P3_Y1,[xt,zt]=P3_TOP,[xb,zb]=P3_BOT;
+   add(gSweep(cpRound([[xt+0.004,yl,zt],[xb+0.004,yl,zb],[xb+0.004,yr,zb],[xt+0.004,yr,zt]],0.025,4),0.011,8,false),rim);}
+  // the centre console: a block under the panel, its sloping face with the radios, the long part back between the seats
+  {add(gRBox([1.96,0,0.51],[0.15,0.15,0.11],0.03),cons);
+   for(const sy of [-1,1])add(cpPoly([[1.84,0.149*sy,0.41],[2.14,0.149*sy,0.41],[2.14,0.149*sy,0.18]],[0,sy,0]),cons);   // the sides of the wedge between the block and the sloping face
+   add(cpPoly([[2.14,-0.149,0.41],[2.14,0.149,0.41],[2.14,0.149,0.18],[2.14,-0.149,0.18]],[1,0,0]),cons);
+   const A=[1.80,0.40],B=[2.13,0.165],e1=vnorm([B[0]-A[0],0,B[1]-A[1]]),e3=vcross([0,1,0],e1),L=Math.hypot(B[0]-A[0],B[1]-A[1]),mid=[(A[0]+B[0])/2,0,(A[1]+B[1])/2];
+   const R=[e1[0],0,e3[0], e1[1],-1,e3[1], e1[2],0,e3[2]],th=0.035;add(gRBox([0,0,0],[L/2,0.15,th],0.025),cons,{R,T:vsub(mid,vscl(e3,th))});
+   add(gRBox([1.40,0,0.51],[0.40,0.14,0.11],0.03),cons);
+   for(const [x0,yk] of [[1.62,-0.06],[1.62,0.06],[1.30,0]])add(gRBox([x0,yk,0.395],[0.025,0.018,0.012],0.008),[0.09,0.09,0.10]);   // the switch guards and the parking-brake handle on top
+   const fc=(a,bq)=>vadd(vadd(mid,vscl(e1,a)),vadd([0,bq,0],vscl(e3,0.0012)));
+   R3.m.console=texQuad(gl,[...fc(L/2-0.03,-0.12),...fc(L/2-0.03,0.12),...fc(-L/2+0.03,0.12),...fc(-L/2+0.03,-0.12)],[0,0,1,0,1,1,0,1]);
+   R3.consoleTex=cpTexture(gl,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,consoleTexDraw());gl.generateMipmap(gl.TEXTURE_2D);}
+  // the floor and the nose: flat under the seats, then sloping up to the windscreen's foot with the chin windows in it
+  {add(cpPoly([[0.70,-0.84,0.62],[1.98,-0.84,0.62],[1.98,0.84,0.62],[0.70,0.84,0.62]],[0,0,-1]),floor);
+   const SL=0.6957,ts=[0.9487,0,-0.3162],ns=[-0.3162,0,-0.9487],at=(s,y,lift)=>[1.98+ts[0]*s+ns[0]*(lift||0),y,0.62+ts[2]*s+ns[2]*(lift||0)];
+   const strip=(y0,y1)=>add(cpPoly([at(0,y0),at(SL,y0),at(SL,y1),at(0,y1)],ns),floor);
+   strip(-0.84,-0.80);strip(-0.18,0.18);strip(0.80,0.84);
+   const sdRR=(px,py,hx,hy,r)=>{const qx=Math.abs(px)-(hx-r),qy=Math.abs(py)-(hy-r);return Math.hypot(Math.max(qx,0),Math.max(qy,0))+Math.min(Math.max(qx,qy),0)-r;};
+   for(const sy of [-1,1]){const sc=0.34,yc=0.49*sy,hs=0.30,hy=0.27,rr=0.09,s0=0,s1=SL,y0=sy>0?0.18:-0.80,y1=sy>0?0.80:-0.18;
+     const angs=[];for(let i=0;i<72;i++)angs.push(i/72*2*Math.PI);for(const [cs,cy] of [[s0,y0],[s1,y0],[s1,y1],[s0,y1]]){let a=Math.atan2(cy-yc,cs-sc);if(a<0)a+=2*Math.PI;angs.push(a);}angs.sort((p,q)=>p-q);
+     const inner=[],outer=[];for(const a of angs){const dx=Math.cos(a),dy=Math.sin(a);let lo=0,hi=1;for(let k=0;k<40;k++){const m=(lo+hi)/2;if(sdRR(m*dx,m*dy,hs,hy,rr)<0)lo=m;else hi=m;}inner.push([sc+lo*dx,yc+lo*dy]);
+       const tx=Math.abs(dx)<1e-9?1e9:dx>0?(s1-sc)/dx:(s0-sc)/dx,ty=Math.abs(dy)<1e-9?1e9:dy>0?(y1-yc)/dy:(y0-yc)/dy,t=Math.min(tx,ty);outer.push([sc+t*dx,yc+t*dy]);}
+     const P=[],N=[],I=[],n=angs.length;for(const [s,y] of inner.concat(outer)){P.push(...at(s,y));N.push(...ns);}
+     for(let i=0;i<n;i++){const i2=(i+1)%n;cpQuad(I,P,N,i,i2,n+i2,n+i);}add({P,N,I},floor);
+     add(gSweep(inner.filter((p,i)=>i%2===0).map(([s,y])=>at(s,y,0.006)),0.011,6,true),chinRim);}}
+  // the copilot's seat (the pilot's own is behind the eye)
+  {const y=-0.45;add(gRBox([1.28,y,0.36],[0.22,0.22,0.06],0.05),seat);
+   add(gRBox([0,0,-0.31],[0.06,0.21,0.31],0.05),seat,{R:rotY(0.18),T:[1.04,y,0.33]});
+   add(gRBox([0,0,-0.69],[0.05,0.12,0.07],0.04),seatD,{R:rotY(0.18),T:[1.04,y,0.33]});
+   add(gRBox([1.28,y,0.47],[0.18,0.18,0.05],0.02),seatD);}
   R3.m.cockpit=b.upload(gl);
   // glass: the overhead windows' green tint
   {const g=new MB();for(const sy of [-1,1]){const d=gBox([1.28,0.43*sy,-1.195],[0.33,0.29,0.004]);g.add(d.P,d.N,[0.20,0.45,0.30],d.I);}R3.m.cockpitGlass=g.upload(gl)[0];}
-  // (the stick and the collective lever were drawn until 2.2: from the eye they stood in the middle of the view and hid the chin window)
-  {const c=new MB();const pd=gBox([0,0,0],[0.025,0.06,0.10]);c.add(pd.P,pd.N,[0.20,0.20,0.20],pd.I,{R:rotY(0.5)});R3.m.pedal=c.upload(gl)[0];}
-  // the instrument panel face: a textured quad from the glareshield down, tilted back toward the pilot
-  {const P=[2.11,-0.64,-0.06, 2.11,0.64,-0.06, 2.25,0.64,0.34, 2.25,-0.64,0.34],T=[0,0, 1,0, 1,1, 0,1],I=[0,2,1,0,3,2];
-   const m={n:6};m.vp=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,m.vp);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(P),gl.STATIC_DRAW);
-   m.vt=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,m.vt);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(T),gl.STATIC_DRAW);
-   m.ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(I),gl.STATIC_DRAW);
-   R3.m.panel=m;R3.panelCv=typeof document!=='undefined'&&document.createElement?document.createElement('canvas'):null;
-   if(R3.panelCv){R3.panelK=(typeof devicePixelRatio==='number'&&devicePixelRatio>=1.5&&!gfxLite())?2:1;R3.panelCv.width=1024*R3.panelK;R3.panelCv.height=320*R3.panelK;R3.panelSized=false;R3.panelTex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,R3.panelTex);
-     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
-     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);}}
+  // the pedals, the pilot's and the copilot's (linked): those of the left foot and those of the right foot each one mesh at rest, moved with the pedal input
+  {const ped=ys=>{const c=new MB(),a=0.35,Rp=rotY(a);for(const y of ys){const T=[2.17,y,0.45];c.add(...(g=>[g.P,g.N,pedalC,g.I])(gRBox([0,0,0],[0.011,0.045,0.068],0.009)),{R:Rp,T});
+      c.add(...(g=>[g.P,g.N,pad,g.I])(gRBox([0,0,0],[0.004,0.040,0.058],0.003)),{R:Rp,T:vadd(T,mrot(Rp,[-0.013,0,0]))});
+      const foot=vadd(T,mrot(Rp,[0,0,0.066]));const g1=gSweep([foot,[2.215,y,0.545]],0.008,6,false);c.add(g1.P,g1.N,pedalC,g1.I);
+      const g2=gSweep([[2.215,y-0.03,0.548],[2.215,y+0.03,0.548]],0.012,8,false);c.add(g2.P,g2.N,pedalC,g2.I);}
+    return c.upload(gl)[0];};
+   R3.m.pedals=[[ped([0.28,-0.58]),-1],[ped([0.58,-0.28]),1]];}
+  // the instrument panel's face: a textured quad, the flat panel's groups drawn into it (panel3dDraw)
+  {const yl=P3_Y0,yr=P3_Y1,[xt,zt]=P3_TOP,[xb,zb]=P3_BOT;
+   R3.m.panel=texQuad(gl,[xt,yl,zt, xt,yr,zt, xb,yr,zb, xb,yl,zb],[0,0,1,0,1,1,0,1]);
+   R3.panelCv=typeof document!=='undefined'&&document.createElement?document.createElement('canvas'):null;
+   if(R3.panelCv){R3.panelTex=cpTexture(gl,true);P3.k=0;P3.T=-1;}}
 }
-/* The panel: two primary flight displays (attitude, speed and height
-   tapes, heading), the engine display between them (FLI and rotor speed,
-   the EC135's first limitation indicator) and the warning lights above.
-   Drawn into a canvas each frame and uploaded as the panel's texture. */
-function panelDraw(){
-  const cv=R3.panelCv;if(!cv)return;const x=cv.getContext('2d'),W=1024,Hc=320;x.setTransform(R3.panelK||1,0,0,R3.panelK||1,0,0);
-  const [phi,th,psi]=S.eul,ias=S.ias/KT,alt=S.alt/FT,vs=S.vs/FPM,hd=((psi*RAD)%360+360)%360;
-  x.fillStyle='#1b1c1f';x.fillRect(0,0,W,Hc);
-  // panel texture: subtle vertical gradient and screw heads
-  const gr=x.createLinearGradient(0,0,0,Hc);gr.addColorStop(0,'rgba(255,255,255,0.05)');gr.addColorStop(1,'rgba(0,0,0,0.25)');x.fillStyle=gr;x.fillRect(0,0,W,Hc);
-  const pfd=(cx)=>{const w=250,h=230,x0=cx-w/2,y0=58;x.fillStyle='#050608';x.fillRect(x0-8,y0-8,w+16,h+16);
-    x.save();x.beginPath();x.rect(x0,y0,w,h);x.clip();
-    // attitude: horizon moves with pitch (4 px per degree) and rolls
-    const ax=cx,ay=y0+h*0.48;x.save();x.translate(ax,ay);x.rotate(-phi);x.translate(0,th*RAD*4);
-    x.fillStyle='#2f78c4';x.fillRect(-400,-800,800,800);x.fillStyle='#7a4f24';x.fillRect(-400,0,800,800);
-    x.strokeStyle='#fff';x.lineWidth=2;x.beginPath();x.moveTo(-400,0);x.lineTo(400,0);x.stroke();
-    x.lineWidth=1.5;x.font='12px Arial';x.fillStyle='#fff';x.textAlign='left';x.textBaseline='middle';
-    for(let d=-30;d<=30;d+=5){if(!d)continue;const yy=-d*4,l=d%10===0?40:20;x.beginPath();x.moveTo(-l,yy);x.lineTo(l,yy);x.stroke();if(d%10===0)x.fillText(String(Math.abs(d)),l+4,yy);}
-    x.restore();
-    // aircraft symbol and roll scale
-    x.strokeStyle='#ffd23f';x.lineWidth=4;x.beginPath();x.moveTo(ax-55,ay);x.lineTo(ax-18,ay);x.lineTo(ax-18,ay+8);x.moveTo(ax+55,ay);x.lineTo(ax+18,ay);x.lineTo(ax+18,ay+8);x.stroke();
-    x.fillStyle='#ffd23f';x.fillRect(ax-3,ay-3,6,6);
-    x.strokeStyle='#fff';x.lineWidth=2;x.beginPath();x.arc(ax,ay,88,-Math.PI*0.5-0.8,-Math.PI*0.5+0.8);x.stroke();
-    for(const d of [-45,-30,-20,-10,0,10,20,30,45]){const a=-Math.PI/2+d*DEG,r1=88,r2=d%30===0?100:95;x.beginPath();x.moveTo(ax+r1*Math.cos(a),ay+r1*Math.sin(a));x.lineTo(ax+r2*Math.cos(a),ay+r2*Math.sin(a));x.stroke();}
-    {const a=-Math.PI/2-phi;x.fillStyle='#fff';x.beginPath();x.moveTo(ax+84*Math.cos(a),ay+84*Math.sin(a));x.lineTo(ax+74*Math.cos(a-0.06),ay+74*Math.sin(a-0.06));x.lineTo(ax+74*Math.cos(a+0.06),ay+74*Math.sin(a+0.06));x.fill();}
-    // speed tape (left), height tape (right): dark strips with the value boxed
-    const tape=(tx,val,step,fmt)=>{x.fillStyle='rgba(20,22,26,0.72)';x.fillRect(tx,y0,46,h);x.fillStyle='#fff';x.font='12px Arial';x.textAlign='center';
-      for(let k=-3;k<=3;k++){const v=Math.round(val/step)*step+k*step,yy=ay-(v-val)/step*32;if(yy<y0+6||yy>y0+h-6)continue;x.fillText(fmt(v),tx+23,yy);}
-      x.fillStyle='#000';x.fillRect(tx-2,ay-11,50,22);x.strokeStyle='#fff';x.lineWidth=1.5;x.strokeRect(tx-2,ay-11,50,22);x.fillStyle='#fff';x.font='bold 15px Arial';x.fillText(fmt(val),tx+23,ay+1);};
-    tape(x0,Math.max(0,ias),10,v=>String(Math.max(0,Math.round(v))));tape(x0+w-46,alt,100,v=>String(Math.round(v)));
-    // heading and vertical speed
-    x.fillStyle='rgba(20,22,26,0.8)';x.fillRect(x0+46,y0+h-26,w-92,26);x.fillStyle='#fff';x.font='bold 15px Arial';x.textAlign='center';x.fillText(String(Math.round(hd)).padStart(3,'0')+'°',cx,y0+h-12);
-    x.fillStyle=vs<-1500&&S.rot.vrs>0.3?'#ff4030':'#7ee07a';x.font='12px Arial';x.fillText((vs>=0?'↑':'↓')+Math.abs(Math.round(vs/10)*10),cx,y0+14);
-    x.restore();};
-  pfd(W*0.84);pfd(W*0.16);
-  // engine display: FLI and rotor speed as dial pointers, engine state
-  {const cx=W*0.5,y0=58,w=210,h=230;x.fillStyle='#050608';x.fillRect(cx-w/2-8,y0-8,w+16,h+16);x.fillStyle='#0a0c10';x.fillRect(cx-w/2,y0,w,h);
-   const dial=(dx,dy,r,v,v0,v1,zones,label,txt)=>{x.lineWidth=6;for(const [a,b,c] of zones){x.strokeStyle=c;x.beginPath();x.arc(dx,dy,r,Math.PI*0.75+(a-v0)/(v1-v0)*Math.PI*1.5,Math.PI*0.75+(b-v0)/(v1-v0)*Math.PI*1.5);x.stroke();}
-     const a=Math.PI*0.75+clamp((v-v0)/(v1-v0),0,1)*Math.PI*1.5;x.strokeStyle='#fff';x.lineWidth=3;x.beginPath();x.moveTo(dx,dy);x.lineTo(dx+(r-4)*Math.cos(a),dy+(r-4)*Math.sin(a));x.stroke();
-     x.fillStyle='#fff';x.font='bold 17px Arial';x.textAlign='center';x.textBaseline='middle';x.fillText(txt,dx,dy+r*0.55);x.font='11px Arial';x.fillStyle='#aab';x.fillText(label,dx,dy+r*0.95);};
-   dial(cx-50,y0+70,42,S.eng.fli,0,12.5,[[0,10,'#3fae49'],[10,11,'#e8c02a'],[11,12.5,'#d33']],'FLI',S.eng.fli.toFixed(1));
-   dial(cx+50,y0+70,42,S.NR,60,115,[[60,85,'#d33'],[85,97,'#e8c02a'],[97,104,'#3fae49'],[104,106,'#e8c02a'],[106,115,'#d33']],'NR %',S.NR.toFixed(0));
-   x.font='12px Arial';x.textAlign='left';x.fillStyle='#cfd';const P=(S.Pbar!==undefined?S.Pbar:S.Peng)/1e3;
-   x.fillText('PWR '+Math.round(P)+' kW',cx-w/2+12,y0+150);x.fillText('ENG '+S.eng.e.map(e=>e.fail?'FAIL':e.on?'ON':'OFF').join(' / '),cx-w/2+12,y0+170);
-   x.fillText('OAT '+Math.round(atmo(S.alt,cfg.dT).T-273.15)+' °C   GW '+Math.round(S.m)+' kg',cx-w/2+12,y0+190);
-   x.fillText('FUEL '+Math.max(0,Math.round(560-S.fuelBurn))+' kg',cx-w/2+12,y0+210);}
-  // warning panel: lights from the state the pilot must not miss
-  const lights=[['ENG FAIL',S.eng.e.some(e=>e.fail||!e.on)&&S.rot.Om>5,'#ff3b1f'],['ROTOR RPM',S.NR<95||S.NR>106,'#ff3b1f'],['FLI LIMIT',S.eng.fli>10.95,'#ffb300'],['TAIL ROTOR',S.fen.failed||S.fen.stall>0.5,'#ffb300'],['VRS',S.rot.vrs>0.5,'#ffb300'],['XMSN',false,'#ff3b1f']];
-  lights.forEach(([t,on,c],i)=>{const lx=W*0.5-3*104+i*104+4,ly=10;x.fillStyle=on?c:'#2a2b2e';x.fillRect(lx,ly,96,30);x.fillStyle=on?'#000':'#55575c';x.font='bold 12px Arial';x.textAlign='center';x.textBaseline='middle';x.fillText(t,lx+48,ly+15);});
-  const gl=R3.gl;gl.bindTexture(gl.TEXTURE_2D,R3.panelTex);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
-  if(R3.panelSized)gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,cv);else{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,cv);R3.panelSized=true;}   // the storage once, then only its contents
-}
+/* the console's face: the radios and the transponder with their green figures, knobs, the audio panel (drawn once) */
+function consoleTexDraw(){const cv=document.createElement('canvas');cv.width=cv.height=512;const x=cv.getContext('2d');
+  const g=x.createLinearGradient(0,0,0,512);g.addColorStop(0,'#33353a');g.addColorStop(1,'#26282c');x.fillStyle=g;x.fillRect(0,0,512,512);
+  {let sd=11;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};for(let i=0;i<2600;i++){const a=rnd();x.fillStyle=a<0.5?`rgba(255,255,255,${(a*0.06).toFixed(3)})`:`rgba(0,0,0,${((a-0.5)*0.14).toFixed(3)})`;x.fillRect(rnd()*512,rnd()*512,1.5,1.5);}}
+  const knob=(X,Y,r)=>{x.fillStyle='#0d0e10';x.beginPath();x.arc(X,Y,r+3,0,7);x.fill();const kg=x.createRadialGradient(X-r*0.35,Y-r*0.35,1,X,Y,r);kg.addColorStop(0,'#70747b');kg.addColorStop(1,'#202226');x.fillStyle=kg;x.beginPath();x.arc(X,Y,r,0,7);x.fill();
+    x.strokeStyle='rgba(0,0,0,0.5)';x.lineWidth=1;for(let i=0;i<16;i++){const a=i/16*2*Math.PI;x.beginPath();x.moveTo(X+Math.cos(a)*r*0.82,Y+Math.sin(a)*r*0.82);x.lineTo(X+Math.cos(a)*r,Y+Math.sin(a)*r);x.stroke();}};
+  const unit=(Y,h,lab,figs)=>{pnlRR(x,20,Y,472,h,10);x.fillStyle='#16171a';x.fill();x.strokeStyle='rgba(255,255,255,0.12)';x.lineWidth=2;x.stroke();
+    for(const [sx,sy] of [[30,Y+10],[482,Y+10],[30,Y+h-10],[482,Y+h-10]])pnlScrew(x,sx,sy,4);pnlLabel(x,lab,70,Y+18,13,'#9a9ea6');
+    figs.forEach(([t,w],i)=>{const X=44+i*(w+16),Yd=Y+30;pnlRR(x,X,Yd,w,h-48,4);x.fillStyle='#020302';x.fill();x.font='bold 34px "Courier New",monospace';x.textAlign='center';x.textBaseline='middle';x.fillStyle=i?'#4fb85a':'#8af08f';x.fillText(t,X+w/2,Yd+(h-48)/2+1);});
+    knob(430,Y+h/2+6,Math.min(26,h/2-14));};
+  unit(22,116,'COM 1',[['118.700',160],['121.500',160]]);unit(152,106,'NAV 1',[['110.30',140],['113.90',140]]);unit(272,96,'XPDR',[['7000',130],['ALT',90]]);
+  {pnlRR(x,20,382,472,108,10);x.fillStyle='#16171a';x.fill();x.strokeStyle='rgba(255,255,255,0.12)';x.lineWidth=2;x.stroke();pnlLabel(x,'AUDIO',70,398,13,'#9a9ea6');
+   ['COM1','COM2','NAV1','NAV2','ADF','MKR','INT','SPKR'].forEach((t,i)=>{const X=40+(i%4)*112,Y=414+Math.floor(i/4)*36;pnlRR(x,X,Y,96,28,4);x.fillStyle=i===0||i===6?'#3c4a3c':'#33363c';x.fill();x.strokeStyle='rgba(0,0,0,0.6)';x.stroke();pnlLabel(x,t,X+48,Y+14,13,i===0||i===6?'#bfe8bf':'#c8ccd2');});}
+  return cv;}
+/* the panel's texture: the flat panel (89_panel.js) laid out for the 3D panel and drawn at about the screen's
+   resolution (1, 1.5 or 2 texels a millimetre) into a texture with mipmaps, so it stays sharp and calm when
+   seen at an angle; redrawn at 30 Hz (15 in light mode) */
+function panel3dK(){const dpr=typeof devicePixelRatio==='number'&&devicePixelRatio>0?devicePixelRatio:1;let f=(R3.h||800)*dpr/2/Math.tan((R3.cam&&R3.cam.fov||1.3)/2)*0.001/0.74;
+  f*=P3_K;return gfxLite()?1:f>1.6?2:f>1.1?1.5:1;}   // texels per nominal pixel
+function panel3dDraw(){const gl=R3.gl,cv=R3.panelCv;if(!cv||!R3.panelTex)return;const k=panel3dK(),L=panelLayout(P3_WN,PNL_H+16,0,true),top=L.t-14;
+  if(k!==P3.k){P3.k=k;cv.width=Math.round(P3_WN*k);cv.height=Math.round((PNL_H+16)*k);P3.tw=1;while(P3.tw<cv.width)P3.tw*=2;P3.th=1;while(P3.th<cv.height)P3.th*=2;
+    gl.bindTexture(gl.TEXTURE_2D,R3.panelTex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,P3.tw,P3.th,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+    const U=cv.width/P3.tw,V=cv.height/P3.th;gl.bindBuffer(gl.ARRAY_BUFFER,R3.m.panel.vt);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([0,0,U,0,U,V,0,V]),gl.DYNAMIC_DRAW);}
+  const x=cv.getContext('2d');x.setTransform(1,0,0,1,0,0);
+  const c0=PANEL.cache,k0=PANEL.key;PANEL.cache=P3.st;PANEL.key=P3.key;const st=panelStatic(L,k);P3.st=PANEL.cache;P3.key=PANEL.key;PANEL.cache=c0;PANEL.key=k0;   // its own cache: the flat panel's stays as it is
+  x.drawImage(st,0,0);x.setTransform(k,0,0,k,0,-top*k);panelSix(x,L,k);panelCpds(x,L);
+  if(cfg.hud){hudCtl(x,L.ctl.cx,L.ctl.cy);coachCtlCues(x,L.ctl.cx,L.ctl.cy);hudNav(x,L.nav.plan.cx,L.nav.plan.cy,L.nav.plan.R,L.nav.prof);if(L.rot)hudDisc(x,L.rot.cx,L.rot.cy);}   // the trainer's screens, as in the flat panel only with the HUD on
+  x.setTransform(1,0,0,1,0,0);
+  gl.bindTexture(gl.TEXTURE_2D,R3.panelTex);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,cv);gl.generateMipmap(gl.TEXTURE_2D);}
 /* The cockpit has its own near plane of 2 cm, so the frame 0.3-1.5 m from
    the eye is sharp without costing the scenery its depth precision (the
    scene's near plane is 1 m). With a 24-bit depth buffer it is drawn
@@ -5106,17 +5419,18 @@ function cockpitVP(){const c=R3.cam;return m4mul(m4persp(c.fov,R3.w/R3.h,0.02,60
 function drawCockpit(){
   const gl=R3.gl,R=qmat(S.q);if(!R3.m.cockpit)return;
   const keep=R3.vp;R3.vp=cockpitVP();
-  const M=m4model(R,S.pos);for(const m of R3.m.cockpit)drawMesh(R3.pr.lit,m,M);
-  for(const [y,sg] of [[0.40,-1],[0.70,1]]){const d=0.07*S.ctl.ped*sg;drawMesh(R3.pr.lit,R3.m.pedal,m4model(R,vadd(S.pos,mrot(R,[2.22+d,y,0.52]))));}   // the pedals follow the pilot's feet
-  if(R3.panelCv){if(R3.panelT===undefined||R3.time-R3.panelT>=0.75/(gfxLite()?15:30)||R3.time<R3.panelT){panelDraw();R3.panelT=R3.time;}
-    if(cfg.panel3d){const pr=R3.pr.tex,m=R3.m.panel;gl.useProgram(pr.p);
-    gl.bindBuffer(gl.ARRAY_BUFFER,m.vp);gl.enableVertexAttribArray(pr.a.aP);gl.vertexAttribPointer(pr.a.aP,3,gl.FLOAT,false,0,0);
-    gl.bindBuffer(gl.ARRAY_BUFFER,m.vt);gl.enableVertexAttribArray(pr.a.aT);gl.vertexAttribPointer(pr.a.aT,2,gl.FLOAT,false,0,0);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.ib);gl.uniformMatrix4fv(pr.u.uMVP,false,m4mul(R3.vp,M));gl.uniform1f(pr.u.uAlpha,1);
-    gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,R3.panelTex);gl.uniform1i(pr.u.uTex,0);gl.disable(gl.CULL_FACE);gl.drawElements(gl.TRIANGLES,6,gl.UNSIGNED_SHORT,0);gl.enable(gl.CULL_FACE);
-    gl.disableVertexAttribArray(pr.a.aT);}}   // the 3D panel face only on request (cfg.panel3d); its canvas feeds the flat panel
+  const M=m4model(R,S.pos),pr=R3.pr.cpt||R3.pr.lit;for(const m of R3.m.cockpit)drawMesh(pr,m,M);
+  for(const [m,sg] of R3.m.pedals)drawMesh(pr,m,m4model(R,vadd(S.pos,mrot(R,[0.06*S.ctl.ped*sg,0,0]))));   // the pedals follow the pilot's feet
+  if(R3.panelCv){if(!P3.k||R3.time-P3.T>=0.75/(VIEW.side?4:gfxLite()?15:30)||R3.time<P3.T){panel3dDraw();P3.T=R3.time;}drawTexMesh(R3.m.panel,R3.panelTex,M);}
+  if(R3.m.console)drawTexMesh(R3.m.console,R3.consoleTex,M);
   R3.vp=keep;
 }
+function drawTexMesh(m,tex,M){const gl=R3.gl,pr=R3.pr.tex;gl.useProgram(pr.p);
+  gl.bindBuffer(gl.ARRAY_BUFFER,m.vp);gl.enableVertexAttribArray(pr.a.aP);gl.vertexAttribPointer(pr.a.aP,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,m.vt);gl.enableVertexAttribArray(pr.a.aT);gl.vertexAttribPointer(pr.a.aT,2,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.ib);gl.uniformMatrix4fv(pr.u.uMVP,false,m4mul(R3.vp,M));gl.uniform1f(pr.u.uAlpha,1);gl.uniform3fv(pr.u.uTint,(R3.ambC||[1,1,1]).map(v=>0.55+0.45*Math.min(1,v)));
+  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.uniform1i(pr.u.uTex,0);gl.disable(gl.CULL_FACE);gl.drawElements(gl.TRIANGLES,m.n,gl.UNSIGNED_SHORT,0);gl.enable(gl.CULL_FACE);
+  gl.disableVertexAttribArray(pr.a.aT);}
 function drawCockpitGlass(){   // the overhead windows' tint, transparent: after the scene
   const gl=R3.gl;if(!R3.m.cockpitGlass)return;const keep=R3.vp;R3.vp=cockpitVP();
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);drawMesh(R3.pr.lit,R3.m.cockpitGlass,m4model(qmat(S.q),S.pos),0.45);gl.depthMask(true);gl.disable(gl.BLEND);
@@ -5322,7 +5636,7 @@ function cameraUpdate(dt){
      the skid (70° to the side, 25° down), the way a pilot glances while hovering; the stick stays in the hand
      (unlike C, which takes the mouse for the head). Released, the head comes back. Shift+Q and Shift+E are the
      tutor's quit and the engines. */
-  const lk=DEV.look,K=DEV.keys,sh=K.ShiftLeft||K.ShiftRight,gl=sh||lk.on?0:(K.KeyE?1:0)-(K.KeyQ?1:0);LOOK_GLANCE.on=gl!==0;
+  const lk=DEV.look,K=DEV.keys,sh=K.ShiftLeft||K.ShiftRight,gl=sh||lk.on?0:Math.sign((K.KeyE?1:0)-(K.KeyQ?1:0)+(typeof padBtnOn==='function'?(padBtnOn('glanceR')?1:0)-(padBtnOn('glanceL')?1:0):0));   // (2.18.6) the glances from the controller as wellLOOK_GLANCE.on=gl!==0;
   if(!lk.on){if(gl){lk.yawT=gl*70*DEG;lk.pitchT=-25*DEG;}else if(HT.on&&HT.ok&&cfg.view==='cockpit'){lk.yawT=HT.yaw;lk.pitchT=HT.pitch;}else{lk.yawT=(lk.yawT||0)*Math.max(0,1-dt*6);lk.pitchT=(lk.pitchT||0)*Math.max(0,1-dt*6);}}   // (2.13) the head by webcam (88_headtrack.js) after the glances
   const kf=Math.min(1,dt/0.12);lk.yaw+=((lk.yawT||0)-lk.yaw)*kf;lk.pitch+=((lk.pitchT||0)-lk.pitch)*kf;
   aprStep(dt);   // (2.12) the approach view's state, in every view (switching to the cockpit finds it current)
@@ -5361,7 +5675,14 @@ function cameraUpdate(dt){
    allowed up to 100° in either direction, which still stretched the frame
    in narrow and wide windows. Returns the vertical angle and the look-down
    angle. */
-function cockpitFov(asp,k){const h0=clamp(cfg.fov||72,50,90)*DEG,vMax=62*DEG,vMin=46*DEG,hMax=85*DEG;k=k||0;
+function cockpitFov(asp,k){
+  /* (2.18.0, trial) The 3D cockpit of 2.0 back: the line of sight 9° down as then, its own field of view (90° across
+     by default, up to 110°, not held to 62° in height: the edges are the door windows and the ground beside the
+     aircraft, what a pilot sees out of the corner of his eye), and the approach view only the gaze, 24° lower:
+     the lower windscreen and the chin windows are part of the cockpit, nothing more to draw. */
+  if(VIEW.side){const h=clamp(VIEW.fov,30,120)*DEG,v=2*Math.atan(Math.tan(h/2)/asp),m=VIEW.msg;return {v,down:m&&m.gaze!==null&&m.gaze!==undefined?m.gaze:clamp(47*DEG-v/2,4*DEG,14*DEG)};}   // (2.20.0) an extra window: its own angle across, the main view's gaze
+  if(cfg.panel3d){const h=clamp(cfg.fov3d||90,60,110)*DEG,v=clamp(2*Math.atan(Math.tan(h/2)/asp),64*DEG,95*DEG);return {v,down:clamp(47*DEG-v/2,4*DEG,14*DEG)+(k||0)*24*DEG};}   // (2.18.1) at least 64° high (a wide window widens the view instead), the bottom edge 47° down: the panel, under it the chin windows' front
+  const h0=clamp(cfg.fov||72,50,90)*DEG,vMax=62*DEG,vMin=46*DEG,hMax=85*DEG;k=k||0;
   let v=2*Math.atan(Math.tan(h0/2)/asp);
   if(v>vMax)v=vMax;
   else if(v<vMin){const h=Math.min(hMax,Math.max(h0,2*Math.atan(Math.tan(vMin/2)*asp)));v=2*Math.atan(Math.tan(h/2)/asp);}
@@ -5424,7 +5745,7 @@ function render(dt){
   /* Nearest first, so the depth test turns hidden pixels away before they are shaded: the cockpit, the
      aircraft, buildings and trees, then the ground, then the sky into whatever is left. Then the shadow
      and everything transparent. (Until 2.2 the sky and the ground were shaded first, under everything.) */
-  const cockpit=cfg.view==='cockpit'&&!!cfg.panel3d,early=cockpit&&R3.info&&R3.info.depthBits>=24;   // the 3D cockpit only on request (cfg.panel3d); since 2.6.1 the cockpit is the flat panel (89_panel.js)
+  const cockpit=cfg.view==='cockpit'&&!!cfg.panel3d&&!(VIEW.side&&!VIEW.frame),early=cockpit&&R3.info&&R3.info.depthBits>=24;   // the 3D cockpit only on request (cfg.panel3d); since 2.6.1 the cockpit is the flat panel (89_panel.js)
   if(early){gl.depthRange(0,0.01);drawCockpit();gl.depthRange(0.01,1);}
   // the aircraft
   R3.spec=0.55;drawMesh(R3.pr.lit,R3.m.body,m4model(R,S.pos));   // from the cockpit the cabin's own faces are back faces (culled): only skids, nose and tail show
@@ -6013,7 +6334,7 @@ async function htStart(){if(HT.on||HT.busy)return;HT.busy=true;
       HT.det=await tv.FaceDetector.createFromOptions(fs,{baseOptions:{modelAssetBuffer:bin,delegate:'CPU'},runningMode:'VIDEO',minDetectionConfidence:0.5});}
     HT.on=true;HT.ok=false;HT.cal=null;HT.acc=[];HT.lost=0;HT.status='looking for the face… (look at the screen)';
   }catch(e){htStop();const emb=(()=>{try{return window.self!==window.top;}catch(_){return true;}})(),nm=e&&e.name||'';
-    HT.status=(emb&&(nm==='NotAllowedError'||nm==='SecurityError'||!navigator.mediaDevices))?'the camera is not available inside an embedded page: open the page directly in the browser':
+    HT.status=(emb&&(nm==='NotAllowedError'||nm==='SecurityError'||!navigator.mediaDevices))?'the camera is not available inside an embedded page: open the downloaded HTML file directly in the browser':
       nm==='NotAllowedError'?'the camera was not allowed (the browser\'s camera permission for this page)':nm==='NotFoundError'?'no camera found':'not started: '+String(e&&e.message||e).slice(0,120);}
   HT.busy=false;}
 function htStop(){HT.on=false;HT.ok=false;HT.yaw=0;HT.pitch=0;if(HT.stream)HT.stream.getTracks().forEach(t=>t.stop());HT.stream=null;HT.video=null;HT.status='off';}
@@ -6051,10 +6372,13 @@ function htStep(dt){if(!HT.on||!HT.det||!HT.video)return;const now=performance.n
 const PANEL={cache:null,key:'',lay:null,card:null,cardKey:''};
 const PNL_W=1330,PNL_H=236;
 /* where everything sits, in nominal pixels (screen = nominal × s) */
-function panelLayout(W,Hh,up){
-  const s=Math.min(1,W/PNL_W),Wn=W/s,Hn=Hh/s,t=Hn-PNL_H-(up||0)/s,rot=cfg.rotorDisc!==false;   // up (2.12): lifted this many screen pixels off the bottom (the approach view)
-  const parts=[['ctl',224],['g',18],['cpds',176],['g',22],['six',312],['g',22],['nav',330]].concat(rot?[['g',18],['rot',176]]:[]);
-  const tot=parts.reduce((a,p)=>a+p[1],0);let x=Wn/2-tot/2;const L={s,Wn,Hn,t,W,Hh};
+function panelLayout(W,Hh,up,p3){
+  const s=p3?1:Math.min(1,W/PNL_W),Wn=W/s,Hn=Hh/s,t=Hn-PNL_H-(up||0)/s,rot=cfg.rotorDisc!==false;   // up (2.12): lifted this many screen pixels off the bottom (the approach view)
+  /* (2.18.1) p3: the 3D cockpit's panel, 1 mm a pixel: the flight instruments ahead of the pilot in the right seat, the CPDS left of
+     them in the middle, then the control positions and the navigation display towards the copilot; (2.19.0) the rotor state right
+     of the flight instruments, all of it inside a 90° view */
+  const parts=p3?[['nav',330],['g',18],['ctl',224],['g',18],['cpds',176],['g',22],['six',312]].concat(rot?[['g',18],['rot',176]]:[]):[['ctl',224],['g',18],['cpds',176],['g',22],['six',312],['g',22],['nav',330]].concat(rot?[['g',18],['rot',176]]:[]);
+  const tot=parts.reduce((a,p)=>a+p[1],0);let x=p3?P3_SIX-156-788:Wn/2-tot/2;const L={s,Wn,Hn,t,W,Hh,p3:!!p3};
   for(const [k,w] of parts){if(k!=='g')L[k]={x,w};x+=w;}
   L.ctl.y=t+40;L.ctl.h=140;L.ctl.cx=L.ctl.x+54;L.ctl.cy=L.ctl.y+62;
   L.cpds.wu={x:L.cpds.x,y:t+22,w:176,h:46};L.cpds.vemd={x:L.cpds.x,y:t+74,w:176,h:150};
@@ -6064,6 +6388,10 @@ function panelLayout(W,Hh,up){
   return L;}
 /* the screen rectangle of a nominal one */
 function panelScr(L,x,y,w,h){return [x*L.s,y*L.s,w*L.s,h*L.s];}
+/* (2.18.0, trial) the 3D panel's upper edge on the screen: the HUD's hints, boxes and lines stay above it as above the flat panel */
+function panel3dTop(Hh){if(cfg.view!=='cockpit'||!cfg.panel3d||DEV.look.on||!R3.cam||!R3.cam.f||!S.q)return Hh;const R=qmat(S.q);let t=Hh;
+  for(const y of [-0.70,-0.30,0,0.42,0.74])for(const [bx,bz] of [[2.265,-0.073],[2.295,-0.064]]){const p=project(vadd(S.pos,mrot(R,[bx,y,bz])));if(p&&p[0]>-50&&p[0]<R3.w+50)t=Math.min(t,p[1]);}   // the glareshield's outline
+  return t<Hh-24?Math.max(t-2,Hh*0.25):Hh;}
 function panelVisible(){if(cfg.view!=='cockpit'||cfg.panel3d)return 0;const lk=DEV.look;if(lk.on)return 0;
   if(HT.on&&HT.ok&&!LOOK_GLANCE.on)return 1-sm(0.35,0.7,Math.abs(lk.yaw||0)+Math.max(0,lk.pitch||0)*0.8);   // (2.13) with the head tracked the panel stays for small turns and when looking down (it is down there), and goes when the head turns away
   return 1-sm(0.02,0.15,Math.abs(lk.yaw||0)+Math.abs(lk.pitch||0));}
@@ -6089,18 +6417,19 @@ const PNL_VSI=v=>Math.PI+clamp(v,-2000,2000)/2000*Math.PI*0.9;                 /
 const PNL_RA=h=>{const f=h<=500?h/500*0.62:0.62+Math.min(1,(h-500)/2000)*0.3;return -Math.PI/2+f*Math.PI*2;};   // 0-500 ft over 223°, to 2500 over 108° more
 /* the static panel: surface, glareshield, housings, bezels, faces, placards; cached per size */
 function panelStatic(L,k){
-  const key=[L.W,L.Hh,k,L.s,cfg.rotorDisc!==false].join('|');if(PANEL.key===key&&PANEL.cache)return PANEL.cache;
+  const key=[L.W,L.Hh,k,L.s,cfg.rotorDisc!==false,!!L.p3].join('|');if(PANEL.key===key&&PANEL.cache)return PANEL.cache;
   const cv=PANEL.cache||document.createElement('canvas'),top=L.t-14,h=PNL_H+16;cv.width=Math.ceil(L.W*k);cv.height=Math.ceil(h*L.s*k);
   const x=cv.getContext('2d');x.setTransform(k*L.s,0,0,k*L.s,0,-top*k*L.s);x.clearRect(0,top,L.Wn,h);
   const t=L.t,Wn=L.Wn;
   // the panel surface under the glareshield: dark grey, light from above, a fine grain
-  const edge=()=>{x.beginPath();x.moveTo(-2,t+8);x.quadraticCurveTo(Wn/2,t-8,Wn+2,t+8);};
+  const edge=()=>{x.beginPath();if(L.p3){x.moveTo(-2,top);x.lineTo(Wn+2,top);}else{x.moveTo(-2,t+8);x.quadraticCurveTo(Wn/2,t-8,Wn+2,t+8);}};   // (2.18.1) the 3D panel: all of it, the glareshield is its own
   const bot=t+PNL_H+2;edge();x.lineTo(Wn+2,bot);x.lineTo(-2,bot);x.closePath();
   const g=x.createLinearGradient(0,t,0,bot);g.addColorStop(0,'#3a3c41');g.addColorStop(0.12,'#2f3135');g.addColorStop(1,'#222327');x.fillStyle=g;x.fill();
   {x.save();edge();x.lineTo(Wn+2,bot);x.lineTo(-2,bot);x.closePath();x.clip();let sd=7;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};
    for(let i=0;i<Wn*PNL_H/90;i++){const px=rnd()*Wn,py=t+rnd()*PNL_H,a=rnd();x.fillStyle=a<0.5?`rgba(255,255,255,${(a*0.05).toFixed(3)})`:`rgba(0,0,0,${((a-0.5)*0.12).toFixed(3)})`;x.fillRect(px,py,1.2,1.2);}x.restore();}
   // the glareshield: a padded coaming with a rounded lip, its stitching, and its shade on the panel
-  {const lip=x.createLinearGradient(0,t-9,0,t+16);lip.addColorStop(0,'#505358');lip.addColorStop(0.18,'#2a2c30');lip.addColorStop(0.6,'#16171a');lip.addColorStop(1,'rgba(22,23,26,0)');
+  if(L.p3){const sh=x.createLinearGradient(0,top,0,top+34);sh.addColorStop(0,'rgba(0,0,0,0.62)');sh.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=sh;x.fillRect(0,top,Wn,34);}   // the glareshield's shade
+  else{const lip=x.createLinearGradient(0,t-9,0,t+16);lip.addColorStop(0,'#505358');lip.addColorStop(0.18,'#2a2c30');lip.addColorStop(0.6,'#16171a');lip.addColorStop(1,'rgba(22,23,26,0)');
    x.save();edge();x.lineTo(Wn+2,t+26);x.lineTo(-2,t+26);x.closePath();x.clip();x.fillStyle=lip;x.fillRect(0,t-10,Wn,36);
    x.strokeStyle='rgba(255,255,255,0.07)';x.setLineDash([3,3]);x.lineWidth=0.8;x.beginPath();x.moveTo(-2,t+14);x.quadraticCurveTo(Wn/2,-2+t,Wn+2,t+14);x.stroke();x.setLineDash([]);x.restore();
    edge();x.strokeStyle='rgba(255,255,255,0.22)';x.lineWidth=1.4;x.stroke();}
@@ -6208,7 +6537,7 @@ function panelCpds(x,L){
 /* the whole panel; returns the layout, or null when it is not drawn. The trainer's screens are drawn
    by their own code inside the panel's scale (90_hud.js) */
 function panelDraw2D(x,W,Hh,k){
-  const a=panelVisible();HUD.panelA=a;if(a<0.02){HUD.panelTop=Hh;HUD.panelUp=0;PANEL.lay=null;return null;}
+  const a=panelVisible();HUD.panelA=a;if(a<0.02){HUD.panelTop=panel3dTop(Hh);HUD.panelA=HUD.panelTop<Hh?1:0;HUD.panelUp=0;PANEL.lay=null;return null;}
   const up=panelLift(W,Hh);HUD.panelUp=up;
   const L=panelLayout(W,Hh,up);PANEL.lay=L;HUD.panelTop=(L.t-8)*L.s;
   const cv=panelStatic(L,k);
@@ -6284,7 +6613,7 @@ function frameDraw2D(x){if(cfg.view!=='cockpit'||cfg.panel3d||cfg.frame===false)
    where they happen on the disc. */
 const HUD={c:null,x:null,aoaMap:null,incT:0,incText:'',incId:''};
 /* (2.17.1) every key, for the ? overlay and the menu's Controls tab */
-const KEYLIST=[['Mouse','a click into the view captures it as the stick; a left click trims; the system\'s pointer acceleration off keeps it steady'],['Right button · C','hold and look around (the mouse turns the head); the middle button too'],['Q E (hold)','glance out of the left / right door window at the ground beside the skid; the mouse keeps flying'],['Shift+Z · Z','head tracking by webcam on / off · centre it'],['Esc','release the mouse; once more: the menu'],['Wheel · W S','collective'],['A D','pedals'],['Arrows','stick'],['T · left click','trim: the attitude flown becomes the centre'],['Shift + arrows','beep trim'],['Y','back to the hover trim'],['Shift+E','engines: the start sequence (brake off, ENG 1, ENG 2, FLIGHT); running: IDLE, then OFF'],['Shift+1 · Shift+2','one engine\'s main switch a step: OFF – IDLE – FLIGHT and back'],['Shift+B','rotor brake (engines off, below 50 % NR)'],['H','hover assist'],['V','autopilot demonstration'],['U I O','autopilot modes: U ALT (height), I HOV (hover position) or IAS (speed), O HDG (heading); moving a control it drives gives it back'],['M (hold)','click to fly: point at a spot on the ground or in the plan view, wheel for a point in the air, click; the gold arrows lead you there · right-click clears'],['K','coach: off / cues / cues + voice'],['1 2 3','cockpit · chase · tower'],['4','the approach view on / off: the gaze lowers 15° (the chin windows: menu, Display; a hint offers it on the approach)'],['F','flight path marker'],['P','predicted path on / off'],['Space','pause'],['R','repeat reset'],['G','engine failure'],['L','replay of the last 20 s'],['X','CSV export'],['N B Shift+Q','tutor next · back · quit'],['? · F1','this list']];
+const KEYLIST=[['Mouse','a click into the view captures it as the stick; a left click trims; the system\'s pointer acceleration off keeps it steady'],['Right button · C','hold and look around (the mouse turns the head); the middle button too'],['Q E (hold)','glance out of the left / right door window at the ground beside the skid; the mouse keeps flying'],['Gamepad','right stick cyclic · left stick collective (up/down) · triggers pedals (right minus left) · A trim (a GameSir G7 Pro: give L5 / R5 the A on the controller) · a press on the left stick: that stick looks around, the right one flies on (a click: until the next click; held: while held) · LB / RB glance left / right · D-pad beep trim · Menu › Controls › Controller mapping'],['Shift+Z · Z','head tracking by webcam on / off · centre it'],['Esc','release the mouse; once more: the menu'],['Wheel · W S','collective'],['A D','pedals'],['Arrows','stick'],['T · left click','trim: the attitude flown becomes the centre'],['Shift + arrows','beep trim'],['Y','back to the hover trim'],['Shift+E','engines: the start sequence (brake off, ENG 1, ENG 2, FLIGHT); running: IDLE, then OFF'],['Shift+1 · Shift+2','one engine\'s main switch a step: OFF – IDLE – FLIGHT and back'],['Shift+B','rotor brake (engines off, below 50 % NR)'],['H','hover assist'],['V','autopilot demonstration'],['U I O','autopilot modes: U ALT (height), I HOV (hover position) or IAS (speed), O HDG (heading); moving a control it drives gives it back'],['M (hold)','click to fly: point at a spot on the ground or in the plan view, wheel for a point in the air, click; the gold arrows lead you there · right-click clears'],['K','coach: off / cues / cues + voice'],['1 2 3','cockpit · chase · tower'],['4','the approach view on / off: the gaze lowers 15° (the chin windows: menu, Display; a hint offers it on the approach)'],['5','the 3D cockpit (trial): the panel in the airframe, the lower windscreen and the chin windows, a wider view; 5 again for the flat panel'],['F','flight path marker'],['P','predicted path on / off'],['Space','pause'],['R','repeat reset'],['G','engine failure'],['L','replay of the last 20 s'],['X','CSV export'],['N B Shift+Q','tutor next · back · quit'],['? · F1','this list']];
 const HUD_COL={ink:'#e8e2d6',mute:'#8a8274',amber:'#ffb300',hot:'#ff3b1f',ice:'#6fd3e0',ok:'#7ad36f',panel:'rgba(13,12,10,0.62)'};
 function hudInit(canvas){HUD.c=canvas;HUD.x=canvas.getContext('2d');HUD.aoaMap=new Float32Array(24*8).fill(NaN);}
 function aoaColor(a,st){const d=a*RAD;if(isNaN(d))return '#222';
@@ -6345,8 +6674,9 @@ function hudNav(x,px,py,pr,pf){const psi=S.eul[2];x.save();x.font='13px "Arial N
     x.restore();}
 /* where the instruments are (screen pixels), for the tutor's highlights: the bottom row, or the panel's screens in the cockpit */
 function hudRects(W,Hh){const L=PANEL.lay,f=L?L.s:1,sc=r=>r&&r.map(v=>v*f);
-  const by=L?Math.min(Hh/2-92,HUD.panelTop-86):Hh/2-92,hz=cfg.view==='cockpit'&&R3.cam.f?project(vadd(R3.cam.pos,[Math.cos(S.eul[2])*4000,Math.sin(S.eul[2])*4000,0])):null;   // (2.12) the boxes above a lifted panel; the horizon's highlight where the horizon is
+  const by=L||(cfg.panel3d&&HUD.panelA>0.5)?Math.min(Hh/2-92,HUD.panelTop-86):Hh/2-92,hz=cfg.view==='cockpit'&&R3.cam.f?project(vadd(R3.cam.pos,[Math.cos(S.eul[2])*4000,Math.sin(S.eul[2])*4000,0])):null;   // (2.12) the boxes above a lifted panel; the horizon's highlight where the horizon is
   const top={hdg:[W/2-172,2,344,62],ias:[10,by,114,68],ra:[W-124,by,114,68],horizon:hz?[W/2-70,clamp(hz[1],60,Hh-100)-45,140,90]:[W/2-70,Hh/2-70,140,90]};
+  if(!L&&cfg.view==='cockpit'&&cfg.panel3d)return top;   // (2.18.0) the 3D panel: no flat screens to point at
   if(L){const c=[L.ctl.cx,L.ctl.cy],p=L.nav.plan,v=L.cpds.vemd;
     return Object.assign(top,{nrfli:sc([v.x-4,v.y-4,v.w+8,v.h+8]),fli:sc([v.x,v.y,v.w*0.55,v.h*0.6]),nr:sc([v.x+v.w*0.5,v.y,v.w*0.5,v.h*0.6]),disc:L.rot?sc([L.rot.cx-86,L.rot.cy-86,172,172]):null,
       ctl:sc([c[0]-42,c[1]-42,194,84]),col:sc([c[0]+34,c[1]-36,22,72]),ped:sc([c[0]+56,c[1]+18,92,18]),stick:sc([c[0]-34,c[1]-34,68,68]),drift:sc([p.cx-p.R-10,p.cy-p.R-10,2*p.R+20,2*p.R+20]),profile:sc(L.nav.prof)});}
@@ -6445,7 +6775,7 @@ function hudDraw(dt){
     for(const [lo,hi,col] of bands){x.strokeStyle=col;x.beginPath();x.arc(cx,cy,r,ang(lo),ang(hi));x.stroke();}
     x.strokeStyle=HUD_COL.ink;x.lineWidth=3;const a=ang(val);x.beginPath();x.moveTo(cx+Math.cos(a)*(r-12),cy+Math.sin(a)*(r-12));x.lineTo(cx+Math.cos(a)*(r+8),cy+Math.sin(a)*(r+8));x.stroke();
     x.textAlign='center';x.fillStyle=HUD_COL.mute;x.fillText(label,cx,cy+r-2);x.font='bold 22px "Arial Narrow",sans-serif';x.fillStyle=HUD_COL.ink;x.fillText(fmt,cx,cy-2);x.font='13px "Arial Narrow",sans-serif';};
-  if(cockpit){if(S.eng.mode==='off'&&S.NR<5&&PANEL.lay){x.fillStyle=HUD_COL.amber;x.textAlign='left';x.fillText('Shift+E  start the engines (by hand: Shift+B rotor brake, Shift+1, Shift+2)',16,HUD.panelTop-14);}   // the panel's VEMD shows rotor speed, FLI and the engines
+  if(cockpit){if(S.eng.mode==='off'&&S.NR<5&&(PANEL.lay||HUD.panelA>0.5)){x.fillStyle=HUD_COL.amber;x.textAlign='left';x.fillText('Shift+E  start the engines (by hand: Shift+B rotor brake, Shift+1, Shift+2)',16,HUD.panelTop-14);}   // the panel's VEMD shows rotor speed, FLI and the engines
   }else{x.save();x.scale(sB,sB);const Hh=Hb;const cx=70,cy=Hh-80;x.fillStyle=HUD_COL.panel;x.fillRect(8,Hh-150,260,142);
     const auto=S.eng.mode==='off'||S.eng.fli<1.5;
     const nb=auto?[[80,85,HUD_COL.hot],[85,110,HUD_COL.ok],[110,120,HUD_COL.hot]]:[[80,90,HUD_COL.hot],[90,97,HUD_COL.amber],[97,104,HUD_COL.ok],[104,106,HUD_COL.amber],[106,120,HUD_COL.hot]];
@@ -6916,6 +7246,13 @@ function coachColDir(){const v=COACH.cue.col||0,d=COACH.colDir||0,now=S?S.t:0;
 /* the legend for the first 20 s after switching on; on the hints' line (2.13.3: it lay at a fixed height, in the cockpit on the panel) */
 function coachLegend(x,W){if(!COACH.on||GUIDE.on||REPLAY.on||!S||S.t-COACH.legendT>=20)return;const y=hudSlotB(22);
   x.font='12px "Arial Narrow",sans-serif';x.textAlign='center';x.fillStyle='rgba(13,12,10,0.7)';x.fillRect(W/2-250,y,500,22);x.fillStyle=COACH_GREEN;x.fillText('Coach: green arrow = move the stick this way · ring = target · red = rotor limit · K cycles',W/2,y+15);}
+/* (2.18.1) the coach's marks on the controls display: the collective and pedal arrows with their words, the ghost stick */
+function coachCtlCues(x,bx,by){if((!COACH.on&&!GUIDE.on)||REPLAY.on||!COACH.alive)return;const CC=GUIDE.on?GUIDE_COL:COACH_GREEN,c=COACH.cue;x.save();x.font='bold 12px "Arial Narrow",sans-serif';x.textAlign='center';x.textBaseline='middle';
+  if(COACH.colDir&&!axisHeld('col')){const up=COACH.colDir>0,ax=bx+45,ay=up?by-44:by+40;x.fillStyle=CC;x.beginPath();x.moveTo(ax,ay+(up?-12:12));x.lineTo(ax-8,ay);x.lineTo(ax+8,ay);x.closePath();x.fill();x.fillText(up?('collective in'):('collective out'),ax,up?ay-18:ay+26);}
+  if(Math.abs(c.ped)>0.1&&!axisHeld('ped')){const d=c.ped>0?1:-1,ax=bx+100+d*56,ay=by+26;x.fillStyle=CC;x.beginPath();x.moveTo(ax+d*14,ay);x.lineTo(ax,ay-8);x.lineTo(ax,ay+8);x.closePath();x.fill();x.fillText(d>0?('right pedal'):('left pedal'),bx+100+d*60,ay+24);}
+  // ghost stick in the controls box: a ring where the stick belongs
+  if(!(axisHeld('lon')&&axisHeld('lat'))){const gx=bx+(S.ctl.lat+c.lat)*28,gy=by-(S.ctl.lon+c.lon)*28;x.strokeStyle=CC;x.lineWidth=2;x.beginPath();x.arc(gx,gy,5,0,7);x.stroke();}
+  x.restore();}
 function coachDraw(x,W,Hh){
   if((!COACH.on&&!GUIDE.on)||REPLAY.on)return;
   const CC=GUIDE.on?GUIDE_COL:COACH_GREEN;
@@ -6931,12 +7268,7 @@ function coachDraw(x,W,Hh){
     const lab=Math.abs(c.lon)>Math.abs(c.lat)?(c.lon>0?('forward'):('back')):(c.lat>0?('right'):('left'));
     x.font='bold 14px "Arial Narrow",sans-serif';x.textAlign='center';x.fillStyle='#0d0c0a';x.fillText(lab,ex+1,ey-19);x.fillStyle=CC;x.fillText(lab,ex,ey-20);}
   // collective and pedal arrows beside the controls box, with words
-  const CF=hudCtlFrame(W,Hh),bx=CF.cx,by=CF.cy;x.save();x.scale(CF.s,CF.s);x.font='bold 12px "Arial Narrow",sans-serif';x.textAlign='center';   // on the control indicator: in the cockpit inside the panel's scale
-  if(COACH.colDir&&!axisHeld('col')){const up=COACH.colDir>0,ax=bx+45,ay=up?by-44:by+40;x.fillStyle=CC;x.beginPath();x.moveTo(ax,ay+(up?-12:12));x.lineTo(ax-8,ay);x.lineTo(ax+8,ay);x.closePath();x.fill();x.fillText(up?('collective in'):('collective out'),ax,up?ay-18:ay+26);}
-  if(Math.abs(c.ped)>0.1&&!axisHeld('ped')){const d=c.ped>0?1:-1,ax=bx+100+d*56,ay=by+26;x.fillStyle=CC;x.beginPath();x.moveTo(ax+d*14,ay);x.lineTo(ax,ay-8);x.lineTo(ax,ay+8);x.closePath();x.fill();x.fillText(d>0?('right pedal'):('left pedal'),bx+100+d*60,ay+24);}
-  // ghost stick in the controls box: a ring where the stick belongs
-  if(!(axisHeld('lon')&&axisHeld('lat'))){const gx=bx+(S.ctl.lat+c.lat)*28,gy=by-(S.ctl.lon+c.lon)*28;x.strokeStyle=CC;x.lineWidth=2;x.beginPath();x.arc(gx,gy,5,0,7);x.stroke();}
-  x.restore();
+  if(!(cfg.view==='cockpit'&&cfg.panel3d)){const CF=hudCtlFrame(W,Hh);x.save();x.scale(CF.s,CF.s);coachCtlCues(x,CF.cx,CF.cy);x.restore();}   // on the control indicator: in the flat cockpit inside the panel's scale; (2.18.1) in the 3D cockpit drawn with the panel's texture (panel3dDraw)
   // the word and the sentence
   if(COACH.hint){const lvl=COACH.hintLevel,flash=S.t-(COACH.flash||0)<0.4;x.textAlign='center';
     x.font='bold 20px "Arial Narrow",sans-serif';const tw=Math.max(x.measureText(COACH.hint).width,0)+40;x.font='13px "Arial Narrow",sans-serif';const lw=x.measureText(COACH.long).width+40;
@@ -7338,7 +7670,7 @@ const EXERCISES={
   roof:{name:'Rooftop pad',reset:'approach',target:[-260,-420,3],brief:'The hospital pad, 22 m up at 500 m south-west of the field. No ground texture under the nose on short final: fly the approach on the pad markings and the perimeter lights, and keep an escape route until the skids are inside the ring.'},
   confined:{name:'Confined area',reset:'approach',brief:'The tree ring at 340 m to the south-east. A steep approach into it needs power in ground effect it will not have; plan the escape before committing.'},
   auto:{name:'Autorotation',reset:'high',trigger:'engfail',brief:'Both engines fail ten seconds after the reset. Collective down at once, 65-70 kt, NR in the green. Flare at 100 ft, level, cushion with the last of the rotor energy.'},
-  vrs:{name:'Vortex ring state',reset:'high',brief:'Slow to below 15 kt and let the sink pass 800 fpm with power on. When the VRS lamp comes on, recover: forward cyclic decisively with the collective up as power allows (the classical technique Airbus advises). With no room ahead, the Vuichard technique for this counterclockwise rotor: take-off power, right cyclic to a 15–20° bank, left pedal for the heading.'},
+  vrs:{name:'Vortex ring state',reset:'high',brief:'Slow to below 15 kt and let the sink pass 800 fpm with power on. When the VRS lamp comes on, recover: forward cyclic decisively with the collective up as power allows (the classical technique Airbus advises). With no room ahead, the Vuichard technique for a clockwise rotor: take-off power, left cyclic to a 15–20° bank, right pedal for the heading.'},
   approach:{name:'Approach with the phantom',reset:'approach',phantom:'approach',brief:'The phantom flies a 6° approach to the pad and terminates in a hover. Fly formation on it. It knows where the power comes in at translational lift.'},
   peak:{name:'Mountain top (the Kuppe)',reset:'approach',start:[1250,700,380,0,60],target:[2350,700,3],brief:'The rounded summit 1.1 km ahead, 260 m high, with a pad on its flat top and a windsock. Up there the air is thinner and the wind comes over the crest: approach into the wind, a little steeper than usual, and keep the escape downhill in mind. The flanks fall away on all sides: no ground cushion until the last metres.'},
   clearing:{name:'Forest clearing',reset:'hover',start:[200,-220,150,270,30],target:[200,-880,3],brief:'A clearing of some 50 m in the forest 660 m west, beyond the power line along the road (the wires sag to about 9 m between the pylons). Cross the line well above the pylons, then a steep approach into the clearing. The trees stand 11 to 17 m and are obstacles: blades in the crowns end the flight. Above their tops there is no ground cushion, and the downwash recirculates.'},
@@ -7370,7 +7702,7 @@ const MENU=[
   ['controls','Controls',[
     ['Mouse',[['mouse','Mouse cyclic','check'],['mouseButtons','Mouse buttons','select',['look','pedals'],{look:'look (right) · trim (left)',pedals:'pedals'}],['mouseTravel','Mouse travel (px for full stick)','range',300,2500,50,'px'],['mouseCurve','Mouse curve (stick per movement)','select',['linear','mild','strong']]]],
     ['Keyboard',[['kbdCol','Collective keys W/S','select',['metered','rate']],['kbdPed','Pedal keys A/D','select',['heading','rate']],['pedRate','Yaw rate per pedal key','range',10,45,5,'°/s']]],
-    ['Gamepad / joystick',[['padMap','Preset','select',['gamepad','joystick','custom']],['padDead','Stick dead zone','range',0,0.2,0.01,''],['padCurve','Stick curve (cyclic, pedals)','select',['linear','mild','strong'],{linear:'linear',mild:'mild',strong:'strong'}],['padPanel','','pad']],'wide'],
+    ['Gamepad / joystick',[['padMap','Template (this controller)','select',['gamepad','gamepad-ff','gamepad-raw','joystick','empty','custom'],{gamepad:'gamepad, standard layout','gamepad-ff':'gamepad, Firefox with 8 axes','gamepad-raw':'gamepad, Linux without the standard layout',joystick:'joystick',empty:'empty',custom:'its own mapping'}],['padColSpd','Collective speed (stick)','select',['slow','normal','fast'],{slow:'slow',normal:'normal',fast:'fast'}],['padLook','Look button','select',['both','hold'],{both:'click: on / off · held: while held',hold:'while held'}],['padPed','Pedal response','select',['rate','direct'],{rate:'yaw rate, heading held',direct:'pedal position'}],['padDead','Stick dead zone','range',0,0.2,0.01,''],['padCurve','Stick curve (cyclic, pedals)','select',['linear','mild','strong'],{linear:'linear',mild:'mild',strong:'strong'}],['padCyc','Cyclic response (gamepad, forward flight)','select',['gentle','normal','sharp'],{gentle:'gentle',normal:'normal',sharp:'sharp (as a joystick)'}],['padPanel','','pad']],'wide'],
     ['All keys',[['keylist','','keylist']],'wide'],
   ]],
   ['weather','Weather & aircraft',[
@@ -7379,7 +7711,8 @@ const MENU=[
     ['Sky',[['cloud','Cloud cover','range',0,1,0.1,''],['tod','Time of day','range',6.5,19.5,0.5,'h'],['vis','Visibility','range',1.5,20,0.5,'km']]],
   ]],
   ['display','Display',[
-    ['View',[['view','Camera  1/2/3','select',['cockpit','chase','tower']],['fov','Cockpit field of view (across)','range',50,90,2,'°'],['frame','Cockpit frame (attitude reference)','check'],['apr','Approach view (gaze down)  4','select',['off','on']],['aprChin','… with chin windows','check']]],
+    ['View',[['view','Camera  1/2/3','select',['cockpit','chase','tower']],['fov','Cockpit field of view (across)','range',50,90,2,'°'],['panel3d','3D cockpit (trial)  5','check'],['fov3d','3D cockpit field of view (across)','range',60,110,2,'°'],['frame','Cockpit frame (attitude reference)','check'],['apr','Approach view (gaze down)  4','select',['off','on']],['aprChin','… with chin windows','check']]],
+    ['Extra windows',[['views','','views']]],
     ['HUD and sound',[['hud','HUD','check'],['sound','Sound','check'],['volume','Volume','range',0,100,5,'%']]],
     ['Graphics',[['gfx','Graphics (light for weak GPUs)','select',['auto','full','light']],['glinfo','','glinfo'],['perfTest','','perf']]],
     ['Head tracking',[['htPanel','','ht'],['htYaw','Head tracking: turn gain','range',1.5,6,0.25,'x'],['htPitch','Head tracking: nod gain','range',1,5,0.25,'x']]],
@@ -7393,7 +7726,7 @@ if(cfg.apr!=='on')cfg.apr='off';
 if(cfg.frame===undefined)cfg.frame=true;
 if(cfg.aprChin===undefined)cfg.aprChin=true;   // (2.17.2) on: the windows cost little now
 if(cfg.htYaw===undefined)cfg.htYaw=3.5;if(cfg.htPitch===undefined)cfg.htPitch=2.5;   // (2.13) head tracking gains   // (2.13) the approach view's chin windows: off by default (a second pass the integrated GPUs pay for)   // (2.13) the cockpit frame's lines   // (2.12.4) on or off by key, no 'auto' any more
-if(cfg.fov===undefined)cfg.fov=72;   // cockpit field of view across, degrees (the vertical angle is kept between 46 and 62, see cockpitFov)
+if(cfg.fov===undefined)cfg.fov=72;if(cfg.fov3d===undefined)cfg.fov3d=90;if(cfg.panel3d===undefined)cfg.panel3d=true;   // cockpit field of view across, degrees (the vertical angle is kept between 46 and 62, see cockpitFov)
 if(cfg.gfx===undefined){let g=null;try{g=localStorage.getItem('ec135fd.gfx');}catch(e){}cfg.gfx=['auto','full','light'].includes(g)?g:'auto';}   // graphics mode, see GFX in the renderer
 /* (2.14) Profiles: one choice for the aids, the coach and the displays (2.16.1: not the weather any more; no wind unless chosen). Changing any of them by
    hand (in the setup or by key) makes it 'custom'. Realistic: rate damping only, no attitude
@@ -7427,7 +7760,7 @@ function profileCheck(){   // a setting changed by hand: the profile and the wea
    saved once a second when something changed, never during a lesson or the performance test (they set
    their own), and read before the setup is built. */
 const PERSIST=['mass','cgx','dT','sas','attHold','hdgHold','hoverAssist','cycLaw','kbdCol','kbdPed','pedRate','mouse','mouseButtons','mouseTravel','mouseCurve',
-  'view','fov','cloud','tod','vis','frame','htYaw','htPitch','aprChin','hud','rotorDisc','fpm','predict','predictT','sound','volume','profile','weather'];
+  'view','fov','fov3d','panel3d','cloud','tod','vis','frame','htYaw','htPitch','aprChin','hud','rotorDisc','fpm','predict','predictT','sound','volume','profile','weather'];
 function settingsSnap(){const Wn=windNow(),o={v:6,cfg:{},wind:{dir:WIND.dir,spd:Wn.spd,turb:Wn.turb,gust:Wn.gust},coach:UI.started?coachMode():UI.coachMode};for(const k of PERSIST)if(cfg[k]!==undefined)o.cfg[k]=cfg[k];return o;}
 function settingsSave(){if(TUTOR.on||PT.on||REPLAY.on)return;profileCheck();try{const j=JSON.stringify(settingsSnap());if(j!==UI.savedJ){localStorage.setItem('ec135fd.settings',j);UI.savedJ=j;}}catch(e){}}
 function settingsLoad(){let o=null;try{o=JSON.parse(localStorage.getItem('ec135fd.settings')||'null');}catch(e){}
@@ -7441,7 +7774,7 @@ function settingsLoad(){let o=null;try{o=JSON.parse(localStorage.getItem('ec135f
   UI.coachMode=['off','cues','voice'].includes(o.coach)?o.coach:'cues';UI.savedJ=JSON.stringify(o);return true;}
 function settingsReset(){try{localStorage.removeItem('ec135fd.settings');localStorage.removeItem('ec135fd.gfx');}catch(e){}location.reload();}
 function cfgGet(k){if(k==='startFault'){const x=ENGFAULT.next;return x?x.kind+(x.i+1):'none';}if(k==='coach')return COACH.on;if(k==='coachVoice')return COACH.voice;if(k==='wdir')return WIND.dir;if(k==='wspd')return WIND.spd;if(k==='wturb')return WIND.turb;if(k==='wgust')return WIND.gust;if(k==='padMap')return DEV.padMap;if(k==='padDead')return cfg.padDead;return cfg[k];}
-function cfgSet(k,v){if(k==='startFault'){ENGFAULT.next=v==='none'?null:{kind:v.slice(0,-1),i:+v.slice(-1)-1};if(v!=='none')dlNote(`Armed: the next start of ENG ${v.slice(-1)} will be a ${v.startsWith('hot')?'hot':'hung'} start`);return;}if(k==='profile'){if(v!=='custom')profileApply(v);return;}if(k==='weather'){if(v!=='custom'){weatherApply(v);uiSync();}return;}if(k==='coach'){coachSet(v?(COACH.voice?'voice':'cues'):'off');return;}if(k==='coachVoice'){coachSet(v?'voice':(COACH.on?'cues':'off'));return;}if(k==='wdir')WIND.dir=v;else if(k==='wspd')WIND.spd=v;else if(k==='wturb')WIND.turb=v;else if(k==='wgust')WIND.gust=v;else if(k==='padMap'){DEV.padMap=v;if(v!=='custom')padPreset(v);else padSave();}else if(k==='padDead'){cfg.padDead=v;padSave();}else if(k==='padCurve'){cfg.padCurve=v;padSave();}else cfg[k]=v;
+function cfgSet(k,v){if(k==='startFault'){ENGFAULT.next=v==='none'?null:{kind:v.slice(0,-1),i:+v.slice(-1)-1};if(v!=='none')dlNote(`Armed: the next start of ENG ${v.slice(-1)} will be a ${v.startsWith('hot')?'hot':'hung'} start`);return;}if(k==='profile'){if(v!=='custom')profileApply(v);return;}if(k==='weather'){if(v!=='custom'){weatherApply(v);uiSync();}return;}if(k==='coach'){coachSet(v?(COACH.voice?'voice':'cues'):'off');return;}if(k==='coachVoice'){coachSet(v?'voice':(COACH.on?'cues':'off'));return;}if(k==='wdir')WIND.dir=v;else if(k==='wspd')WIND.spd=v;else if(k==='wturb')WIND.turb=v;else if(k==='wgust')WIND.gust=v;else if(k==='padMap'){DEV.padMap=v;if(v!=='custom')padPreset(v);else padEdited();}else if(k==='padDead'){cfg.padDead=v;padSave();}else if(k==='padCurve'||k==='padCyc'||k==='padColSpd'||k==='padPed'||k==='padLook'){cfg[k]=v;padSave();}else cfg[k]=v;
   if(k==='view')setView(v);
   if(k==='gfx')gfxSet(v);
 }
@@ -7470,6 +7803,10 @@ function buildSetup(){
         if(type==='profnote'){const d=document.createElement('div');d.className='note';d.id='profNote';d.textContent=PROFILE_NOTE[cfg.profile]||'';card.appendChild(d);continue;}
         if(type==='reset'){const d=document.createElement('div');d.className='btns';d.innerHTML='<button id="setReset" title="Back to the first start: beginner profile, default mouse travel, default graphics">Reset all settings</button>';card.appendChild(d);
           d.querySelector('#setReset').onclick=e=>{e.preventDefault();settingsReset();};continue;}
+        if(type==='views'){const d=document.createElement('div');   // (2.20.0) the view out of the doors in windows of their own
+          d.innerHTML='<div class="btns"><button id="viewL" title="The view out of the left door">Left view</button><button id="viewR" title="The view out of the right door">Right view</button><button id="viewX">Close them</button></div><div id="viewSt" class="data note">none open</div><div class="note">Each opens in a window of its own: drag it onto the screen beside this one (the browser cannot place it there), double-click it for full screen. It sits beside this view; drag in it to aim it, the wheel sets its field of view. Each window draws the scene again: in light graphics at 30 frames a second unless it is set otherwise. The keys and the controller work in it as here.</div>';
+          card.appendChild(d);d.querySelector('#viewL').onclick=e=>{e.preventDefault();e.target.blur();viewOpen('left');};d.querySelector('#viewR').onclick=e=>{e.preventDefault();e.target.blur();viewOpen('right');};
+          d.querySelector('#viewX').onclick=e=>{e.preventDefault();e.target.blur();viewCloseAll();};continue;}
         if(type==='pad'){const d=document.createElement('div');d.id='padPanel';card.appendChild(d);padPanelBuild(d);continue;}
         if(type==='ht'){const d=document.createElement('div');   // (2.13) head tracking by webcam
           d.innerHTML='<div class="btns"><button id="htRun" title="The camera picture stays in this browser; the face detector (about 10 MB) comes from jsDelivr the first time">Head tracking (webcam): start</button><button id="htCentre" title="Z">Centre <kbd>Z</kbd></button></div><div id="htStatus" class="data note">off</div>';
@@ -7564,7 +7901,7 @@ function engineFailure(kind){if(kind==='restore'){for(const en of S.eng.e){if(en
   if(kind==='tail'){S.fen.failed=true;return;}
   if(kind==='both'){for(const en of S.eng.e)en.fail=true;return;}
   const en=S.eng.e.find(e=>!e.fail);if(en)en.fail=true;}
-/* CSV of the 20-s log: the browser saves it from a blob link, opened as a file or from a web server alike. */
+/* CSV of the 20-s log: the browser saves it from a blob link. */
 const DL={};
 function dlNote(t){const k=document.getElementById('keys');if(!k)return;k.textContent=t;clearTimeout(DL.tm);DL.tm=setTimeout(refreshTexts,4000);}
 function downloadCSV(){const csv=exportCSV();if(!csv)return;const name='ec135-flight-dynamics-log.csv';
@@ -7598,7 +7935,8 @@ function loop(now){
   requestAnimationFrame(loop);
   let dtF=Math.min(0.1,(now-UI.last)/1000||0);UI.last=now;
   const wel=UI.welEl||(UI.welEl=document.getElementById('welcome')),hold=!!(wel&&wel.style.display!=='none');   // (2.16.1) nothing moves behind the welcome card
-  if(typeof padButtonsStep==='function'&&!hold){padPoll();padButtonsStep(dtF);}   // (2.17.0) the controller's buttons, also while paused
+  if(typeof padButtonsStep==='function'&&(!hold||PC.open)){padPoll();padButtonsStep(dtF);}   // (2.17.0) the controller's buttons, also while paused
+  if(PC.open)pcUpdate();   // (2.19.0) the mapping screen
   if(!UI.paused&&!UI.freeze&&!hold){   // UI.freeze: still frame without the pause text (screenshots)
     windEase(dtF);
     inputStep(dtF);tutorStep(dtF);apDemoStep(dtF);afcsStep(dtF);coachStep(dtF);
@@ -7616,6 +7954,7 @@ function loop(now){
   else{render(dtF);hudDraw(dtF);}
   soundUpdate(dtF);
   sideUpdate(dtF);
+  viewSend(hold);   // (2.20.0) the extra windows
   if(now-(UI.saveAt||0)>1000){UI.saveAt=now;settingsSave();}   // (2.14) once a second of real time (a slow frame's dt is capped)
   replayAfter();
 }
@@ -7656,24 +7995,163 @@ function debriefCheck(dtF){
 /* Gamepad test panel: every axis of every connected device as a bar, the
    buttons as dots, the mapping per function with a learn button. */
 const PAD_FN=[['lat','Cyclic lateral','to the right'],['lon','Cyclic fore/aft','forward'],['ped','Pedals','right pedal'],['col','Collective','up']];
+/* ═══ (2.19.0) THE CONTROLLER MAPPING SCREEN ═══
+   Every function of the controller in one list: what it is bound to, what it gives right now, Assign (then move or press the
+   control), Invert, clear. Beside it what the aircraft gets from it (the cyclic, the collective's rate, the pedals' yaw rate, the
+   look), as inputStep takes it through padSample, and every raw axis and button with the function on it. Presets, the step-by-step
+   setup, a code to copy the mapping out and to paste it back. It pauses the simulation and keeps the buttons' actions off while open.
+   Opened from Menu › Controls (Controller mapping…) or with #controller after the file's name. */
+const PC={open:false,busy:null,built:false,msg:'',fromMenu:false,lastT:0,th:{},trigDigital:false};
+const PC_AX=[['lat','ax','Cyclic left / right','move it to the RIGHT'],['lon','ax','Cyclic forward / back','push it FORWARD (away from you)'],['col','ax','Collective','push it UP (away from you)'],
+  ['pedL','tr','Left pedal','squeeze it fully'],['pedR','tr','Right pedal','squeeze it fully'],['ped','ax','Pedals on one axis (optional)','move it to the RIGHT'],['lookX','ax','Look around: left / right','move it to the RIGHT'],['lookY','ax','Look around: up / down','push it UP (away from you)']];
+function pcEl(id){return document.getElementById(id);}
+function pcMapOf(key){const [k,f]=key.split(':');return k==='bt'?(PAD.map.btn||{})[f]:PAD.map[f];}
+function pcSrcKey(m){if(!m)return null;const g=padDev(m),d=g?g.index:m.d;if(m.b!==undefined)return 'b'+d+':'+m.b;if(m.dir)return 'h'+d+':'+m.a+(m.dir>0?'+':'-');return 'a'+d+':'+m.a;}
+function pcSrcText(key,m){if(!m)return '—';const g=padDev(m),many=PAD.pads.filter(p=>p&&p.connected).length>1,dev=!g&&m.id?` · ${padShort(m.id)} (not connected)`:many&&g?` · ${padShort(g.id)}`:m.d?` · device ${m.d}`:'';const [k]=key.split(':');
+  if(m.b!==undefined)return `button ${m.b}`+(k==='tr'?' (analogue)':'')+dev;
+  if(m.dir)return `axis ${m.a} ${m.dir>0?'+':'−'}`+dev;
+  if(k==='tr')return `axis ${m.a}`+(m.rest<-0.5?' (rests at −1)':'')+dev;
+  return `axis ${m.a}`+(m.inv?' reversed':'')+(m.mode==='position'?' · slider':'')+dev;}
+function pcRows(){const rows=PC_AX.map(([f,k,l,how])=>({key:k+':'+f,f,kind:k,label:l,how}));
+  for(const [f,l] of PAD_BTN)rows.push({key:'bt:'+f,f,kind:'bt',label:l.replace(/\s*\(.*\)$/,''),hint:(l.match(/\((.*)\)$/)||[])[1]||'',how:'press it'});return rows;}
+function pcBuild(){const map=pcEl('pcMap');map.replaceChildren();const rows=pcRows();
+  const sect=(t)=>{const h=document.createElement('h4');h.textContent=t;map.appendChild(h);const tb=document.createElement('table');map.appendChild(tb);return tb;};
+  let tb=sect('Flight controls');
+  rows.forEach((r,i)=>{if(i===PC_AX.length)tb=sect('Buttons');const tr=document.createElement('tr');tr.id='pcr_'+r.key.replace(':','_');
+    const fn=document.createElement('td');fn.className='fn';fn.textContent=r.label;if(r.hint)fn.title=r.hint;
+    const src=document.createElement('td');src.className='src';
+    const lv=document.createElement('td');lv.innerHTML=r.kind==='bt'?'<span class="dot"></span>':'<span class="lv">'+(r.kind==='ax'?'<u></u>':'')+'<i></i></span>';
+    const act=document.createElement('td');act.className='act';
+    const a=document.createElement('button');a.textContent='Assign';a.onclick=()=>{pcAssign(r);a.blur();};act.appendChild(a);
+    if(r.kind==='ax'){const v=document.createElement('button');v.textContent='Invert';v.title='Reverse this axis';v.onclick=()=>{const m=PAD.map[r.f];if(m){m.inv=!m.inv;padEdited();}v.blur();};act.appendChild(v);}
+    const x=document.createElement('button');x.textContent='×';x.title='Clear';x.onclick=()=>{if(r.kind==='bt')PAD.map.btn[r.f]=null;else PAD.map[r.f]=null;padEdited();x.blur();};act.appendChild(x);
+    tr.append(fn,src,lv,act);tb.appendChild(tr);});
+  // the options that change what the aircraft gets
+  const opt=pcEl('pcOpt');opt.replaceChildren();
+  for(const [k,label,vals,names] of [['padCurve','Stick curve',['linear','mild','strong'],{linear:'linear',mild:'mild',strong:'strong'}],['padCyc','Cyclic response',['gentle','normal','sharp'],{gentle:'gentle',normal:'normal',sharp:'sharp'}],['padColSpd','Collective speed',['slow','normal','fast'],null],
+    ['padPed','Pedals give',['rate','direct'],{rate:'a yaw rate, heading held',direct:'the pedal position'}],['padLook','Look button',['both','hold'],{both:'click on / off, or hold',hold:'while held'}]]){
+    const l=document.createElement('label');l.textContent=label+' ';const s=document.createElement('select');s.id='pcO_'+k;
+    for(const v of vals){const o=document.createElement('option');o.value=v;o.textContent=names?names[v]:v;s.appendChild(o);}
+    s.onchange=()=>{cfgSet(k,s.value);s.blur();};l.appendChild(s);opt.appendChild(l);}
+  /* (2.21.0) the controller's type: thumb sticks get the cubic curve, the 0.1 s lag and the gentler rate; a long-travel stick its
+     own travel, the pedals as positions */
+  {const l=document.createElement('label');l.textContent='Controller type ';const s=document.createElement('select');s.id='pcO_padKind';
+   for(const [v,t] of [['gamepad','gamepad (thumb sticks)'],['stick','joystick (long travel)']]){const o=document.createElement('option');o.value=v;o.textContent=t;s.appendChild(o);}
+   s.onchange=()=>{const p=padProf();if(p){p.kind=s.value==='stick'?'stick':'gamepad';padSave();}PAD.cf=null;s.blur();};l.appendChild(s);opt.appendChild(l);}
+  {const l=document.createElement('label');l.textContent='Dead zone ';const r=document.createElement('input');r.type='range';r.min='0';r.max='0.25';r.step='0.01';r.id='pcO_padDead';
+   const o=document.createElement('span');o.className='data';o.id='pcO_padDeadV';r.oninput=()=>{cfgSet('padDead',+r.value);};l.append(r,o);opt.appendChild(l);}
+  const ps=pcEl('pcPreset');ps.replaceChildren();for(const v in PAD_TPL){const o=document.createElement('option');o.value=v;o.textContent=PAD_TPL[v];ps.appendChild(o);}
+  // (2.21.0) the mappings kept in this browser, one per controller
+  {const box=pcEl('pcProf');if(box){box.replaceChildren();const s=document.createElement('select');s.id='pcProfSel';s.setAttribute('aria-label','Mapping');
+     const u=document.createElement('button');u.id='pcProfUse';u.textContent='Use';u.title='Fly with this mapping';
+     const d=document.createElement('button');d.id='pcProfDel';d.textContent='Delete';d.title='Forget this mapping (a controller without one gets a new one from its template)';
+     s.onchange=()=>s.blur();u.onclick=()=>{const k=s.value;if(PAD.prof[k]){pcCancel();padUse(k);PC.msg='Mapping in use: '+padShort(k||'(none yet)');}u.blur();};
+     d.onclick=()=>{const k=s.value;if(!PAD.prof[k]||Object.keys(PAD.prof).length<2){PC.msg='The only mapping stays.';d.blur();return;}
+       delete PAD.prof[k];if(PAD.active===k){const g=PAD.pads.find(p=>p&&p.connected&&PAD.prof[p.id]);padUse(g?g.id:Object.keys(PAD.prof)[0]);}else padSave();PC.profSig='';PC.msg='Mapping deleted.';d.blur();};
+     box.append(s,u,d);}}
+  PC.built=true;}
+function pcAssign(r){pcCancel();PC.busy=r.key;PC.before=JSON.stringify(pcMapOf(r.key)||null);PC.msg='';PC.t0=performance.now();padPoll();
+  if(r.kind==='ax')padLearnStart(r.f);else if(r.kind==='tr')padLearnTStart(r.f);else padLearnBStart(r.f);}
+function pcCancel(){if(PC.busy){PAD.learn=PAD.learnT=PAD.learnB=null;PC.busy=null;}if(PAD.wiz){PAD.wiz=null;PAD.learn=PAD.learnT=PAD.learnB=null;}}
+function pcOpen(on){const el=pcEl('padCfg');if(!el)return;on=!!on;if(on===PC.open)return;
+  if(on){PC.fromMenu=!!UI.menu;if(UI.menu)menuShow(false);PC.wasPaused=UI.paused;UI.paused=true;if(DEV.mouse.armed&&document.exitPointerLock)document.exitPointerLock();if(UI.apMenu)apMenuShow(false);if(!PC.built)pcBuild();padPoll();}
+  else{pcCancel();UI.paused=!!PC.wasPaused;}
+  PC.open=on;el.classList.toggle('open',on);
+  if(on)pcUpdate(true);else if(PC.fromMenu)menuShow(true,'controls');}
+function pcUpdate(force){const now=performance.now();if(!force&&now-PC.lastT<33)return;PC.lastT=now;
+  const pads=PAD.pads.filter(p=>p&&p.connected),p0=pads[0];
+  const pr=padProf(),mine=pr&&pr.name?padShort(pr.name):'the first controller seen',how=!pr?'':pr.edited||!pr.tpl?'its own':(PAD_TPL[pr.tpl]||pr.tpl).split(' · ')[0].toLowerCase()+' template';
+  pcEl('pcDev').textContent=PAD.blocked?'The browser blocks the controller on this page: open the downloaded file directly.':pads.length?pads.map(p=>`${p.index}: ${padShort(p.id)} (${p.mapping||'no standard layout'}, ${p.axes.length} axes, ${p.buttons.length} buttons)`).join(' · ')+` — mapping of ${mine}: ${how}`:'No controller: connect it and press a button on it.';
+  pcEl('pcDev').title=pads.map(p=>p.id).join('\n');
+  {const sel=pcEl('pcProfSel'),sig=Object.keys(PAD.prof).join('|')+'#'+PAD.active+'#'+pads.map(p=>p.id).join('|');if(sel&&PC.profSig!==sig&&document.activeElement!==sel){PC.profSig=sig;sel.replaceChildren();
+    for(const k in PAD.prof){const o=document.createElement('option');o.value=k;o.textContent=(k===PAD.active?'● ':'')+(k&&k!=='default'?padShort(k):'(not yet a controller’s)')+(padProfOn(k)?' · connected':'');sel.appendChild(o);}sel.value=PAD.active;}}
+  // a learner finished, or ran out of time
+  if(PC.busy&&!PAD.learn&&!PAD.learnT&&!PAD.learnB){const after=JSON.stringify(pcMapOf(PC.busy)||null);PC.msg=after!==PC.before?'Assigned.':'Nothing came: try again and move it further.';PC.busy=null;}
+  // who uses what: two functions on one control are marked
+  const rows=pcRows(),use={};for(const r of rows){const k=pcSrcKey(pcMapOf(r.key));if(k)(use[k]=use[k]||[]).push(r.label);}
+  for(const r of rows){const tr=pcEl('pcr_'+r.key.replace(':','_'));if(!tr)continue;const m=pcMapOf(r.key),busy=PC.busy===r.key;tr.classList.toggle('busy',busy);
+    const src=tr.children[1],k=pcSrcKey(m),others=k?use[k].filter(l=>l!==r.label):[];
+    src.textContent=busy?`now ${r.how} …`:pcSrcText(r.key,m)+(others.length?` · also ${others.join(', ')}`:'');src.classList.toggle('warn',!busy&&others.length>0);
+    const cell=tr.children[2];
+    if(r.kind==='bt'){const on=!!m&&padBtnOn(r.f);cell.firstChild.classList.toggle('on',on);}
+    else{const i=cell.querySelector('i');let v=0;if(m){if(r.kind==='tr')v=padTrig(m);else v=padAxis(m,!(r.f==='col'&&m.mode==='position'))||0;}
+      if(r.kind==='tr'&&m&&!busy){const h=PC.th[r.key]||(PC.th[r.key]={mid:0,full:0});const u=padSrc(m);if(u>0.06&&u<0.94)h.mid++;else if(u>=0.94)h.full++;   // (2.19.1) only ever 0 or 100 %: no analogue travel arrives
+        if(h.full>45&&h.mid<2){src.textContent+=' · only on / off arrives';src.classList.add('warn');PC.trigDigital=true;}}
+      if(r.kind==='tr'){i.style.left='0';i.style.width=(v*100).toFixed(0)+'%';}else{const l=50+Math.min(0,v)*50;i.style.left=l+'%';i.style.width=(Math.abs(v)*50).toFixed(1)+'%';}}}
+  // what the aircraft gets
+  const G=pads.length?padSample():{lat:0,lon:0,ped:0,pedT:0,cv:null},o=padPedOut(G.ped,G.pedT),M=PAD.map;
+  let col='—';if(M.col&&G.cv!==null){if(M.col.mode==='position')col=`lever ${(clamp((G.cv+1)/2,0,1)*100).toFixed(0)} %`;else{const kk=cfg.padColSpd==='slow'?0.2:cfg.padColSpd==='fast'?0.6:0.36,r=Math.sign(G.cv)*G.cv*G.cv*kk*(G.cv<0?0.4:0.28)*100;col=Math.abs(r)<0.05?'held':`${r>0?'up':'down'} ${Math.abs(r).toFixed(1)} %/s`;}}
+  const ped=o.rate!==undefined?(Math.abs(o.rate)<0.1?'heading held':`turning ${o.rate>0?'right':'left'} ${Math.abs(o.rate).toFixed(1)} °/s`):`pedal ${(o.pos*100).toFixed(0)} %`;
+  const L=DEV.look,look=L.on&&L.pad?(L.padToggled?'on (clicked: click again to end)':'on while held'):(padBtnOn('glanceL')?'glance left':padBtnOn('glanceR')?'glance right':'off');
+  const f2=v=>(v>=0?'+':'−')+Math.abs(v).toFixed(2);
+  pcEl('pcOut').innerHTML='';for(const [a,b] of [['Cyclic',`${f2(G.lat)} across · ${f2(G.lon)} fore and aft`],['Collective',col],['Pedals',ped],['Looking',look]]){const d=document.createElement('div');const s=document.createElement('b');s.textContent=a+' ';d.append(s,document.createTextNode(b));pcEl('pcOut').appendChild(d);}
+  pcDraw(G,o);
+  // the raw inputs with the functions on them
+  // (2.21.0) every controller's inputs, each under its name (a stick, a throttle and pedals are three)
+  const raw=pcEl('pcRaw');if(p0){const names=k=>(use[k]||[]).join(', ');const sig=pads.map(p=>p.index+':'+p.axes.length+':'+p.buttons.length).join('|');
+    if(raw.dataset.sig!==sig){raw.dataset.sig=sig;raw.replaceChildren();for(const p of pads){const h=document.createElement('div');h.className='dv';h.textContent=`${p.index}: ${padShort(p.id)}`;h.title=p.id;raw.appendChild(h);
+      for(let a=0;a<p.axes.length+p.buttons.length;a++){const s=document.createElement('span');raw.appendChild(s);}}}
+    let c=0;for(const p of pads){c++;const pk=p0===p?'':`${p.index}·`;
+      p.axes.forEach((v,a)=>{const s=raw.children[c++],n=names('a'+p.index+':'+a);if(!s)return;s.textContent=`${pk}A${a} ${f2(v)}`+(n?' '+n:'');s.title=n;s.classList.toggle('on',Math.abs(v)>0.3&&!(v<=-0.95&&n&&/pedal/i.test(n)));});
+      p.buttons.forEach((b,i)=>{const s=raw.children[c++],n=names('b'+p.index+':'+i);if(!s)return;s.textContent=`${pk}B${i}`+(n?' '+n:'');s.title=n;s.classList.toggle('on',b.value>0.5||b.pressed);});}}
+  else{raw.replaceChildren();raw.dataset.sig='';}
+  // status and the options' values
+  pcEl('pcMsg').textContent=PAD.wiz?`Step ${PAD.wiz.i+1} of ${PAD.wiz.steps.length}: ${PAD.wiz.pending?'let go, then: ':''}${PAD.wiz.steps[PAD.wiz.i][2]} …`:PC.trigDigital&&!PC.msg?'A trigger sends only on / off: switch its hair-trigger mode off and its trigger stop to full travel (a GameSir G7 Pro: M + that trigger for 2 s).':PC.msg;
+  pcEl('pcWiz').textContent=PAD.wiz?'Stop setting up':'Set up step by step';
+  for(const k of ['padCurve','padCyc','padColSpd','padPed','padLook']){const s=pcEl('pcO_'+k);if(s&&document.activeElement!==s)s.value=cfg[k];}
+  {const s=pcEl('pcO_padKind');if(s&&document.activeElement!==s)s.value=padKind();}
+  {const r=pcEl('pcO_padDead');if(r&&document.activeElement!==r)r.value=cfg.padDead;pcEl('pcO_padDeadV').textContent=' '+(+cfg.padDead).toFixed(2);}
+  {const s=pcEl('pcPreset');if(s&&document.activeElement!==s&&PAD_PRESETS[DEV.padMap])s.value=DEV.padMap;}}
+// the cyclic's square, the collective's and the pedals' bars, as the aircraft gets them
+function pcDraw(G,o){const cv=pcEl('pcCv');if(!cv)return;const x=cv.getContext('2d'),W=cv.width,H=cv.height;x.clearRect(0,0,W,H);
+  const ink='#e8e2d6',mute='#8a8274',amb='#ffb300',ok='#7ad36f',grid='#2e2924';x.font='600 22px "Arial Narrow",sans-serif';x.textAlign='center';x.textBaseline='alphabetic';
+  // cyclic
+  const cx=170,cy=H/2+6,R=110;x.strokeStyle=grid;x.lineWidth=2;x.strokeRect(cx-R,cy-R,2*R,2*R);x.beginPath();x.moveTo(cx-R,cy);x.lineTo(cx+R,cy);x.moveTo(cx,cy-R);x.lineTo(cx,cy+R);x.stroke();
+  x.fillStyle=mute;x.fillText('CYCLIC',cx,cy-R-10);x.fillStyle=DEV.look.on&&DEV.look.pad?mute:ok;x.beginPath();x.arc(cx+G.lat*R,cy-G.lon*R,13,0,7);x.fill();
+  if(DEV.look.on&&DEV.look.pad){x.fillStyle=amb;x.fillText('looking',cx,cy+R+28);}
+  // collective (its rate as an arrow, or the lever)
+  const kx=400,top=cy-R,h=2*R,M=PAD.map;x.strokeStyle=grid;x.strokeRect(kx-18,top,36,h);x.fillStyle=mute;x.fillText('COLL',kx,top-10);
+  if(M.col&&G.cv!==null){x.fillStyle=amb;if(M.col.mode==='position'){const v=clamp((G.cv+1)/2,0,1);x.fillRect(kx-15,top+h-h*v,30,h*v);}else{const v=G.cv;x.fillRect(kx-15,cy-Math.max(0,v)*R,30,Math.abs(v)*R);}}
+  // pedals
+  const py=cy+R-6,pw=270,px=600;x.strokeStyle=grid;x.strokeRect(px-pw/2,py-16,pw,32);x.beginPath();x.moveTo(px,py-22);x.lineTo(px,py+22);x.stroke();x.fillStyle=mute;x.fillText('PEDALS',px,py-30);
+  const pv=o.rate!==undefined?o.rate/(cfg.pedRate||25):o.pos;x.fillStyle=ok;x.fillRect(px+Math.min(0,pv)*pw/2,py-13,Math.abs(pv)*pw/2,26);
+  x.fillStyle=amb;const t=G.pedT;x.fillRect(px+Math.min(0,t)*pw/2,py+18,Math.abs(t)*pw/2,5);   // the triggers' share, thin below
+  x.fillStyle=ink;}
+
+function pcWire(){const e=pcEl;if(!e('padCfg'))return;e('pcClose').onclick=()=>pcOpen(false);
+  e('pcLoad').onclick=()=>{const v=e('pcPreset').value;pcCancel();DEV.padMap=v;padPreset(v);PAD.pair={};PC.msg='Template loaded: this controller’s mapping starts from it.';e('pcLoad').blur();};
+  e('pcWiz').onclick=()=>{if(PAD.wiz){pcCancel();PC.msg='Setting up stopped.';}else{pcCancel();padWizStart();}e('pcWiz').blur();};
+  window.addEventListener('keydown',ev=>{if(!PC.open)return;if(ev.code==='Escape'){ev.preventDefault();ev.stopImmediatePropagation();if(PC.busy||PAD.wiz){pcCancel();PC.msg='Stopped.';}else pcOpen(false);return;}
+    if(ev.target&&ev.target.tagName==='INPUT')return;ev.stopImmediatePropagation();},true);   // nothing else reaches the aircraft while it is open
+  if(location.hash==='#controller')setTimeout(()=>pcOpen(true),400);}
 function padPanelBuild(root){
   root.innerHTML='';const st=document.createElement('div');st.id='padStatus';st.className='note';root.appendChild(st);
+  {const row=document.createElement('div');row.className='row';const ob=document.createElement('button');ob.textContent='Controller mapping…';ob.title='Every function, what it is on, what the aircraft gets (also: #controller after the file name)';ob.style.cssText='border-color:var(--amber);color:var(--amber)';ob.onclick=()=>{ob.blur();pcOpen(true);};row.appendChild(ob);root.appendChild(row);}   // (2.19.0)
+  {const row=document.createElement('div');row.className='row';const wb=document.createElement('button');wb.id='padWiz';wb.textContent='Set up step by step';wb.title='Right stick, collective, the two triggers, trim and look, one after the other';
+   wb.onclick=()=>{if(PAD.wiz){PAD.wiz=null;PAD.learn=PAD.learnT=PAD.learnB=null;}else padWizStart();wb.blur();};row.appendChild(wb);const lv=document.createElement('span');lv.id='padLive';lv.style.cssText='flex:1;text-align:right;font-variant-numeric:tabular-nums';row.appendChild(lv);root.appendChild(row);}   // (2.18.3)
   const cv=document.createElement('canvas');cv.id='padCanvas';cv.width=262;cv.height=110;cv.style.cssText='width:100%;height:110px;background:#0d0c0a;display:block;margin:4px 0';root.appendChild(cv);
   for(const [f] of PAD_FN){const row=document.createElement('div');row.className='row';row.innerHTML=`<span id="padLbl_${f}"></span><b id="padMap_${f}" style="width:auto;flex:1;text-align:left;color:var(--ink)"></b>`;
     const b=document.createElement('button');b.id='padLearn_'+f;b.onclick=()=>{padLearnStart(f);b.blur();};row.appendChild(b);
-    const iv=document.createElement('button');iv.id='padInv_'+f;iv.textContent='Invert';iv.title='Reverse this axis';iv.onclick=()=>{const m=PAD.map[f];if(m){m.inv=!m.inv;DEV.padMap='custom';padSave();uiSync();}iv.blur();};row.appendChild(iv);root.appendChild(row);}
+    const iv=document.createElement('button');iv.id='padInv_'+f;iv.textContent='Invert';iv.title='Reverse this axis';iv.onclick=()=>{const m=PAD.map[f];if(m){m.inv=!m.inv;padEdited();uiSync();}iv.blur();};row.appendChild(iv);
+    const cx=document.createElement('button');cx.textContent='×';cx.title='Clear';cx.onclick=()=>{PAD.map[f]=null;padEdited();uiSync();cx.blur();};row.appendChild(cx);root.appendChild(row);}
+  // (2.18.3) the pedals by the triggers: right minus left
+  for(const [f,label] of [['pedR','Right pedal (trigger)'],['pedL','Left pedal (trigger)']]){const row=document.createElement('div');row.className='row';row.innerHTML=`<span>${label}</span><b id="padMap_${f}" style="width:auto;flex:1;text-align:left;color:var(--ink)"></b>`;
+    const b=document.createElement('button');b.id='padLearn_'+f;b.onclick=()=>{padLearnTStart(f);b.blur();};row.appendChild(b);
+    const cx=document.createElement('button');cx.textContent='×';cx.title='Clear';cx.onclick=()=>{PAD.map[f]=null;padEdited();uiSync();cx.blur();};row.appendChild(cx);root.appendChild(row);}
   // (2.17.0) the buttons: learn (press the button) or clear
   const h=document.createElement('div');h.className='note';h.textContent='Buttons: Learn, then press the button (10 s); × clears.';root.appendChild(h);
   for(const [f,label] of PAD_BTN){const row=document.createElement('div');row.className='row';row.innerHTML=`<span>${label}</span><b id="padBtn_${f}" style="width:auto;flex:1;text-align:left;color:var(--ink)"></b>`;
     const b=document.createElement('button');b.id='padBtnLearn_'+f;b.onclick=()=>{padLearnBStart(f);b.blur();};row.appendChild(b);
-    const x=document.createElement('button');x.textContent='×';x.title='Clear';x.onclick=()=>{PAD.map.btn[f]=null;DEV.padMap='custom';padSave();uiSync();x.blur();};row.appendChild(x);root.appendChild(row);}
+    const x=document.createElement('button');x.textContent='×';x.title='Clear';x.onclick=()=>{PAD.map.btn[f]=null;padEdited();uiSync();x.blur();};row.appendChild(x);root.appendChild(row);}
 }
 function padPanelUpdate(){
   const el=id=>document.getElementById(id);const st=el('padStatus');if(!st)return;
   const pads=PAD.pads.filter(p=>p&&p.connected);
   st.textContent=PAD.blocked?('Gamepad access is blocked in this embedded frame – download the file and open it locally in the browser.')
     :!pads.length?('No device found. Connect it (cable or dongle) and press any button once.')
+    :PAD.wiz?(`Step ${PAD.wiz.i+1} of ${PAD.wiz.steps.length}: ${PAD.wiz.pending?'let go, then: ':''}${PAD.wiz.steps[PAD.wiz.i][2]} …`)
     :PAD.learn?(`Now move the ${PAD_FN.find(x=>x[0]===PAD.learn.f)[1].toLowerCase()} firmly ${PAD_FN.find(x=>x[0]===PAD.learn.f)[2]} …`)
+    :PAD.learnT?(`Now squeeze the trigger for the ${PAD.learnT.f==='pedR'?'right':'left'} pedal …`)
     :PAD.learnB?(`Now press the button for “${PAD_BTN.find(x=>x[0]===PAD.learnB.f)[1]}” …`)
     :pads.map(p=>`${p.index}: ${p.id.slice(0,38)} (${p.mapping||'raw'})`).join(' · ');
   const cv=el('padCanvas');if(cv)cv.style.display=pads.length?'block':'none';if(cv&&pads.length){const x=cv.getContext('2d');x.fillStyle='#0d0c0a';x.fillRect(0,0,cv.width,cv.height);x.font='10px Arial Narrow,sans-serif';let y=4;
@@ -7685,7 +8163,12 @@ function padPanelUpdate(){
   for(const [f,label] of PAD_FN){const m=PAD.map[f];const l=el('padLbl_'+f);if(l)l.textContent=label;
     const t=el('padMap_'+f);if(t)t.textContent=m?`dev ${m.d} · axis ${m.a}${m.inv?(' · inverted'):''}${f==='col'?' · '+(m.mode==='position'?('position'):('rate'))+(PAD.map.trig?(' + triggers'):''):''}`:'–';
     const b=el('padLearn_'+f);if(b)b.textContent=PAD.learn&&PAD.learn.f===f?'…':('Learn');}
-  for(const [f] of PAD_BTN){const m=PAD.map.btn&&PAD.map.btn[f],t=el('padBtn_'+f);if(t)t.textContent=m?`dev ${m.d} · button ${m.b}`+(PAD.bst&&PAD.bst[f]?' ●':''):'–';
+  for(const f of ['pedR','pedL']){const m=PAD.map[f],t=el('padMap_'+f);if(t)t.textContent=!m?'–':m.b!==undefined?`dev ${m.d} · button ${m.b} (analogue)`:`dev ${m.d} · axis ${m.a}`+(m.rest<-0.5?' (rests at -1)':'');
+    const b=el('padLearn_'+f);if(b)b.textContent=PAD.learnT&&PAD.learnT.f===f?'…':'Learn';}
+  {const wb=el('padWiz');if(wb)wb.textContent=PAD.wiz?'Stop setting up':'Set up step by step';const lv=el('padLive');
+   if(lv){const M=PAD.map,f2=v=>(v>=0?'+':'')+v.toFixed(2),la=padAxis(M.lat,true)||0,lo=padAxis(M.lon,true)||0,co=padAxis(M.col,!M.col||M.col.mode!=='position')||0,pe=clamp((padAxis(M.ped,true)||0)+padTrig(M.pedR)-padTrig(M.pedL),-1,1);
+     lv.textContent=pads.length?`stick ${f2(la)} ${f2(lo)} · coll ${f2(co)} · ped ${f2(pe)}`:'';}}   // what the aircraft gets (before the curve)
+  for(const [f] of PAD_BTN){const m=PAD.map.btn&&PAD.map.btn[f],t=el('padBtn_'+f);if(t)t.textContent=m?(m.b!==undefined?`dev ${m.d} · button ${m.b}`:`dev ${m.d} · axis ${m.a} ${m.dir>0?'+':'−'}`)+(PAD.bst&&PAD.bst[f]?' ●':''):'–';
     const b=el('padBtnLearn_'+f);if(b)b.textContent=PAD.learnB&&PAD.learnB.f===f?'…':'Learn';}
 }
 /* The autopilot menu: built in the page (html/template.html), filled here. Open or closed with J, the
@@ -7756,13 +8239,133 @@ function welcomeLevels(){const box=document.getElementById('wLevel');if(!box)ret
   if(!box.childElementCount){for(const [n,l] of [['beginner','Beginner'],['intermediate','Intermediate'],['realistic','Realistic']]){const b=document.createElement('button');b.dataset.p=n;b.textContent=l;b.title=PROFILE_NOTE[n];b.onclick=()=>{profileApply(n);b.blur();};box.appendChild(b);}}
   for(const b of box.querySelectorAll('button'))b.classList.toggle('on',b.dataset.p===cfg.profile);
   const t=document.getElementById('wLevelNote');if(t)t.textContent=PROFILE_NOTE[cfg.profile]||'';}
+/* ═══ (2.20.0) EXTRA WINDOWS: THE VIEW OUT OF THE DOORS ═══
+   Menu › Display › Extra windows opens the view out of the left or the right door in a window of its own, to drag onto another
+   screen beside this one (a browser cannot place a window on a screen of its choosing, and under Wayland not at all). The extra
+   window is this same file in its view mode (#view=left or #view=right after the name): it flies nothing, it draws. This window
+   sends it the aircraft's state every frame (postMessage, which also works between files opened from the disk); it draws the
+   scene from the pilot's seat turned to the side, the cockpit's frame and doors in it, and carries the aircraft on by its own
+   velocity and rates for the few milliseconds between two messages, so it does not judder. It aims itself beside this view
+   (its middle the main view's half width plus its own half width to the side, the same gaze down), and is aimed by dragging in
+   it, its field of view set by the wheel. Every extra window draws the scene again: by default in light graphics at 30 frames a
+   second, the instrument panel in it 4 times a second, so an integrated GPU (Vega 7) can feed two. The keys and the controller
+   work in it as here (it passes them on), and clicking into it does not pause the flight. */
+const VIEW={side:null,wins:{},msg:null,rxT:0,helloT:0,padT:0,last:0,lastDraw:0,n:0,focusT:-1e9,padIn:null,padInT:-1e9,
+  yaw:0,pitch:0,fov:90,frame:true,q:'light',barT:0,drag:null,p0:null,q0:null,psi0:0};
+function viewSideOf(){const m=/(?:^|[#&])view=(left|right)\b/.exec(location.hash||'')||/^ec135view-(left|right)$/.exec(typeof window!=='undefined'&&window.name||'');return m?m[1]:null;}
+function viewOpenCount(){let n=0;for(const k in VIEW.wins){const w=VIEW.wins[k];if(w&&!w.closed)n++;else delete VIEW.wins[k];}return n;}
+// ---- this window: open, feed, listen
+function viewOpen(side){const w0=VIEW.wins[side];if(w0&&!w0.closed){try{w0.focus();}catch(e){}return;}
+  const sw=(typeof screen!=='undefined'&&screen.availWidth)||1600,W=Math.round(Math.min(sw,1920)*0.45),Hh=Math.round(W*0.62);
+  let w=null;try{w=window.open(location.href.split('#')[0]+'#view='+side,'ec135view-'+side,`popup=yes,width=${W},height=${Hh},left=${side==='left'?0:Math.max(0,sw-W)},top=60`);}catch(e){}
+  if(!w){dlNote('The browser did not open the window: allow pop-ups for this page');return;}
+  VIEW.wins[side]=w;viewMenuSync();}
+function viewCloseAll(){for(const k in VIEW.wins){try{VIEW.wins[k].close();}catch(e){}}VIEW.wins={};viewMenuSync();}
+function viewMenuSync(){const el=document.getElementById('viewSt');if(!el)return;const o=Object.keys(VIEW.wins).filter(k=>VIEW.wins[k]&&!VIEW.wins[k].closed);
+  el.textContent=o.length?'open: '+o.map(k=>k==='left'?'left':'right').join(', '):'none open';}
+function viewSend(hold){if(!viewOpenCount())return;VIEW.n++;
+  const {log,...s}=S,c=R3.cam,asp=R3.w/Math.max(1,R3.h);
+  const m={ec135view:'s',wt:performance.timeOrigin+performance.now(),time:R3.time,paused:!!(UI.paused||UI.freeze||hold),S:s,IN:{col:IN.col,lon:IN.lon,lat:IN.lat,ped:IN.ped},W:{...WIND},
+    tgt:TUTOR.target||null,hfov:cfg.view==='cockpit'&&c.fov?2*Math.atan(Math.tan(c.fov/2)*asp)/DEG:(cfg.fov3d||90),gaze:cfg.view==='cockpit'&&c.gaze!==undefined?c.gaze:null};
+  if(VIEW.n%30===1)m.cfg=cfg;
+  for(const k in VIEW.wins){try{VIEW.wins[k].postMessage(m,'*');}catch(e){delete VIEW.wins[k];}}
+  if(VIEW.n%60===1)viewMenuSync();}
+function viewListen(){
+  window.addEventListener('message',e=>{const d=e.data;if(!d||typeof d!=='object'||typeof d.ec135view!=='string')return;
+    const src=e.source;let mine=false;for(const k in VIEW.wins)if(VIEW.wins[k]===src)mine=true;
+    if(d.ec135view==='hello'){let ours=false;try{ours=!!src&&src.opener===window;}catch(_){}if(ours&&(d.side==='left'||d.side==='right')){VIEW.wins[d.side]=src;viewMenuSync();}return;}   // also after this window was reloaded: they say hello again
+    if(!mine)return;
+    if(d.ec135view==='key'&&(d.type==='keydown'||d.type==='keyup')){try{window.dispatchEvent(new KeyboardEvent(d.type,{code:String(d.code),key:String(d.key),shiftKey:!!d.shift,ctrlKey:!!d.ctrl,altKey:!!d.alt,metaKey:!!d.meta,repeat:!!d.repeat}));}catch(_){}}
+    else if(d.ec135view==='focus'){VIEW.focusT=performance.now();if(UI.autoPaused){UI.paused=false;UI.autoPaused=false;}}   // a click into an extra window is not leaving the simulator
+    else if(d.ec135view==='blur'){setTimeout(()=>{if(document.hasFocus()||performance.now()-VIEW.focusT<250)return;if(!UI.paused){UI.paused=true;UI.autoPaused=true;}},200);}
+    else if(d.ec135view==='pad'&&Array.isArray(d.pads)){VIEW.padIn=d.pads;VIEW.padInT=performance.now();}
+    else if(d.ec135view==='bye'){for(const k in VIEW.wins)if(VIEW.wins[k]===src)delete VIEW.wins[k];viewMenuSync();}});
+  window.addEventListener('pagehide',()=>{for(const k in VIEW.wins){try{VIEW.wins[k].postMessage({ec135view:'bye'},'*');}catch(e){}}});}
+/* the controller from an extra window that has the focus: a browser gives the controller's state to the window in front (Firefox
+   in any case), so the one in front passes it on, and this window flies with it while it is not in front itself */
+function viewPadIn(){return VIEW.padIn&&performance.now()-VIEW.padInT<300&&!document.hasFocus()?VIEW.padIn:null;}
+// ---- the extra window itself
+function viewPrefsLoad(){try{const o=JSON.parse(localStorage.getItem('ec135fd.view.'+VIEW.side)||'null');if(o){for(const k of ['yaw','pitch','fov'])if(typeof o[k]==='number'&&isFinite(o[k]))VIEW[k]=o[k];if(typeof o.frame==='boolean')VIEW.frame=o.frame;if(o.q==='light'||o.q==='same')VIEW.q=o.q;}}catch(e){}}
+function viewPrefsSave(){try{localStorage.setItem('ec135fd.view.'+VIEW.side,JSON.stringify({yaw:VIEW.yaw,pitch:VIEW.pitch,fov:VIEW.fov,frame:VIEW.frame,q:VIEW.q}));}catch(e){}}
+function viewCfg(c){for(const k in c)if(k!=='view')cfg[k]=c[k];
+  cfg.view='cockpit';cfg.panel3d=true;cfg.hud=false;cfg.predict=false;cfg.sound=false;cfg.apr='off';cfg.fpm=false;
+  if(VIEW.q==='light')cfg.gfx='light';VIEW.cfgGfx=c.gfx;}
+function viewYaw(){const m=VIEW.msg,h=m&&m.hfov?m.hfov:90,base=(h/2+VIEW.fov/2)*(VIEW.side==='left'?-1:1);return base+VIEW.yaw;}   // beside the main view, plus the window's own aim
+function viewBoot(side){
+  VIEW.side=side;document.body.classList.add('viewmode');document.title=`EC135 · ${side} view`;
+  viewPrefsLoad();viewCfg({...cfg});
+  const stage=document.getElementById('stage'),cv=document.getElementById('world');
+  glInit(cv);hudInit(document.getElementById('ovl'));
+  const bar=document.createElement('div');bar.id='viewBar';
+  bar.innerHTML=`<b>${side==='left'?'Left':'Right'} view</b><button data-a="yl" title="aim further left">◀</button><span class="data" id="vbYaw"></span><button data-a="yr" title="aim further right">▶</button>`+
+    `<button data-a="pu" title="aim higher">▲</button><button data-a="pd" title="aim lower">▼</button><button data-a="fm" title="narrower (wheel)">−</button><span class="data" id="vbFov"></span><button data-a="fp" title="wider (wheel)">+</button>`+
+    `<button data-a="fr" id="vbFr">Frame</button><button data-a="q" id="vbQ"></button><button data-a="fs" title="double-click into the view">Full screen</button><button data-a="re" title="beside the main view again">Reset</button>`;
+  stage.appendChild(bar);
+  const act=a=>{if(a==='yl')VIEW.yaw-=5;else if(a==='yr')VIEW.yaw+=5;else if(a==='pu')VIEW.pitch+=3;else if(a==='pd')VIEW.pitch-=3;else if(a==='fm')VIEW.fov=Math.max(30,VIEW.fov-5);else if(a==='fp')VIEW.fov=Math.min(120,VIEW.fov+5);
+    else if(a==='fr')VIEW.frame=!VIEW.frame;else if(a==='q'){VIEW.q=VIEW.q==='light'?'same':'light';cfg.gfx=VIEW.q==='light'?'light':(VIEW.cfgGfx||'auto');drsReset();}
+    else if(a==='fs'){viewFull();}else if(a==='re'){VIEW.yaw=0;VIEW.pitch=0;VIEW.fov=VIEW.msg&&VIEW.msg.cfg?VIEW.msg.cfg.fov3d||90:90;}
+    VIEW.pitch=clamp(VIEW.pitch,-45,30);viewPrefsSave();viewBarSync();};
+  bar.addEventListener('click',e=>{const b=e.target.closest('button');if(b){act(b.dataset.a);b.blur();}});
+  const show=()=>{VIEW.barT=performance.now();bar.classList.add('on');};
+  stage.addEventListener('mousemove',e=>{show();const d=VIEW.drag;if(d){VIEW.yaw=d.yaw-(e.clientX-d.x)*VIEW.fov/Math.max(200,cv.clientWidth);VIEW.pitch=clamp(d.pitch+(e.clientY-d.y)*VIEW.fov/Math.max(200,cv.clientWidth),-45,30);viewBarSync();}});
+  stage.addEventListener('mousedown',e=>{if(e.target.closest('#viewBar'))return;VIEW.drag={x:e.clientX,y:e.clientY,yaw:VIEW.yaw,pitch:VIEW.pitch};e.preventDefault();});
+  window.addEventListener('mouseup',()=>{if(VIEW.drag){VIEW.drag=null;viewPrefsSave();}});
+  stage.addEventListener('wheel',e=>{e.preventDefault();VIEW.fov=clamp(VIEW.fov+(e.deltaY>0?3:-3),30,120);viewPrefsSave();viewBarSync();show();},{passive:false});
+  stage.addEventListener('dblclick',e=>{if(!e.target.closest('#viewBar'))viewFull();});
+  // the keys fly the aircraft in the main window
+  const fwd=e=>{const o=window.opener;if(!o||o.closed)return;if(e.code==='F11')return;
+    try{o.postMessage({ec135view:'key',type:e.type,code:e.code,key:e.key,shift:e.shiftKey,ctrl:e.ctrlKey,alt:e.altKey,meta:e.metaKey,repeat:e.repeat},'*');}catch(_){}
+    if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','F1','Slash','Tab'].includes(e.code))e.preventDefault();};
+  window.addEventListener('keydown',fwd);window.addEventListener('keyup',fwd);
+  const say=k=>{const o=window.opener;if(o&&!o.closed)try{o.postMessage({ec135view:k,side},'*');}catch(_){}};
+  window.addEventListener('focus',()=>say('focus'));window.addEventListener('blur',()=>say('blur'));window.addEventListener('mousedown',()=>say('focus'));
+  window.addEventListener('pagehide',()=>say('bye'));
+  window.addEventListener('message',e=>{if(!window.opener||e.source!==window.opener)return;const d=e.data;if(!d||typeof d!=='object')return;
+    if(d.ec135view==='s'){VIEW.msg=d;VIEW.rxT=performance.now();VIEW.p0=d.S.pos.slice();VIEW.q0=d.S.q.slice();if(d.cfg)viewCfg(d.cfg);}
+    else if(d.ec135view==='bye'){VIEW.rxT=-1e9;}});
+  say('hello');VIEW.helloT=performance.now();viewBarSync();show();
+  requestAnimationFrame(viewLoop);}
+function viewFull(){const d=document;try{if(d.fullscreenElement)d.exitFullscreen();else d.documentElement.requestFullscreen();}catch(e){}}
+function viewBarSync(){const y=document.getElementById('vbYaw'),f=document.getElementById('vbFov'),fr=document.getElementById('vbFr'),q=document.getElementById('vbQ');
+  if(y)y.textContent=`${Math.round(viewYaw())}°`+(VIEW.pitch?` ${VIEW.pitch>0?'+':''}${Math.round(VIEW.pitch)}°`:'');if(f)f.textContent=`${Math.round(VIEW.fov)}°`;
+  if(fr)fr.classList.toggle('on',VIEW.frame);if(q){q.textContent=VIEW.q==='light'?'Light · 30 fps':'As main window';q.title='light graphics at 30 frames a second, or the main window\'s graphics at its rate';}}
+function viewLoop(now){
+  requestAnimationFrame(viewLoop);
+  const o=window.opener;
+  if(!o||o.closed){VIEW.gone=(VIEW.gone||0)+1;if(VIEW.gone>90&&o&&o.closed){try{window.close();}catch(e){}}}   // the main window closed: this one goes too
+  if(now-VIEW.rxT>1000&&now-VIEW.helloT>1000&&o&&!o.closed){VIEW.helloT=now;try{o.postMessage({ec135view:'hello',side:VIEW.side},'*');}catch(e){}}   // until it answers (its reload included)
+  // in front, this window gets the controller: pass it on
+  if(o&&!o.closed&&document.hasFocus()&&now-VIEW.padT>12&&navigator.getGamepads){VIEW.padT=now;let ps=null;try{ps=Array.from(navigator.getGamepads()||[]);}catch(e){}
+    if(ps&&ps.some(g=>g&&g.connected))try{o.postMessage({ec135view:'pad',pads:ps.map(g=>g&&g.connected?{id:g.id,index:g.index,connected:true,mapping:g.mapping,axes:Array.from(g.axes),buttons:Array.from(g.buttons,b=>({pressed:b.pressed,touched:!!b.touched,value:b.value}))}:null)},'*');}catch(e){}}
+  if(VIEW.barT&&now-VIEW.barT>2500&&!VIEW.drag){VIEW.barT=0;const b=document.getElementById('viewBar');if(b)b.classList.remove('on');}
+  if(VIEW.q==='light'&&now-VIEW.lastDraw<1000/31)return;   // 30 frames a second
+  const dt=Math.min(0.1,(now-(VIEW.lastDraw||now))/1000);VIEW.lastDraw=now;
+  const m=VIEW.msg,live=m&&now-VIEW.rxT<1500;
+  if(m){S=m.S;Object.assign(WIND,m.W);Object.assign(IN,m.IN);TUTOR.target=m.tgt;UI.paused=m.paused;
+    const age=m.paused?0:clamp((performance.timeOrigin+performance.now()-m.wt)/1000,0,0.06);   // carried on to now by its own velocity and rates
+    const R=qmat(VIEW.q0),v=mrot(R,S.vb);S.pos=[VIEW.p0[0]+v[0]*age,VIEW.p0[1]+v[1]*age,VIEW.p0[2]+v[2]*age];S.q=qstep(VIEW.q0,S.om,age);S.eul=qtoEuler(S.q);
+    R3.time=m.time+age-dt;}
+  const lk=DEV.look;lk.on=true;lk.pad=false;lk.yaw=lk.yawT=viewYaw()*DEG;lk.pitch=lk.pitchT=VIEW.pitch*DEG;
+  if(m)render(dt);
+  viewOverlay(m?(live?'':'No signal from the main window'):'Waiting for the main window …',m);}
+function viewOverlay(t,m){const c=HUD.c,x=HUD.x;if(!c||!x)return;const W=c.clientWidth|0,Hh=c.clientHeight|0,r=Math.min(2,devicePixelRatio||1);
+  if(c.width!==Math.round(W*r)||c.height!==Math.round(Hh*r)){c.width=Math.round(W*r);c.height=Math.round(Hh*r);}
+  x.setTransform(r,0,0,r,0,0);x.clearRect(0,0,W,Hh);
+  if(!m){x.fillStyle='#0d0c0a';x.fillRect(0,0,W,Hh);}
+  if(!t)return;x.font='14px "Arial Narrow",sans-serif';x.textAlign='center';const w=x.measureText(t).width+28;
+  x.fillStyle='rgba(13,12,10,0.82)';x.fillRect(W/2-w/2,Hh/2-34,w,46);x.fillStyle='#ffb300';x.fillText(t,W/2,Hh/2-14);
+  x.fillStyle='#8a8274';x.font='11px "Arial Narrow",sans-serif';x.fillText(window.opener?'it feeds this window while it flies':'open it from the main window: Menu › Display › Extra windows',W/2,Hh/2+3);x.textAlign='left';}
+
 function boot(){
+  {const vs=viewSideOf();if(vs){try{settingsLoad();}catch(e){}viewBoot(vs);return;}}   // (2.20.0) an extra window: it only draws
   const stage=document.getElementById('stage');
+  viewListen();
   settingsLoad();   // (2.14) before anything reads the settings
   window.addEventListener('pagehide',settingsSave);   // and what changed in the last second
   glInit(document.getElementById('world'));hudInit(document.getElementById('ovl'));inputInit(stage);buildSetup();
   for(const id of ['menuTab','menuBtn'])document.getElementById(id).onclick=e=>{menuToggle();e.target.blur();};
   document.getElementById('menuClose').onclick=()=>menuShow(false);
+  pcWire();   // (2.19.0) the controller mapping screen
   document.getElementById('menu').addEventListener('mousedown',e=>{if(e.target.id==='menu')menuShow(false);});   // a click beside the window closes it
   document.getElementById('nowBack').onclick=e=>{tutorBack();e.target.blur();};document.getElementById('nowNext').onclick=e=>{tutorNext();e.target.blur();};
   document.getElementById('nowRepeat').onclick=e=>{keyAction('KeyR');e.target.blur();};document.getElementById('nowChange').onclick=e=>{menuShow(true,'fly');e.target.blur();};
@@ -7788,7 +8391,7 @@ function boot(){
   const go=()=>{w.style.display='none';UI.started=true;soundStart();coachSet(UI.coachMode||'cues');};
   document.getElementById('wTutor').onclick=()=>{go();tutorStart(0);};
   document.getElementById('wFree').onclick=()=>{go();startExercise(UI.ex||'free');};   // (2.16.1) trimmed anew in the air the level chose
-  window.addEventListener('blur',()=>{if(!UI.paused){UI.paused=true;UI.autoPaused=true;}});
+  window.addEventListener('blur',()=>{const p=()=>{if(!UI.paused){UI.paused=true;UI.autoPaused=true;}};if(viewOpenCount())setTimeout(()=>{if(!document.hasFocus()&&performance.now()-VIEW.focusT>400)p();},200);else p();});   // (2.20.0) into an extra window it flies on
   stage.addEventListener('mousedown',()=>{if(UI.autoPaused){UI.paused=false;UI.autoPaused=false;}});
   refreshTexts();
   requestAnimationFrame(loop);

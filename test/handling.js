@@ -170,9 +170,9 @@ console.log('\n■ Saturation: full forward key for 8 s, release (wind-up)');
  if(F.SAS.rc)check('after 8 s of full stick (above 45 kt now, rate command): pitch held from 1 s to 8 s after',Math.abs(b.th-th1),0,3,'deg',2);   // (2.13.1) the attitude stays where the release left it
  else check('after 8 s of full stick: pitch back near trim 8 s later',Math.abs(b.th-a.th),0,3,'deg',2);check('pitch-rate reversals after release',signChanges(qs,1.5),0,2,'');}
 
-console.log('\n■ Gamepad: left stick as pedal 15 % for 1.5 s, centre (analog path)');
-{const F=fresh('hover');const pad={connected:true,axes:[0,0,0,0],buttons:Array.from({length:16},()=>({value:0,pressed:false}))};F.pads[0]=pad;F.DEV.pad=0;const psi0=trace(F).psi;let rel=null,ext=0;
- run(F,7.5,t=>{pad.axes[0]=t<1.5?0.15:0;},t=>{const d=wrap(trace(F).psi-psi0);if(t>=1.5&&rel===null)rel=d;if(Math.abs(d)>Math.abs(ext))ext=d;});const fin=wrap(trace(F).psi-psi0);
+console.log('\n■ Gamepad: a pedal axis half way for 1.5 s, centre (analog path; since 2.18.4 a yaw-rate demand, since 2.19 the pedals are the triggers or an axis assigned)');
+{const F=fresh('hover');const pad={connected:true,axes:[0,0,0,0,0],buttons:Array.from({length:16},()=>({value:0,pressed:false}))};F.pads[0]=pad;F.DEV.pad=0;F.PAD.map.ped={d:0,a:4,inv:false};const psi0=trace(F).psi;let rel=null,ext=0;
+ run(F,7.5,t=>{pad.axes[4]=t<1.5?0.5:0;},t=>{const d=wrap(trace(F).psi-psi0);if(t>=1.5&&rel===null)rel=d;if(Math.abs(d)>Math.abs(ext))ext=d;});const fin=wrap(trace(F).psi-psi0);
  check('pad pedal: turned while held',Math.abs(rel),5,90,'deg');check('pad pedal: run-on',Math.abs(ext-rel),0,12,'deg');check('pad pedal: swing-back',Math.abs(ext-fin),0,2,'deg');
  const a=trace(F);run(F,5,t=>{pad.axes[3]=t<1?-0.3:0;});check('pad cyclic: pitch back near trim after release',Math.abs(trace(F).th-a.th),0,1.5,'deg');F.pads[0]=null;}
 
@@ -183,9 +183,25 @@ console.log('\n■ Gamepad mapping: learning, slider collective, dead zone, bloc
  pad.axes[5]=0;pad.axes[3]=1;F.padLearnStart('col');run(F,0.3,t=>{pad.axes[3]=t>0.1?-0.8:1;});const mc=F.PAD.map.col;check('learn collective from a slider resting at an end → position mode',mc&&mc.a===3&&mc.mode==='position'&&mc.inv?1:0,1,1,'');
  const c0=F.IN.col;run(F,1,()=>{pad.axes[3]=0;});check('slider at half travel → collective 50 %',F.DEV.kbd.col,0.45,0.55,'');F.pads[0]=null;}
 {const F=fresh('hover');F.padPreset('gamepad');const pad={index:0,id:'t',connected:true,axes:[0,0,0,0],buttons:Array.from({length:16},()=>({value:0}))};F.pads[0]=pad;F.cfg.padDead=0.06;F.cfg.padCurve='linear';
- const vals=[];for(const a of [0.05,0.061,0.07,0.1]){pad.axes[2]=a;F.inputStep(F.DT);vals.push(F.IN.raw.lat);}
+ const vals=[];for(const a of [0.05,0.061,0.07,0.1]){pad.axes[2]=a;F.inputStep(F.DT);vals.push(F.padSample().lat);}   // (2.20.0) as the stick gives it: the aircraft takes it through a 0.1 s lag
  check('dead zone: nothing below 6 %',Math.abs(vals[0]),0,0.0001,'');check('dead zone: no step at its edge (raw just above)',Math.abs(vals[1]),0,0.01,'');check('dead zone: scaled above it (10 % → ~4 %)',vals[3],0.03,0.05,'');
- F.cfg.padCurve='mild';pad.axes[2]=0.5;F.inputStep(F.DT);check('(2.17.0) mild curve: half the stick → 39 % (expo 1.25 after the dead zone)',F.IN.raw.lat,0.37,0.40,'');F.pads[0]=null;}
+ F.cfg.padCurve='mild';pad.axes[2]=0.5;F.inputStep(F.DT);check('(2.20.0) mild curve, thumb stick: half the stick → 25 % (cubic blend after the dead zone)',F.padSample().lat,0.23,0.27,'');
+ F.PAD.prof[F.PAD.active].kind='stick';check('(2.21.0) … a long-travel stick keeps the power 1.25: 39 %',F.padSample().lat,0.37,0.40,'');F.pads[0]=null;}
+console.log('\n■ (2.21.0) A mapping per controller: templates, profiles, bindings by the controller\'s name');
+{const F=fresh('hover');const P=F.PAD,btns=n=>Array.from({length:n},()=>({value:0,pressed:false}));
+ const gp={index:0,id:'Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 02fd)',mapping:'standard',connected:true,axes:[0,0,0,0],buttons:btns(17)};
+ const js={index:0,id:'Thrustmaster T.16000M (Vendor: 044f Product: b10a)',mapping:'',connected:true,axes:[0,0,0,0],buttons:btns(16)};
+ const pd={index:1,id:'MFG Crosswind V2',mapping:'',connected:true,axes:[0,0,0],buttons:btns(4)};
+ F.pads[0]=gp;F.inputStep(F.DT);check('the first controller seen takes the mapping from before',P.active===gp.id&&!P.prof.default&&P.prof[gp.id].tpl==='gamepad'?1:0,1,1,'');
+ P.map.btn.trim={d:0,b:3,id:gp.id};F.padEdited();
+ F.pads[0]=js;F.inputStep(F.DT);check('a joystick in its place: a mapping of its own from the joystick template, long travel',P.active===js.id&&P.prof[js.id].tpl==='joystick'&&F.padKind()==='stick'?1:0,1,1,'');
+ check('… the gamepad\'s own change kept in its mapping',P.prof[gp.id].edited&&P.prof[gp.id].map.btn.trim.b===3?1:0,1,1,'');
+ F.pads[1]=pd;F.inputStep(F.DT);check('pedals plugged in beside it: the joystick\'s mapping stays',P.active===js.id&&!P.prof[pd.id]?1:0,1,1,'');
+ P.map.ped={d:1,a:2,inv:false,id:pd.id};F.padEdited();
+ F.pads[0]=Object.assign({},pd,{index:0});F.pads[1]=Object.assign({},js,{index:1});F.pads[0].axes=[0,0,0.6];F.inputStep(F.DT);
+ check('plugged in the other way round: the pedals still found by name',F.padAxis(P.map.ped,true),0.5,0.6,'');
+ check('… and the stick\'s cyclic too (its template bound to its name)',F.padDev(P.map.lat)&&F.padDev(P.map.lat).id===js.id?1:0,1,1,'');
+ F.pads[0]=gp;F.pads[1]=null;F.inputStep(F.DT);check('the gamepad back alone: its own mapping again',P.active===gp.id&&P.map.btn.trim.b===3&&F.padKind()==='gamepad'?1:0,1,1,'');F.pads[0]=null;}
 {const F=loadFull({throwPads:true});F.WIND.spd=0;let threw=false;try{F.uiReset('hover');run(F,1);}catch(e){threw=true;}
  check('Gamepad API blocked (embedded frame): no exception, flag set',(!threw&&F.PAD.blocked)?1:0,1,1,'');check('… and the keys still fly',Math.abs(F.S.eul[1])<0.3?1:0,1,1,'');}
 

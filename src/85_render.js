@@ -317,7 +317,18 @@ void main(){vec3 d=normalize(vD);float up=clamp(-d.z,-0.05,1.0);
   gl_FragColor=vec4(c,1.0);}`;
 /* Textured, unlit (the instrument displays light themselves) */
 const VS_TEX=`attribute vec3 aP;attribute vec2 aT;uniform mat4 uMVP;varying vec2 vT;void main(){vT=aT;gl_Position=uMVP*vec4(aP,1.0);}`;
-const FS_TEX=`${GLSL_PREC}varying vec2 vT;uniform sampler2D uTex;uniform float uAlpha;void main(){vec4 c=texture2D(uTex,vT);gl_FragColor=vec4(c.rgb,c.a*uAlpha);}`;
+const FS_TEX=`${GLSL_PREC}varying vec2 vT;uniform sampler2D uTex;uniform float uAlpha;uniform vec3 uTint;void main(){vec4 c=texture2D(uTex,vT);gl_FragColor=vec4(c.rgb*uTint,c.a*uAlpha);}`;   // (2.18.1) uTint: the panel a little darker at dusk, its screens still lit
+/* (2.18.1) The 3D cockpit's own light: the sky through the windows above and the windscreen ahead (by the
+   normal in the airframe), the sun at a little under half its outdoor strength, the footwell darker towards
+   the floor but lighter again at the chin windows, a soft sheen. No fog: it is all within a metre and a half. */
+const VS_CPT=`attribute vec3 aP;attribute vec3 aN;attribute vec3 aC;uniform mat4 uMVP;uniform mat4 uM;varying vec3 vN;varying vec3 vNB;varying vec3 vB;varying vec3 vC;varying vec3 vW;
+void main(){vec4 w=uM*vec4(aP,1.0);vW=w.xyz;vN=normalize(mat3(uM)*aN);vNB=aN;vB=aP;vC=aC;gl_Position=uMVP*vec4(aP,1.0);}`;
+const FS_CPT=`${GLSL_PREC}varying vec3 vN;varying vec3 vNB;varying vec3 vB;varying vec3 vC;varying vec3 vW;uniform vec3 uSun;uniform vec3 uCam;uniform vec3 uSunC;uniform vec3 uAmbC;
+void main(){vec3 n=normalize(vN),nb=normalize(vNB);
+  float amb=0.20+0.34*clamp(-nb.z,0.0,1.0)+0.08*clamp(nb.x,0.0,1.0)+0.05*abs(nb.y);
+  float ao=1.0-0.40*smoothstep(0.10,0.58,vB.z)*(1.0-0.55*smoothstep(1.95,2.35,vB.x));
+  float d=max(dot(n,uSun),0.0)*0.45;vec3 v=normalize(uCam-vW);float sp=pow(max(dot(reflect(-uSun,n),v),0.0),18.0)*0.10*step(0.0,dot(n,uSun));
+  gl_FragColor=vec4(vC*(amb*uAmbC+d*uSunC)*ao+uSunC*sp,1.0);}`;
 function glProg(gl,vs,fs){const p=gl.createProgram();for(const [t,s] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){const sh=gl.createShader(t);gl.shaderSource(sh,s);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh));gl.attachShader(p,sh);}
   gl.linkProgram(p);const o={p,a:{},u:{}};for(const n of ['aP','aN','aC','aT','aI0','aI1','aI2'])o.a[n]=gl.getAttribLocation(p,n);for(const n of ['uMVP','uM','uSun','uCam','uAlpha','uFog','uT','uCloud','uWind','uTex','uSpec','uWash','uScale','uNoise','uTint','uFogK','uSunC','uAmbC','uZen','uK','uEye','uBand','uKD','uKV','uCE','uShore','uBW'])o.u[n]=gl.getUniformLocation(p,n);return o;}
 /* ---- mesh builder: primitives appended with a transform, chunked at 60k vertices ---- */
@@ -408,7 +419,7 @@ function gfxPixelRatio(W,H){   // drawing-buffer pixels per page pixel: the scre
 function drsStep(dt){
   DRS.t+=dt;if(cfg.gfx==='full'||PERF.on||!(dt>0)||dt>0.25||DRS.t<2)return;
   const w=DRS.win;w.push(dt);if(w.length<45)return;
-  const mean=w.reduce((a,b)=>a+b,0)/w.length;w.length=0;const T=1/60;
+  const mean=w.reduce((a,b)=>a+b,0)/w.length;w.length=0;const T=VIEW.side&&VIEW.q==='light'?1/30:1/60;   // (2.20.0) an extra window draws at 30
   if(DRS.capT>0&&(DRS.capT-=45*mean)<=0)DRS.cap=1;
   if(DRS.check){const c=DRS.check;DRS.check=null;
     if(c.down&&mean>c.mean*0.94){DRS.floor=c.s;DRS.s=c.s;GFX.why=`resolution held at ${Math.round(DRS.s*100)} % (more pixels are not what it waits for)`;return;}
@@ -442,7 +453,7 @@ function glInit(canvas){
   if(!gl)throw new Error('WebGL not available');
   R3.deriv=!!gl.getExtension('OES_standard_derivatives');   // footprint filtering in the ground and sky shaders (enabled before they compile)
   R3.gl=gl;R3.canvas=canvas;R3.pr.lit=glProg(gl,VS_LIT,FS_LIT);R3.pr.gndFull=glProg(gl,VS_LIT,FS_GND);R3.pr.gndLite=glProg(gl,VS_LIT,'#define LITE\n'+FS_GND);
-  R3.pr.skyFull=glProg(gl,VS_SKY,FS_SKY);R3.pr.skyLite=glProg(gl,VS_SKY,'#define LITE\n'+FS_SKY);R3.pr.tex=glProg(gl,VS_TEX,FS_TEX);R3.pr.shadow=glProg(gl,VS_LIT,FS_SHADOW);R3.pr.water=glProg(gl,VS_WATER,FS_WATER);R3.ext=gl.getExtension('ANGLE_instanced_arrays');R3.pr.inst=glProg(gl,VS_INST,FS_LIT.replace('varying vec3 vN;','varying vec3 vN;varying float vA;').replace('gl_FragColor=vec4(c,uAlpha);','gl_FragColor=vec4(c,uAlpha*vA);'));   // (2.9.2) the vegetation, instanced; (2.12) its alpha from the vertex shader, to the coverage
+  R3.pr.skyFull=glProg(gl,VS_SKY,FS_SKY);R3.pr.skyLite=glProg(gl,VS_SKY,'#define LITE\n'+FS_SKY);R3.pr.tex=glProg(gl,VS_TEX,FS_TEX);R3.pr.cpt=glProg(gl,VS_CPT,FS_CPT);R3.pr.shadow=glProg(gl,VS_LIT,FS_SHADOW);R3.pr.water=glProg(gl,VS_WATER,FS_WATER);R3.ext=gl.getExtension('ANGLE_instanced_arrays');R3.pr.inst=glProg(gl,VS_INST,FS_LIT.replace('varying vec3 vN;','varying vec3 vN;varying float vA;').replace('gl_FragColor=vec4(c,uAlpha);','gl_FragColor=vec4(c,uAlpha*vA);'));   // (2.9.2) the vegetation, instanced; (2.12) its alpha from the vertex shader, to the coverage
   R3.pr.shd=glProg(gl,VS_SHD,FS_SHD);R3.pr.shd.sway=true;R3.pr.instShd=glProg(gl,VS_INST_SHD,FS_SHD);   // (2.11) the scenery's shadows
   // what this GPU gives us; the far plane follows the depth buffer
   const hp=gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER,gl.HIGH_FLOAT);
@@ -931,99 +942,169 @@ function buildAircraft(gl){
    the chin windows show the ground right at the skids, the hover pilot's
    most used view. The instruments are a live texture. Dimensions are
    estimates from photographs (cabin width ~1.5 m, low glareshield). */
+/* ═══ THE 3D COCKPIT (2.18.1) ═══
+   From the right seat (the eye 1.45 m ahead of the CG, 0.42 m right, 0.35 m up): a padded glareshield with a
+   rounded lip over the instrument panel; the panel carries the flat panel's groups (89_panel.js), the flight
+   instruments straight ahead of the pilot, the CPDS in the middle, the navigation display, the control
+   positions and the rotor state further left; the centre console with the radios under it; the nose with the
+   two chin windows in their frames and the pedals over them; the door with its armrest, the copilot's seat,
+   the pillars as smooth tubes. Rounded boxes (gRBox), a lofted glareshield and swept tubes (gSweep) instead of
+   the plain boxes of 2.0, lit by their own shader (FS_CPT: light from the windows above and ahead, the
+   footwell darker). Right of the panel the lower windscreen shows the ground, as in 2.0. */
+/* (2.19.0) 0.75 mm a nominal pixel: the flight instruments 72 mm across, the size of the real 3-inch ones (at 1 mm the navigation
+   display and the rotor state lay outside the view); the rotor state right of the flight instruments, the panel to y 0.70 */
+const P3_K=0.75,P3_WN=1947,P3_Y0=-0.76,P3_SIX=1573;   // mm a nominal pixel; the panel's width in nominal pixels, its left edge (body y), the flight instruments' centre (nominal x: body y 0.42, ahead of the eye)
+const P3_H=252*P3_K/1000,P3_TOP=[2.20,-0.03],P3_BOT=[2.20-P3_H*Math.sin(18*DEG),-0.03+P3_H*Math.cos(18*DEG)];   // the panel face's top and bottom edge (body x, z): 18° back from the vertical
+const P3_Y1=P3_Y0+P3_WN*P3_K/1000;
+const P3={st:null,key:'',k:0,tw:0,th:0,T:-1};
+// rounded box centred at c with half sizes h and edge radius r (smooth normals; faces as gBox)
+function gRBox(c,h,r){r=Math.max(1e-4,Math.min(r,h[0],h[1],h[2]));const a=h.map(v=>Math.max(0,v-r)),T=[1,0.577,0.268,0],P=[],N=[],I=[];
+  const S=a.map(ai=>T.map(t=>-ai-r*t).concat(T.slice().reverse().map(t=>ai+r*t)));
+  for(let k=0;k<3;k++)for(const s of [-1,1]){const u=(k+1)%3,v=(k+2)%3,Su=S[u],Sv=S[v],nv=Sv.length,b=P.length/3;
+    for(const pu of Su)for(const pv of Sv){const p=[0,0,0];p[k]=s*h[k];p[u]=pu;p[v]=pv;const q=[0,1,2].map(i=>clamp(p[i],-a[i],a[i])),d=vnorm(vsub(p,q));
+      P.push(c[0]+q[0]+r*d[0],c[1]+q[1]+r*d[1],c[2]+q[2]+r*d[2]);N.push(d[0],d[1],d[2]);}
+    for(let i=0;i<Su.length-1;i++)for(let j=0;j<nv-1;j++){const q0=b+i*nv+j,q1=q0+nv,q2=q1+1,q3=q0+1;if(s>0)I.push(q0,q1,q2,q0,q2,q3);else I.push(q0,q2,q1,q0,q3,q2);}}
+  return {P,N,I};}
+// a quad a-b-c-d, turned to face the way its vertices' normals point
+function cpQuad(I,P,N,a,b,c,d){const p=i=>[P[i*3],P[i*3+1],P[i*3+2]],n=vcross(vsub(p(c),p(a)),vsub(p(d),p(b))),m=[N[a*3]+N[c*3],N[a*3+1]+N[c*3+1],N[a*3+2]+N[c*3+2]];
+  if(vdot(n,m)>=0)I.push(a,b,c,a,c,d);else I.push(a,c,b,a,d,c);}
+// a tube swept along a polyline (parallel-transported rings, smooth joints), closed or with flat ends
+function gSweep(pts,r,seg,closed){const P=[],N=[],I=[],n=pts.length;let nr=null;
+  const tan=i=>{const a=pts[closed?(i-1+n)%n:Math.max(0,i-1)],b=pts[closed?(i+1)%n:Math.min(n-1,i+1)];return vnorm(vsub(b,a));};
+  for(let i=0;i<n;i++){const t=tan(i);if(!nr){const up=Math.abs(t[2])<0.9?[0,0,1]:[1,0,0];nr=vnorm(vcross(t,up));}else nr=vnorm(vsub(nr,vscl(t,vdot(nr,t))));
+    const bn=vcross(t,nr);for(let k=0;k<seg;k++){const an=k/seg*2*Math.PI,d=vadd(vscl(nr,Math.cos(an)),vscl(bn,Math.sin(an)));P.push(pts[i][0]+r*d[0],pts[i][1]+r*d[1],pts[i][2]+r*d[2]);N.push(d[0],d[1],d[2]);}}
+  for(let i=0;i<(closed?n:n-1);i++){const i2=(i+1)%n;for(let k=0;k<seg;k++){const k2=(k+1)%seg;cpQuad(I,P,N,i*seg+k,i2*seg+k,i2*seg+k2,i*seg+k2);}}
+  if(!closed)for(const [i,s] of [[0,-1],[n-1,1]]){const t=vscl(tan(i),s),b=P.length/3;P.push(pts[i][0],pts[i][1],pts[i][2]);N.push(t[0],t[1],t[2]);
+    for(let k=0;k<seg;k++){const j=(i*seg+k)*3;P.push(P[j],P[j+1],P[j+2]);N.push(t[0],t[1],t[2]);}
+    for(let k=0;k<seg;k++){const a=b+1+k,c=b+1+(k+1)%seg,pa=[P[a*3],P[a*3+1],P[a*3+2]],pc=[P[c*3],P[c*3+1],P[c*3+2]];if(vdot(vcross(vsub(pa,pts[i]),vsub(pc,pts[i])),t)>=0)I.push(b,a,c);else I.push(b,c,a);}}
+  return {P,N,I};}
+// a polyline's inner corners rounded off (radius r, n points each)
+function cpRound(pts,r,n){const o=[pts[0]];for(let i=1;i<pts.length-1;i++){const p=pts[i],d1=vnorm(vsub(pts[i-1],p)),d2=vnorm(vsub(pts[i+1],p)),a=vadd(p,vscl(d1,r)),b=vadd(p,vscl(d2,r));
+    for(let k=0;k<=n;k++){const t=k/n,u=1-t;o.push([u*u*a[0]+2*u*t*p[0]+t*t*b[0],u*u*a[1]+2*u*t*p[1]+t*t*b[1],u*u*a[2]+2*u*t*p[2]+t*t*b[2]]);}}
+  o.push(pts[pts.length-1]);return o;}
+// a convex polygon with one normal
+function cpPoly(pts,nrm){const P=[],N=[],I=[];for(const p of pts){P.push(p[0],p[1],p[2]);N.push(nrm[0],nrm[1],nrm[2]);}
+  for(let i=1;i<pts.length-1;i++){if(vdot(vcross(vsub(pts[i],pts[0]),vsub(pts[i+1],pts[0])),nrm)>=0)I.push(0,i,i+1);else I.push(0,i+1,i);}return {P,N,I};}
+// a textured quad (corners top-left, top-right, bottom-right, bottom-left), its texture coordinates replaceable
+function texQuad(gl,P,T){const m={n:6},buf=(t,a,u)=>{const b=gl.createBuffer();gl.bindBuffer(t,b);gl.bufferData(t,a,u);return b;};
+  m.vp=buf(gl.ARRAY_BUFFER,new Float32Array(P),gl.STATIC_DRAW);m.vt=buf(gl.ARRAY_BUFFER,new Float32Array(T),gl.DYNAMIC_DRAW);m.ib=buf(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array([0,1,2,0,2,3]),gl.STATIC_DRAW);return m;}
+function cpTexture(gl,mip){const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,mip?gl.LINEAR_MIPMAP_LINEAR:gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  const an=gl.getExtension('EXT_texture_filter_anisotropic')||gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic');if(an&&mip)gl.texParameterf(gl.TEXTURE_2D,an.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(4,gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)||1));
+  return t;}
 function buildCockpit(gl){
-  const frame=[0.40,0.41,0.44],trim=[0.50,0.51,0.53],shield=[0.15,0.15,0.16],seat=[0.17,0.19,0.24],cons=[0.20,0.20,0.22];   // (2.6: lighter, the frame read as black bars)
-  const b=new MB();
-  const post=(pts,r,col)=>{for(let i=0;i<pts.length-1;i++)tube(b,pts[i],pts[i+1],r,r,col||frame,8);};
+  const frame=[0.33,0.34,0.37],trim=[0.27,0.28,0.30],shield=[0.075,0.078,0.085],rim=[0.13,0.135,0.145],cons=[0.16,0.165,0.18],floor=[0.105,0.11,0.12],chinRim=[0.40,0.41,0.43],
+    seat=[0.15,0.18,0.25],seatD=[0.11,0.13,0.18],pedalC=[0.13,0.13,0.14],pad=[0.05,0.05,0.055];
+  const b=new MB(),add=(g,col,M)=>b.add(g.P,g.N,col,g.I,M);
+  const post=(pts,r,col,seg)=>add(gSweep(cpRound(pts,Math.min(0.08,r*4),4),r,seg||10,false),col||frame);
+  // the frame: A-pillars, the windshield's centre post and top bow, the door posts, the roof rails
   for(const sy of [-1,1]){
-    post([[2.50,0.78*sy,0.40],[2.48,0.80*sy,0.02],[2.18,0.84*sy,-0.62],[1.66,0.80*sy,-1.12]],0.018);   // A-pillar along the windshield edge, down behind the panel (2.6: 3.6 cm, was 7)
-    post([[0.72,0.82*sy,-1.14],[0.72,0.84*sy,0.48]],0.045);                                       // door post behind the front doors
-    post([[0.72,0.84*sy,0.50],[2.42,0.82*sy,0.52]],0.035,trim);                                   // door sill
-    post([[0.72,0.84*sy,-1.14],[1.66,0.80*sy,-1.12]],0.03);                                       // roof rail
-    {const d=gBox([1.58,0.835*sy,0.36],[0.84,0.012,0.15]);b.add(d.P,d.N,trim,d.I);}                // lower door panel (the window above it)
+    post([[2.50,0.78*sy,0.40],[2.48,0.80*sy,0.02],[2.18,0.84*sy,-0.62],[1.66,0.80*sy,-1.12]],0.022);
+    post([[0.72,0.82*sy,-1.14],[0.72,0.84*sy,0.50]],0.045);
+    post([[0.72,0.84*sy,-1.14],[1.66,0.80*sy,-1.12]],0.03);
+    // the door: its window down to the armrest, the lower panel, the window's bottom frame running forward to the A-pillar
+    add(gRBox([1.43,0.824*sy,0.45],[0.69,0.014,0.15],0.012),trim);
+    add(gRBox([1.22,0.786*sy,0.305],[0.30,0.032,0.028],0.022),[0.22,0.23,0.25]);
+    post([[0.72,0.828*sy,0.30],[2.12,0.828*sy,0.30],[2.48,0.80*sy,0.385]],0.016,trim,8);
+    // the nose's side under the lower windscreen, from the door to the A-pillar's foot
+    add(cpPoly([[2.10,0.836*sy,0.30],[2.10,0.836*sy,0.585],[2.62,0.80*sy,0.41],[2.49,0.80*sy,0.38]],[0,-sy,0]),trim);
   }
-  post([[2.60,0,0.40],[2.56,0,0.07],[2.22,0,-0.68],[1.82,0,-1.16]],0.014);                         // windshield centre post
-  post([[1.66,-0.80,-1.12],[1.82,0,-1.17],[1.66,0.80,-1.12]],0.018);                              // windshield top bow
-  // roof with the overhead windows above the seats (tinted green, drawn as glass)
-  for(const [x0,x1,y0,y1] of [[0.62,1.68,-0.14,0.14],[0.62,0.95,-0.82,0.82],[0.62,1.68,0.72,0.84],[0.62,1.68,-0.84,-0.72]]){
-    const r=gBox([(x0+x1)/2,(y0+y1)/2,-1.20],[(x1-x0)/2,(y1-y0)/2,0.025]);b.add(r.P,r.N,trim,r.I);}
-  // glareshield and the panel housing; the panel face itself is the textured quad
-  // (the glareshield, its lip and the panel housing were boxes here until 2.5: seen from the eye a black table; the flat panel of the HUD is the panel since 2.6)
-  // centre pedestal with its switch panel, floor around the chin windows
-  {const ped=gBox([1.88,0,0.40],[0.33,0.16,0.22]);b.add(ped.P,ped.N,cons,ped.I);
-   const top=gBox([1.88,0,0.175],[0.30,0.14,0.005]);b.add(top.P,top.N,[0.20,0.20,0.21],top.I);
-   for(const [x0,x1,y0,y1] of [[0.62,2.08,-0.82,0.82],[2.08,2.70,-0.26,0.26],[2.08,2.70,0.76,0.84],[2.08,2.70,-0.84,-0.76],[2.62,2.70,-0.84,0.84]]){
-     const f=gBox([(x0+x1)/2,(y0+y1)/2,0.64],[(x1-x0)/2,(y1-y0)/2,0.02]);b.add(f.P,f.N,[0.17,0.17,0.18],f.I);}}
-  // left seat (the copilot's, empty) and the pilot's seat edge
-  for(const y of [-0.50]){const sp=gBox([1.32,y,0.40],[0.24,0.22,0.05]);b.add(sp.P,sp.N,seat,sp.I);
-    const bk=gBox([0,0,-0.32],[0.05,0.22,0.34]);b.add(bk.P,bk.N,seat,bk.I,{R:rotY(-0.25),T:[1.02,y,0.36]});}
+  post([[2.60,0,0.40],[2.56,0,0.07],[2.22,0,-0.68],[1.82,0,-1.16]],0.016);
+  post([[1.66,-0.80,-1.12],[1.82,0,-1.17],[1.66,0.80,-1.12]],0.02);
+  for(const [x0,x1,y0,y1] of [[0.62,1.68,-0.14,0.14],[0.62,0.95,-0.82,0.82],[0.62,1.68,0.72,0.84],[0.62,1.68,-0.84,-0.72]])add(gRBox([(x0+x1)/2,(y0+y1)/2,-1.20],[(x1-x0)/2,(y1-y0)/2,0.025],0.015),trim);
+  // the glareshield: one profile (x, z) lofted across, the lip rounded (2 cm), its ends rounded in plan
+  {const prof=[],arc=(cx,cz,r,a0,a1,n)=>{for(let i=0;i<=n;i++){const a=(a0+(a1-a0)*i/n)*DEG;prof.push([cx+r*Math.cos(a),cz+r*Math.sin(a)]);}};
+   prof.push([2.205,-0.031]);arc(2.175,-0.052,0.021,90,270,10);prof.push([2.23,-0.074],[2.265,-0.072]);arc(2.285,-0.058,0.014,270,360,4);prof.push([2.299,-0.02],[2.28,0.0],[2.235,-0.02]);
+   const yL=-0.82,yR=0.76,rc=0.07,ys=[];for(const d of [0,0.004,0.012,0.025,0.042,0.07])ys.push(yL+d);for(let y=yL+0.12;y<yR-0.1;y+=0.1)ys.push(y);for(const d of [0.07,0.042,0.025,0.012,0.004,0])ys.push(yR-d);
+   const np=prof.length,P=[],N=[],I=[],G=[];
+   for(const y of ys){const d=Math.min(y-yL,yR-y),dx=d<rc?rc-Math.sqrt(Math.max(0,rc*rc-(rc-d)*(rc-d))):0;G.push(prof.map(([px,pz])=>[px+dx*clamp((2.299-px)/0.145,0,1),y,pz]));}
+   const ns=ys.length;for(let j=0;j<ns;j++)for(let i=0;i<np;i++){const p=G[j][i],tp=vsub(G[j][(i+1)%np],G[j][(i-1+np)%np]),ts=vsub(G[Math.min(ns-1,j+1)][i],G[Math.max(0,j-1)][i]);let n=vnorm(vcross(tp,ts));
+     if(vdot(n,[p[0]-2.235,0,p[2]+0.045])<0)n=vscl(n,-1);P.push(p[0],p[1],p[2]);N.push(n[0],n[1],n[2]);}
+   for(let j=0;j<ns-1;j++)for(let i=0;i<np;i++){const i2=(i+1)%np;cpQuad(I,P,N,j*np+i,j*np+i2,(j+1)*np+i2,(j+1)*np+i);}
+   add({P,N,I},shield);
+   for(const [j,sy] of [[0,-1],[ns-1,1]]){const s=G[j],c=s.reduce((a,p)=>vadd(a,vscl(p,1/np)),[0,0,0]),P2=[c[0],c[1],c[2]],N2=[0,sy,0],I2=[];   // the ends closed
+     for(const p of s){P2.push(p[0],p[1],p[2]);N2.push(0,sy,0);}
+     for(let i=0;i<np;i++){const a=1+i,q=1+(i+1)%np;if(vdot(vcross(vsub(s[i],c),vsub(s[(i+1)%np],c)),[0,sy,0])>=0)I2.push(0,a,q);else I2.push(0,q,a);}
+     add({P:P2,N:N2,I:I2},shield);}
+   // a seam stitched along the top
+   add(gSweep([[2.21,yL+0.07,-0.0745],[2.21,yR-0.07,-0.0745]],0.0016,4,false),[0.20,0.20,0.22]);}
+  // the panel's rounded rim along its bottom and its ends
+  {const yl=P3_Y0,yr=P3_Y1,[xt,zt]=P3_TOP,[xb,zb]=P3_BOT;
+   add(gSweep(cpRound([[xt+0.004,yl,zt],[xb+0.004,yl,zb],[xb+0.004,yr,zb],[xt+0.004,yr,zt]],0.025,4),0.011,8,false),rim);}
+  // the centre console: a block under the panel, its sloping face with the radios, the long part back between the seats
+  {add(gRBox([1.96,0,0.51],[0.15,0.15,0.11],0.03),cons);
+   for(const sy of [-1,1])add(cpPoly([[1.84,0.149*sy,0.41],[2.14,0.149*sy,0.41],[2.14,0.149*sy,0.18]],[0,sy,0]),cons);   // the sides of the wedge between the block and the sloping face
+   add(cpPoly([[2.14,-0.149,0.41],[2.14,0.149,0.41],[2.14,0.149,0.18],[2.14,-0.149,0.18]],[1,0,0]),cons);
+   const A=[1.80,0.40],B=[2.13,0.165],e1=vnorm([B[0]-A[0],0,B[1]-A[1]]),e3=vcross([0,1,0],e1),L=Math.hypot(B[0]-A[0],B[1]-A[1]),mid=[(A[0]+B[0])/2,0,(A[1]+B[1])/2];
+   const R=[e1[0],0,e3[0], e1[1],-1,e3[1], e1[2],0,e3[2]],th=0.035;add(gRBox([0,0,0],[L/2,0.15,th],0.025),cons,{R,T:vsub(mid,vscl(e3,th))});
+   add(gRBox([1.40,0,0.51],[0.40,0.14,0.11],0.03),cons);
+   for(const [x0,yk] of [[1.62,-0.06],[1.62,0.06],[1.30,0]])add(gRBox([x0,yk,0.395],[0.025,0.018,0.012],0.008),[0.09,0.09,0.10]);   // the switch guards and the parking-brake handle on top
+   const fc=(a,bq)=>vadd(vadd(mid,vscl(e1,a)),vadd([0,bq,0],vscl(e3,0.0012)));
+   R3.m.console=texQuad(gl,[...fc(L/2-0.03,-0.12),...fc(L/2-0.03,0.12),...fc(-L/2+0.03,0.12),...fc(-L/2+0.03,-0.12)],[0,0,1,0,1,1,0,1]);
+   R3.consoleTex=cpTexture(gl,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,consoleTexDraw());gl.generateMipmap(gl.TEXTURE_2D);}
+  // the floor and the nose: flat under the seats, then sloping up to the windscreen's foot with the chin windows in it
+  {add(cpPoly([[0.70,-0.84,0.62],[1.98,-0.84,0.62],[1.98,0.84,0.62],[0.70,0.84,0.62]],[0,0,-1]),floor);
+   const SL=0.6957,ts=[0.9487,0,-0.3162],ns=[-0.3162,0,-0.9487],at=(s,y,lift)=>[1.98+ts[0]*s+ns[0]*(lift||0),y,0.62+ts[2]*s+ns[2]*(lift||0)];
+   const strip=(y0,y1)=>add(cpPoly([at(0,y0),at(SL,y0),at(SL,y1),at(0,y1)],ns),floor);
+   strip(-0.84,-0.80);strip(-0.18,0.18);strip(0.80,0.84);
+   const sdRR=(px,py,hx,hy,r)=>{const qx=Math.abs(px)-(hx-r),qy=Math.abs(py)-(hy-r);return Math.hypot(Math.max(qx,0),Math.max(qy,0))+Math.min(Math.max(qx,qy),0)-r;};
+   for(const sy of [-1,1]){const sc=0.34,yc=0.49*sy,hs=0.30,hy=0.27,rr=0.09,s0=0,s1=SL,y0=sy>0?0.18:-0.80,y1=sy>0?0.80:-0.18;
+     const angs=[];for(let i=0;i<72;i++)angs.push(i/72*2*Math.PI);for(const [cs,cy] of [[s0,y0],[s1,y0],[s1,y1],[s0,y1]]){let a=Math.atan2(cy-yc,cs-sc);if(a<0)a+=2*Math.PI;angs.push(a);}angs.sort((p,q)=>p-q);
+     const inner=[],outer=[];for(const a of angs){const dx=Math.cos(a),dy=Math.sin(a);let lo=0,hi=1;for(let k=0;k<40;k++){const m=(lo+hi)/2;if(sdRR(m*dx,m*dy,hs,hy,rr)<0)lo=m;else hi=m;}inner.push([sc+lo*dx,yc+lo*dy]);
+       const tx=Math.abs(dx)<1e-9?1e9:dx>0?(s1-sc)/dx:(s0-sc)/dx,ty=Math.abs(dy)<1e-9?1e9:dy>0?(y1-yc)/dy:(y0-yc)/dy,t=Math.min(tx,ty);outer.push([sc+t*dx,yc+t*dy]);}
+     const P=[],N=[],I=[],n=angs.length;for(const [s,y] of inner.concat(outer)){P.push(...at(s,y));N.push(...ns);}
+     for(let i=0;i<n;i++){const i2=(i+1)%n;cpQuad(I,P,N,i,i2,n+i2,n+i);}add({P,N,I},floor);
+     add(gSweep(inner.filter((p,i)=>i%2===0).map(([s,y])=>at(s,y,0.006)),0.011,6,true),chinRim);}}
+  // the copilot's seat (the pilot's own is behind the eye)
+  {const y=-0.45;add(gRBox([1.28,y,0.36],[0.22,0.22,0.06],0.05),seat);
+   add(gRBox([0,0,-0.31],[0.06,0.21,0.31],0.05),seat,{R:rotY(0.18),T:[1.04,y,0.33]});
+   add(gRBox([0,0,-0.69],[0.05,0.12,0.07],0.04),seatD,{R:rotY(0.18),T:[1.04,y,0.33]});
+   add(gRBox([1.28,y,0.47],[0.18,0.18,0.05],0.02),seatD);}
   R3.m.cockpit=b.upload(gl);
   // glass: the overhead windows' green tint
   {const g=new MB();for(const sy of [-1,1]){const d=gBox([1.28,0.43*sy,-1.195],[0.33,0.29,0.004]);g.add(d.P,d.N,[0.20,0.45,0.30],d.I);}R3.m.cockpitGlass=g.upload(gl)[0];}
-  // (the stick and the collective lever were drawn until 2.2: from the eye they stood in the middle of the view and hid the chin window)
-  {const c=new MB();const pd=gBox([0,0,0],[0.025,0.06,0.10]);c.add(pd.P,pd.N,[0.20,0.20,0.20],pd.I,{R:rotY(0.5)});R3.m.pedal=c.upload(gl)[0];}
-  // the instrument panel face: a textured quad from the glareshield down, tilted back toward the pilot
-  {const P=[2.11,-0.64,-0.06, 2.11,0.64,-0.06, 2.25,0.64,0.34, 2.25,-0.64,0.34],T=[0,0, 1,0, 1,1, 0,1],I=[0,2,1,0,3,2];
-   const m={n:6};m.vp=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,m.vp);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(P),gl.STATIC_DRAW);
-   m.vt=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,m.vt);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(T),gl.STATIC_DRAW);
-   m.ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(I),gl.STATIC_DRAW);
-   R3.m.panel=m;R3.panelCv=typeof document!=='undefined'&&document.createElement?document.createElement('canvas'):null;
-   if(R3.panelCv){R3.panelK=(typeof devicePixelRatio==='number'&&devicePixelRatio>=1.5&&!gfxLite())?2:1;R3.panelCv.width=1024*R3.panelK;R3.panelCv.height=320*R3.panelK;R3.panelSized=false;R3.panelTex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,R3.panelTex);
-     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
-     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);}}
+  // the pedals, the pilot's and the copilot's (linked): those of the left foot and those of the right foot each one mesh at rest, moved with the pedal input
+  {const ped=ys=>{const c=new MB(),a=0.35,Rp=rotY(a);for(const y of ys){const T=[2.17,y,0.45];c.add(...(g=>[g.P,g.N,pedalC,g.I])(gRBox([0,0,0],[0.011,0.045,0.068],0.009)),{R:Rp,T});
+      c.add(...(g=>[g.P,g.N,pad,g.I])(gRBox([0,0,0],[0.004,0.040,0.058],0.003)),{R:Rp,T:vadd(T,mrot(Rp,[-0.013,0,0]))});
+      const foot=vadd(T,mrot(Rp,[0,0,0.066]));const g1=gSweep([foot,[2.215,y,0.545]],0.008,6,false);c.add(g1.P,g1.N,pedalC,g1.I);
+      const g2=gSweep([[2.215,y-0.03,0.548],[2.215,y+0.03,0.548]],0.012,8,false);c.add(g2.P,g2.N,pedalC,g2.I);}
+    return c.upload(gl)[0];};
+   R3.m.pedals=[[ped([0.28,-0.58]),-1],[ped([0.58,-0.28]),1]];}
+  // the instrument panel's face: a textured quad, the flat panel's groups drawn into it (panel3dDraw)
+  {const yl=P3_Y0,yr=P3_Y1,[xt,zt]=P3_TOP,[xb,zb]=P3_BOT;
+   R3.m.panel=texQuad(gl,[xt,yl,zt, xt,yr,zt, xb,yr,zb, xb,yl,zb],[0,0,1,0,1,1,0,1]);
+   R3.panelCv=typeof document!=='undefined'&&document.createElement?document.createElement('canvas'):null;
+   if(R3.panelCv){R3.panelTex=cpTexture(gl,true);P3.k=0;P3.T=-1;}}
 }
-/* The panel: two primary flight displays (attitude, speed and height
-   tapes, heading), the engine display between them (FLI and rotor speed,
-   the EC135's first limitation indicator) and the warning lights above.
-   Drawn into a canvas each frame and uploaded as the panel's texture. */
-function panelDraw(){
-  const cv=R3.panelCv;if(!cv)return;const x=cv.getContext('2d'),W=1024,Hc=320;x.setTransform(R3.panelK||1,0,0,R3.panelK||1,0,0);
-  const [phi,th,psi]=S.eul,ias=S.ias/KT,alt=S.alt/FT,vs=S.vs/FPM,hd=((psi*RAD)%360+360)%360;
-  x.fillStyle='#1b1c1f';x.fillRect(0,0,W,Hc);
-  // panel texture: subtle vertical gradient and screw heads
-  const gr=x.createLinearGradient(0,0,0,Hc);gr.addColorStop(0,'rgba(255,255,255,0.05)');gr.addColorStop(1,'rgba(0,0,0,0.25)');x.fillStyle=gr;x.fillRect(0,0,W,Hc);
-  const pfd=(cx)=>{const w=250,h=230,x0=cx-w/2,y0=58;x.fillStyle='#050608';x.fillRect(x0-8,y0-8,w+16,h+16);
-    x.save();x.beginPath();x.rect(x0,y0,w,h);x.clip();
-    // attitude: horizon moves with pitch (4 px per degree) and rolls
-    const ax=cx,ay=y0+h*0.48;x.save();x.translate(ax,ay);x.rotate(-phi);x.translate(0,th*RAD*4);
-    x.fillStyle='#2f78c4';x.fillRect(-400,-800,800,800);x.fillStyle='#7a4f24';x.fillRect(-400,0,800,800);
-    x.strokeStyle='#fff';x.lineWidth=2;x.beginPath();x.moveTo(-400,0);x.lineTo(400,0);x.stroke();
-    x.lineWidth=1.5;x.font='12px Arial';x.fillStyle='#fff';x.textAlign='left';x.textBaseline='middle';
-    for(let d=-30;d<=30;d+=5){if(!d)continue;const yy=-d*4,l=d%10===0?40:20;x.beginPath();x.moveTo(-l,yy);x.lineTo(l,yy);x.stroke();if(d%10===0)x.fillText(String(Math.abs(d)),l+4,yy);}
-    x.restore();
-    // aircraft symbol and roll scale
-    x.strokeStyle='#ffd23f';x.lineWidth=4;x.beginPath();x.moveTo(ax-55,ay);x.lineTo(ax-18,ay);x.lineTo(ax-18,ay+8);x.moveTo(ax+55,ay);x.lineTo(ax+18,ay);x.lineTo(ax+18,ay+8);x.stroke();
-    x.fillStyle='#ffd23f';x.fillRect(ax-3,ay-3,6,6);
-    x.strokeStyle='#fff';x.lineWidth=2;x.beginPath();x.arc(ax,ay,88,-Math.PI*0.5-0.8,-Math.PI*0.5+0.8);x.stroke();
-    for(const d of [-45,-30,-20,-10,0,10,20,30,45]){const a=-Math.PI/2+d*DEG,r1=88,r2=d%30===0?100:95;x.beginPath();x.moveTo(ax+r1*Math.cos(a),ay+r1*Math.sin(a));x.lineTo(ax+r2*Math.cos(a),ay+r2*Math.sin(a));x.stroke();}
-    {const a=-Math.PI/2-phi;x.fillStyle='#fff';x.beginPath();x.moveTo(ax+84*Math.cos(a),ay+84*Math.sin(a));x.lineTo(ax+74*Math.cos(a-0.06),ay+74*Math.sin(a-0.06));x.lineTo(ax+74*Math.cos(a+0.06),ay+74*Math.sin(a+0.06));x.fill();}
-    // speed tape (left), height tape (right): dark strips with the value boxed
-    const tape=(tx,val,step,fmt)=>{x.fillStyle='rgba(20,22,26,0.72)';x.fillRect(tx,y0,46,h);x.fillStyle='#fff';x.font='12px Arial';x.textAlign='center';
-      for(let k=-3;k<=3;k++){const v=Math.round(val/step)*step+k*step,yy=ay-(v-val)/step*32;if(yy<y0+6||yy>y0+h-6)continue;x.fillText(fmt(v),tx+23,yy);}
-      x.fillStyle='#000';x.fillRect(tx-2,ay-11,50,22);x.strokeStyle='#fff';x.lineWidth=1.5;x.strokeRect(tx-2,ay-11,50,22);x.fillStyle='#fff';x.font='bold 15px Arial';x.fillText(fmt(val),tx+23,ay+1);};
-    tape(x0,Math.max(0,ias),10,v=>String(Math.max(0,Math.round(v))));tape(x0+w-46,alt,100,v=>String(Math.round(v)));
-    // heading and vertical speed
-    x.fillStyle='rgba(20,22,26,0.8)';x.fillRect(x0+46,y0+h-26,w-92,26);x.fillStyle='#fff';x.font='bold 15px Arial';x.textAlign='center';x.fillText(String(Math.round(hd)).padStart(3,'0')+'°',cx,y0+h-12);
-    x.fillStyle=vs<-1500&&S.rot.vrs>0.3?'#ff4030':'#7ee07a';x.font='12px Arial';x.fillText((vs>=0?'↑':'↓')+Math.abs(Math.round(vs/10)*10),cx,y0+14);
-    x.restore();};
-  pfd(W*0.84);pfd(W*0.16);
-  // engine display: FLI and rotor speed as dial pointers, engine state
-  {const cx=W*0.5,y0=58,w=210,h=230;x.fillStyle='#050608';x.fillRect(cx-w/2-8,y0-8,w+16,h+16);x.fillStyle='#0a0c10';x.fillRect(cx-w/2,y0,w,h);
-   const dial=(dx,dy,r,v,v0,v1,zones,label,txt)=>{x.lineWidth=6;for(const [a,b,c] of zones){x.strokeStyle=c;x.beginPath();x.arc(dx,dy,r,Math.PI*0.75+(a-v0)/(v1-v0)*Math.PI*1.5,Math.PI*0.75+(b-v0)/(v1-v0)*Math.PI*1.5);x.stroke();}
-     const a=Math.PI*0.75+clamp((v-v0)/(v1-v0),0,1)*Math.PI*1.5;x.strokeStyle='#fff';x.lineWidth=3;x.beginPath();x.moveTo(dx,dy);x.lineTo(dx+(r-4)*Math.cos(a),dy+(r-4)*Math.sin(a));x.stroke();
-     x.fillStyle='#fff';x.font='bold 17px Arial';x.textAlign='center';x.textBaseline='middle';x.fillText(txt,dx,dy+r*0.55);x.font='11px Arial';x.fillStyle='#aab';x.fillText(label,dx,dy+r*0.95);};
-   dial(cx-50,y0+70,42,S.eng.fli,0,12.5,[[0,10,'#3fae49'],[10,11,'#e8c02a'],[11,12.5,'#d33']],'FLI',S.eng.fli.toFixed(1));
-   dial(cx+50,y0+70,42,S.NR,60,115,[[60,85,'#d33'],[85,97,'#e8c02a'],[97,104,'#3fae49'],[104,106,'#e8c02a'],[106,115,'#d33']],'NR %',S.NR.toFixed(0));
-   x.font='12px Arial';x.textAlign='left';x.fillStyle='#cfd';const P=(S.Pbar!==undefined?S.Pbar:S.Peng)/1e3;
-   x.fillText('PWR '+Math.round(P)+' kW',cx-w/2+12,y0+150);x.fillText('ENG '+S.eng.e.map(e=>e.fail?'FAIL':e.on?'ON':'OFF').join(' / '),cx-w/2+12,y0+170);
-   x.fillText('OAT '+Math.round(atmo(S.alt,cfg.dT).T-273.15)+' °C   GW '+Math.round(S.m)+' kg',cx-w/2+12,y0+190);
-   x.fillText('FUEL '+Math.max(0,Math.round(560-S.fuelBurn))+' kg',cx-w/2+12,y0+210);}
-  // warning panel: lights from the state the pilot must not miss
-  const lights=[['ENG FAIL',S.eng.e.some(e=>e.fail||!e.on)&&S.rot.Om>5,'#ff3b1f'],['ROTOR RPM',S.NR<95||S.NR>106,'#ff3b1f'],['FLI LIMIT',S.eng.fli>10.95,'#ffb300'],['TAIL ROTOR',S.fen.failed||S.fen.stall>0.5,'#ffb300'],['VRS',S.rot.vrs>0.5,'#ffb300'],['XMSN',false,'#ff3b1f']];
-  lights.forEach(([t,on,c],i)=>{const lx=W*0.5-3*104+i*104+4,ly=10;x.fillStyle=on?c:'#2a2b2e';x.fillRect(lx,ly,96,30);x.fillStyle=on?'#000':'#55575c';x.font='bold 12px Arial';x.textAlign='center';x.textBaseline='middle';x.fillText(t,lx+48,ly+15);});
-  const gl=R3.gl;gl.bindTexture(gl.TEXTURE_2D,R3.panelTex);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
-  if(R3.panelSized)gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,cv);else{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,cv);R3.panelSized=true;}   // the storage once, then only its contents
-}
+/* the console's face: the radios and the transponder with their green figures, knobs, the audio panel (drawn once) */
+function consoleTexDraw(){const cv=document.createElement('canvas');cv.width=cv.height=512;const x=cv.getContext('2d');
+  const g=x.createLinearGradient(0,0,0,512);g.addColorStop(0,'#33353a');g.addColorStop(1,'#26282c');x.fillStyle=g;x.fillRect(0,0,512,512);
+  {let sd=11;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};for(let i=0;i<2600;i++){const a=rnd();x.fillStyle=a<0.5?`rgba(255,255,255,${(a*0.06).toFixed(3)})`:`rgba(0,0,0,${((a-0.5)*0.14).toFixed(3)})`;x.fillRect(rnd()*512,rnd()*512,1.5,1.5);}}
+  const knob=(X,Y,r)=>{x.fillStyle='#0d0e10';x.beginPath();x.arc(X,Y,r+3,0,7);x.fill();const kg=x.createRadialGradient(X-r*0.35,Y-r*0.35,1,X,Y,r);kg.addColorStop(0,'#70747b');kg.addColorStop(1,'#202226');x.fillStyle=kg;x.beginPath();x.arc(X,Y,r,0,7);x.fill();
+    x.strokeStyle='rgba(0,0,0,0.5)';x.lineWidth=1;for(let i=0;i<16;i++){const a=i/16*2*Math.PI;x.beginPath();x.moveTo(X+Math.cos(a)*r*0.82,Y+Math.sin(a)*r*0.82);x.lineTo(X+Math.cos(a)*r,Y+Math.sin(a)*r);x.stroke();}};
+  const unit=(Y,h,lab,figs)=>{pnlRR(x,20,Y,472,h,10);x.fillStyle='#16171a';x.fill();x.strokeStyle='rgba(255,255,255,0.12)';x.lineWidth=2;x.stroke();
+    for(const [sx,sy] of [[30,Y+10],[482,Y+10],[30,Y+h-10],[482,Y+h-10]])pnlScrew(x,sx,sy,4);pnlLabel(x,lab,70,Y+18,13,'#9a9ea6');
+    figs.forEach(([t,w],i)=>{const X=44+i*(w+16),Yd=Y+30;pnlRR(x,X,Yd,w,h-48,4);x.fillStyle='#020302';x.fill();x.font='bold 34px "Courier New",monospace';x.textAlign='center';x.textBaseline='middle';x.fillStyle=i?'#4fb85a':'#8af08f';x.fillText(t,X+w/2,Yd+(h-48)/2+1);});
+    knob(430,Y+h/2+6,Math.min(26,h/2-14));};
+  unit(22,116,'COM 1',[['118.700',160],['121.500',160]]);unit(152,106,'NAV 1',[['110.30',140],['113.90',140]]);unit(272,96,'XPDR',[['7000',130],['ALT',90]]);
+  {pnlRR(x,20,382,472,108,10);x.fillStyle='#16171a';x.fill();x.strokeStyle='rgba(255,255,255,0.12)';x.lineWidth=2;x.stroke();pnlLabel(x,'AUDIO',70,398,13,'#9a9ea6');
+   ['COM1','COM2','NAV1','NAV2','ADF','MKR','INT','SPKR'].forEach((t,i)=>{const X=40+(i%4)*112,Y=414+Math.floor(i/4)*36;pnlRR(x,X,Y,96,28,4);x.fillStyle=i===0||i===6?'#3c4a3c':'#33363c';x.fill();x.strokeStyle='rgba(0,0,0,0.6)';x.stroke();pnlLabel(x,t,X+48,Y+14,13,i===0||i===6?'#bfe8bf':'#c8ccd2');});}
+  return cv;}
+/* the panel's texture: the flat panel (89_panel.js) laid out for the 3D panel and drawn at about the screen's
+   resolution (1, 1.5 or 2 texels a millimetre) into a texture with mipmaps, so it stays sharp and calm when
+   seen at an angle; redrawn at 30 Hz (15 in light mode) */
+function panel3dK(){const dpr=typeof devicePixelRatio==='number'&&devicePixelRatio>0?devicePixelRatio:1;let f=(R3.h||800)*dpr/2/Math.tan((R3.cam&&R3.cam.fov||1.3)/2)*0.001/0.74;
+  f*=P3_K;return gfxLite()?1:f>1.6?2:f>1.1?1.5:1;}   // texels per nominal pixel
+function panel3dDraw(){const gl=R3.gl,cv=R3.panelCv;if(!cv||!R3.panelTex)return;const k=panel3dK(),L=panelLayout(P3_WN,PNL_H+16,0,true),top=L.t-14;
+  if(k!==P3.k){P3.k=k;cv.width=Math.round(P3_WN*k);cv.height=Math.round((PNL_H+16)*k);P3.tw=1;while(P3.tw<cv.width)P3.tw*=2;P3.th=1;while(P3.th<cv.height)P3.th*=2;
+    gl.bindTexture(gl.TEXTURE_2D,R3.panelTex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,P3.tw,P3.th,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+    const U=cv.width/P3.tw,V=cv.height/P3.th;gl.bindBuffer(gl.ARRAY_BUFFER,R3.m.panel.vt);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([0,0,U,0,U,V,0,V]),gl.DYNAMIC_DRAW);}
+  const x=cv.getContext('2d');x.setTransform(1,0,0,1,0,0);
+  const c0=PANEL.cache,k0=PANEL.key;PANEL.cache=P3.st;PANEL.key=P3.key;const st=panelStatic(L,k);P3.st=PANEL.cache;P3.key=PANEL.key;PANEL.cache=c0;PANEL.key=k0;   // its own cache: the flat panel's stays as it is
+  x.drawImage(st,0,0);x.setTransform(k,0,0,k,0,-top*k);panelSix(x,L,k);panelCpds(x,L);
+  if(cfg.hud){hudCtl(x,L.ctl.cx,L.ctl.cy);coachCtlCues(x,L.ctl.cx,L.ctl.cy);hudNav(x,L.nav.plan.cx,L.nav.plan.cy,L.nav.plan.R,L.nav.prof);if(L.rot)hudDisc(x,L.rot.cx,L.rot.cy);}   // the trainer's screens, as in the flat panel only with the HUD on
+  x.setTransform(1,0,0,1,0,0);
+  gl.bindTexture(gl.TEXTURE_2D,R3.panelTex);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,cv);gl.generateMipmap(gl.TEXTURE_2D);}
 /* The cockpit has its own near plane of 2 cm, so the frame 0.3-1.5 m from
    the eye is sharp without costing the scenery its depth precision (the
    scene's near plane is 1 m). With a 24-bit depth buffer it is drawn
@@ -1035,17 +1116,18 @@ function cockpitVP(){const c=R3.cam;return m4mul(m4persp(c.fov,R3.w/R3.h,0.02,60
 function drawCockpit(){
   const gl=R3.gl,R=qmat(S.q);if(!R3.m.cockpit)return;
   const keep=R3.vp;R3.vp=cockpitVP();
-  const M=m4model(R,S.pos);for(const m of R3.m.cockpit)drawMesh(R3.pr.lit,m,M);
-  for(const [y,sg] of [[0.40,-1],[0.70,1]]){const d=0.07*S.ctl.ped*sg;drawMesh(R3.pr.lit,R3.m.pedal,m4model(R,vadd(S.pos,mrot(R,[2.22+d,y,0.52]))));}   // the pedals follow the pilot's feet
-  if(R3.panelCv){if(R3.panelT===undefined||R3.time-R3.panelT>=0.75/(gfxLite()?15:30)||R3.time<R3.panelT){panelDraw();R3.panelT=R3.time;}
-    if(cfg.panel3d){const pr=R3.pr.tex,m=R3.m.panel;gl.useProgram(pr.p);
-    gl.bindBuffer(gl.ARRAY_BUFFER,m.vp);gl.enableVertexAttribArray(pr.a.aP);gl.vertexAttribPointer(pr.a.aP,3,gl.FLOAT,false,0,0);
-    gl.bindBuffer(gl.ARRAY_BUFFER,m.vt);gl.enableVertexAttribArray(pr.a.aT);gl.vertexAttribPointer(pr.a.aT,2,gl.FLOAT,false,0,0);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.ib);gl.uniformMatrix4fv(pr.u.uMVP,false,m4mul(R3.vp,M));gl.uniform1f(pr.u.uAlpha,1);
-    gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,R3.panelTex);gl.uniform1i(pr.u.uTex,0);gl.disable(gl.CULL_FACE);gl.drawElements(gl.TRIANGLES,6,gl.UNSIGNED_SHORT,0);gl.enable(gl.CULL_FACE);
-    gl.disableVertexAttribArray(pr.a.aT);}}   // the 3D panel face only on request (cfg.panel3d); its canvas feeds the flat panel
+  const M=m4model(R,S.pos),pr=R3.pr.cpt||R3.pr.lit;for(const m of R3.m.cockpit)drawMesh(pr,m,M);
+  for(const [m,sg] of R3.m.pedals)drawMesh(pr,m,m4model(R,vadd(S.pos,mrot(R,[0.06*S.ctl.ped*sg,0,0]))));   // the pedals follow the pilot's feet
+  if(R3.panelCv){if(!P3.k||R3.time-P3.T>=0.75/(VIEW.side?4:gfxLite()?15:30)||R3.time<P3.T){panel3dDraw();P3.T=R3.time;}drawTexMesh(R3.m.panel,R3.panelTex,M);}
+  if(R3.m.console)drawTexMesh(R3.m.console,R3.consoleTex,M);
   R3.vp=keep;
 }
+function drawTexMesh(m,tex,M){const gl=R3.gl,pr=R3.pr.tex;gl.useProgram(pr.p);
+  gl.bindBuffer(gl.ARRAY_BUFFER,m.vp);gl.enableVertexAttribArray(pr.a.aP);gl.vertexAttribPointer(pr.a.aP,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,m.vt);gl.enableVertexAttribArray(pr.a.aT);gl.vertexAttribPointer(pr.a.aT,2,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.ib);gl.uniformMatrix4fv(pr.u.uMVP,false,m4mul(R3.vp,M));gl.uniform1f(pr.u.uAlpha,1);gl.uniform3fv(pr.u.uTint,(R3.ambC||[1,1,1]).map(v=>0.55+0.45*Math.min(1,v)));
+  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.uniform1i(pr.u.uTex,0);gl.disable(gl.CULL_FACE);gl.drawElements(gl.TRIANGLES,m.n,gl.UNSIGNED_SHORT,0);gl.enable(gl.CULL_FACE);
+  gl.disableVertexAttribArray(pr.a.aT);}
 function drawCockpitGlass(){   // the overhead windows' tint, transparent: after the scene
   const gl=R3.gl;if(!R3.m.cockpitGlass)return;const keep=R3.vp;R3.vp=cockpitVP();
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);drawMesh(R3.pr.lit,R3.m.cockpitGlass,m4model(qmat(S.q),S.pos),0.45);gl.depthMask(true);gl.disable(gl.BLEND);
@@ -1251,7 +1333,7 @@ function cameraUpdate(dt){
      the skid (70° to the side, 25° down), the way a pilot glances while hovering; the stick stays in the hand
      (unlike C, which takes the mouse for the head). Released, the head comes back. Shift+Q and Shift+E are the
      tutor's quit and the engines. */
-  const lk=DEV.look,K=DEV.keys,sh=K.ShiftLeft||K.ShiftRight,gl=sh||lk.on?0:(K.KeyE?1:0)-(K.KeyQ?1:0);LOOK_GLANCE.on=gl!==0;
+  const lk=DEV.look,K=DEV.keys,sh=K.ShiftLeft||K.ShiftRight,gl=sh||lk.on?0:Math.sign((K.KeyE?1:0)-(K.KeyQ?1:0)+(typeof padBtnOn==='function'?(padBtnOn('glanceR')?1:0)-(padBtnOn('glanceL')?1:0):0));   // (2.18.6) the glances from the controller as wellLOOK_GLANCE.on=gl!==0;
   if(!lk.on){if(gl){lk.yawT=gl*70*DEG;lk.pitchT=-25*DEG;}else if(HT.on&&HT.ok&&cfg.view==='cockpit'){lk.yawT=HT.yaw;lk.pitchT=HT.pitch;}else{lk.yawT=(lk.yawT||0)*Math.max(0,1-dt*6);lk.pitchT=(lk.pitchT||0)*Math.max(0,1-dt*6);}}   // (2.13) the head by webcam (88_headtrack.js) after the glances
   const kf=Math.min(1,dt/0.12);lk.yaw+=((lk.yawT||0)-lk.yaw)*kf;lk.pitch+=((lk.pitchT||0)-lk.pitch)*kf;
   aprStep(dt);   // (2.12) the approach view's state, in every view (switching to the cockpit finds it current)
@@ -1290,7 +1372,14 @@ function cameraUpdate(dt){
    allowed up to 100° in either direction, which still stretched the frame
    in narrow and wide windows. Returns the vertical angle and the look-down
    angle. */
-function cockpitFov(asp,k){const h0=clamp(cfg.fov||72,50,90)*DEG,vMax=62*DEG,vMin=46*DEG,hMax=85*DEG;k=k||0;
+function cockpitFov(asp,k){
+  /* (2.18.0, trial) The 3D cockpit of 2.0 back: the line of sight 9° down as then, its own field of view (90° across
+     by default, up to 110°, not held to 62° in height: the edges are the door windows and the ground beside the
+     aircraft, what a pilot sees out of the corner of his eye), and the approach view only the gaze, 24° lower:
+     the lower windscreen and the chin windows are part of the cockpit, nothing more to draw. */
+  if(VIEW.side){const h=clamp(VIEW.fov,30,120)*DEG,v=2*Math.atan(Math.tan(h/2)/asp),m=VIEW.msg;return {v,down:m&&m.gaze!==null&&m.gaze!==undefined?m.gaze:clamp(47*DEG-v/2,4*DEG,14*DEG)};}   // (2.20.0) an extra window: its own angle across, the main view's gaze
+  if(cfg.panel3d){const h=clamp(cfg.fov3d||90,60,110)*DEG,v=clamp(2*Math.atan(Math.tan(h/2)/asp),64*DEG,95*DEG);return {v,down:clamp(47*DEG-v/2,4*DEG,14*DEG)+(k||0)*24*DEG};}   // (2.18.1) at least 64° high (a wide window widens the view instead), the bottom edge 47° down: the panel, under it the chin windows' front
+  const h0=clamp(cfg.fov||72,50,90)*DEG,vMax=62*DEG,vMin=46*DEG,hMax=85*DEG;k=k||0;
   let v=2*Math.atan(Math.tan(h0/2)/asp);
   if(v>vMax)v=vMax;
   else if(v<vMin){const h=Math.min(hMax,Math.max(h0,2*Math.atan(Math.tan(vMin/2)*asp)));v=2*Math.atan(Math.tan(h/2)/asp);}
@@ -1353,7 +1442,7 @@ function render(dt){
   /* Nearest first, so the depth test turns hidden pixels away before they are shaded: the cockpit, the
      aircraft, buildings and trees, then the ground, then the sky into whatever is left. Then the shadow
      and everything transparent. (Until 2.2 the sky and the ground were shaded first, under everything.) */
-  const cockpit=cfg.view==='cockpit'&&!!cfg.panel3d,early=cockpit&&R3.info&&R3.info.depthBits>=24;   // the 3D cockpit only on request (cfg.panel3d); since 2.6.1 the cockpit is the flat panel (89_panel.js)
+  const cockpit=cfg.view==='cockpit'&&!!cfg.panel3d&&!(VIEW.side&&!VIEW.frame),early=cockpit&&R3.info&&R3.info.depthBits>=24;   // the 3D cockpit only on request (cfg.panel3d); since 2.6.1 the cockpit is the flat panel (89_panel.js)
   if(early){gl.depthRange(0,0.01);drawCockpit();gl.depthRange(0.01,1);}
   // the aircraft
   R3.spec=0.55;drawMesh(R3.pr.lit,R3.m.body,m4model(R,S.pos));   // from the cockpit the cabin's own faces are back faces (culled): only skids, nose and tail show

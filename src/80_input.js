@@ -20,7 +20,7 @@
      gamepad   any axis of any connected device per function (cyclic
                lateral / longitudinal, pedals, collective as rate or as
                position), learned in the setup or from a preset; scaled
-               dead zone on sticks; triggers as collective up/down */
+               dead zone on sticks; (2.18.3) the triggers as the pedals (right minus left) */
 const DEV={keys:{},mouse:{x:0,y:0,on:false,down:false,armed:false,vx:0,vy:0},pad:null,padMap:'gamepad',lastPad:0,
            kbd:{col:0.45,ped:0,lon:0,lat:0,thRef:0,phiRef:0,psiRef:0},
            look:{on:false,yaw:0,pitch:0,yawT:0,pitchT:0,locked:false,ownLock:false,stage:null}};
@@ -38,30 +38,131 @@ function lookStop(){if(!DEV.look.on)return;DEV.look.on=false;
    throttle (position). Positive means: stick right, stick forward, right
    pedal, collective up. */
 const PAD_PRESETS={
-  gamepad:{lat:{d:0,a:2,inv:false},lon:{d:0,a:3,inv:true},ped:{d:0,a:0,inv:false},col:{d:0,a:1,inv:true,mode:'rate'},trig:true,
-    btn:{trim:{d:0,b:5},look:{d:0,b:4},beepU:{d:0,b:12},beepD:{d:0,b:13},beepL:{d:0,b:14},beepR:{d:0,b:15},pause:{d:0,b:9},reset:{d:0,b:8},apdemo:{d:0,b:3},view:{d:0,b:1},hover:{d:0,b:2}}},
+  /* (2.18.3) the gamepad: the right stick the cyclic, the left stick up and down the collective; (2.19.0) the triggers the pedals
+     (right minus left); (2.19.3) a press on the left stick (L3) looks around with the left stick (lookX / lookY: a click, on until
+     the next click; held, while held), the right stick flying on and the collective held meanwhile; LB and RB glance left and
+     right; A trims: a GameSir G7 Pro's L5 / R5 send nothing until they are given a button on the controller (M + L5 held until
+     the Xbox light flashes, then A; the same for R5) */
+  gamepad:{lat:{d:0,a:2,inv:false},lon:{d:0,a:3,inv:true},ped:null,pedR:{d:0,b:7},pedL:{d:0,b:6},col:{d:0,a:1,inv:true,mode:'rate'},lookX:{d:0,a:0,inv:false},lookY:{d:0,a:1,inv:true},trig:false,
+    btn:{trim:{d:0,b:0},look:{d:0,b:10},glanceL:{d:0,b:4},glanceR:{d:0,b:5},beepU:{d:0,b:12},beepD:{d:0,b:13},beepL:{d:0,b:14},beepR:{d:0,b:15},pause:{d:0,b:9},reset:{d:0,b:8},apdemo:{d:0,b:3},view:{d:0,b:1},hover:{d:0,b:2}}},
+  /* (2.18.5) Firefox on Linux calls some controllers 'standard' and still passes the driver's axes: a GameSir G7 Pro (3537-1022)
+     measured with 8 axes, the left stick on 0 and 1, 2 and 3 dead, the right stick on 4 and 5, the triggers on 6 and 7 (resting
+     at -1 once touched, before that 0) and as digital buttons 6 and 7 as well; the buttons where the standard puts them. Which
+     trigger axis is which side is checked by the trigger buttons at the first squeeze (pairB). */
+  'gamepad-ff':{lat:{d:0,a:4,inv:false},lon:{d:0,a:5,inv:true},ped:null,pedR:{d:0,a:7,rest:-1,full:1,pairB:7,pairAx:[6,7]},pedL:{d:0,a:6,rest:-1,full:1,pairB:6,pairAx:[6,7]},col:{d:0,a:1,inv:true,mode:'rate'},lookX:{d:0,a:0,inv:false},lookY:{d:0,a:1,inv:true},trig:false,
+    btn:{trim:{d:0,b:0},look:{d:0,b:10},glanceL:{d:0,b:4},glanceR:{d:0,b:5},beepU:{d:0,b:12},beepD:{d:0,b:13},beepL:{d:0,b:14},beepR:{d:0,b:15},pause:{d:0,b:9},reset:{d:0,b:8},apdemo:{d:0,b:3},view:{d:0,b:1},hover:{d:0,b:2}}},
+  /* (2.18.3) the same controller as Linux reports it without the standard layout (Firefox: an Xbox-type pad through the kernel's
+     driver): the right stick on axes 3 and 4, the triggers on axes 2 and 5 resting at -1, the D-pad on axes 6 and 7 */
+  'gamepad-raw':{lat:{d:0,a:3,inv:false},lon:{d:0,a:4,inv:true},ped:null,pedR:{d:0,a:5,rest:-1,full:1},pedL:{d:0,a:2,rest:-1,full:1},col:{d:0,a:1,inv:true,mode:'rate'},lookX:{d:0,a:0,inv:false},lookY:{d:0,a:1,inv:true},trig:false,
+    btn:{trim:{d:0,b:0},look:{d:0,b:9},glanceL:{d:0,b:4},glanceR:{d:0,b:5},beepU:{d:0,a:7,dir:-1},beepD:{d:0,a:7,dir:1},beepL:{d:0,a:6,dir:-1},beepR:{d:0,a:6,dir:1},pause:{d:0,b:7},reset:{d:0,b:6},apdemo:{d:0,b:3},view:{d:0,b:1},hover:{d:0,b:2}}},
   joystick:{lat:{d:0,a:0,inv:false},lon:{d:0,a:1,inv:true},ped:{d:0,a:2,inv:false},col:{d:0,a:3,inv:true,mode:'position'},trig:false,
     btn:{trim:{d:0,b:0},look:{d:0,b:1}}},
 };
+/* (2.21.0) These are templates now, not the mapping: every controller keeps a mapping of its own (a profile under the name the
+   browser gives it), made from the template that fits its layout the first time it is seen and changed on the mapping screen from
+   there; the gamepad templates are the standard layout and the forms Firefox and Linux report it in (measured on a GameSir G7 Pro),
+   'joystick' a long-travel stick with a twist grip and a throttle, 'empty' nothing assigned. A binding names its controller
+   (id) as well as its place in the browser's list (d), so a stick, a throttle and pedals plugged in another order still find their
+   own controls. The profile's kind, 'gamepad' (thumb sticks) or 'stick' (long travel), sets the cyclic's curve, lag and rate. */
+PAD_PRESETS.empty={lat:null,lon:null,ped:null,col:null,trig:false,btn:{}};
+const PAD_TPL={gamepad:'Gamepad · standard layout (Xbox, PlayStation, GameSir …)','gamepad-ff':'Gamepad · Firefox with 8 axes (e.g. GameSir G7 Pro)','gamepad-raw':'Gamepad · Linux without the standard layout',
+  joystick:'Joystick · stick, twist grip as pedals, throttle as collective',empty:'Empty · assign every function yourself'};
+function padTplKind(t){return t==='joystick'?'stick':'gamepad';}
+function padShort(id){return String(id||'').replace(/\s*\((?:STANDARD GAMEPAD\s*)?Vendor:.*$/i,'').replace(/^[0-9a-f]{4}-[0-9a-f]{4}-/i,'').trim()||String(id||'controller');}
 /* (2.17.0) The buttons, per function a device and a button (the standard mapping's numbers in the gamepad
    preset: RB trim, LB held look around, the D-pad the beep trim, Start pause, Back reset, Y the autopilot
    demonstration, X the hover assist, B the next view; the joystick: the trigger trims, the thumb button looks).
    'edge' acts once per press, 'hold' while held. Learned like the axes: press the button. */
-const PAD_BTN=[['trim','Trim (release)','edge'],['look','Look around (held, the stick turns the head)','hold'],['beepU','Beep trim forward','hold'],['beepD','Beep trim aft','hold'],
+const PAD_BTN=[['trim','Trim (release)','edge'],['glanceL','Glance left (held)','hold'],['glanceR','Glance right (held)','hold'],['approach','Approach view on / off (key 4)','edge'],['cockpit3d','3D cockpit / flat panel (key 5)','edge'],['look','Look around (a click: on / off; held: while held; the look stick pans the head)','hold'],['beepU','Beep trim forward','hold'],['beepD','Beep trim aft','hold'],
   ['beepL','Beep trim left','hold'],['beepR','Beep trim right','hold'],['pause','Pause','edge'],['reset','Reset','edge'],['apdemo','Autopilot demonstration','edge'],['view','Next view','edge'],['hover','Hover assist','edge']];
-const PAD={map:JSON.parse(JSON.stringify(PAD_PRESETS.gamepad)),learn:null,pads:[],blocked:false,colPosSeen:null};
-function padPreset(name){if(!PAD_PRESETS[name])return;PAD.map=JSON.parse(JSON.stringify(PAD_PRESETS[name]));PAD.colPosSeen=null;padSave();}
-function padSave(){try{localStorage.setItem('ec135fd.pad',JSON.stringify({map:PAD.map,dead:cfg.padDead,curve:cfg.padCurve,preset:DEV.padMap}));}catch(e){}}
-function padLoad(){try{const j=JSON.parse(localStorage.getItem('ec135fd.pad')||'null');if(j&&j.map){PAD.map=j.map;if(j.dead!==undefined)cfg.padDead=j.dead;if(j.curve)cfg.padCurve=j.curve;if(j.preset)DEV.padMap=j.preset;}}catch(e){}
-  if(!PAD.map.btn)PAD.map.btn=JSON.parse(JSON.stringify(PAD_PRESETS[DEV.padMap==='joystick'?'joystick':'gamepad'].btn));}   // (2.17.0) a mapping saved before the buttons gets the preset's
+const PAD={map:JSON.parse(JSON.stringify(PAD_PRESETS.gamepad)),prof:{},active:'default',learn:null,pads:[],blocked:false,colPosSeen:null,seen:{},known:{},wiz:null,pair:{},mv:{}};
+PAD.prof.default={name:'',kind:'gamepad',tpl:'gamepad',edited:false,map:PAD.map};   // (2.21.0) until a controller claims it
+function padProf(){return PAD.prof[PAD.active]||null;}
+function padKind(){const p=padProf();return p&&p.kind?p.kind:DEV.padMap==='joystick'?'stick':'gamepad';}
+// the controller a binding names: by its id (the one at the same place in the list first), else by its place
+function padDev(m){if(!m)return null;const ps=PAD.pads;if(m.id){let f=null;for(const p of ps)if(p&&p.connected&&p.id===m.id){if(p.index===m.d)return p;if(!f)f=p;}if(f)return f;if(ps.some(p=>p&&p.connected&&p.id))return null;}
+  const p=ps[m.d];return p&&p.connected?p:null;}
+function padIdAt(d){const p=PAD.pads[d];return p&&p.id?p.id:undefined;}
+// a template's bindings onto the profile's own controller (its name), where it is in the list now
+function padBind(pr){if(!pr||!pr.name)return;const g=PAD.pads.find(p=>p&&p.connected&&p.id===pr.name);if(!g)return;const set=m=>{if(m&&typeof m==='object'){m.id=g.id;if(typeof g.index==='number')m.d=g.index;}};
+  for(const k in pr.map){if(k==='btn'){for(const b in pr.map.btn)set(pr.map.btn[b]);}else set(pr.map[k]);}}
+function padUse(key){const pr=PAD.prof[key];if(!pr)return;PAD.active=key;PAD.map=pr.map;if(!PAD.map.btn)PAD.map.btn={};DEV.padMap=pr.edited?'custom':(pr.tpl||'custom');PAD.pair={};PAD.mv={};PAD.colPosSeen=null;padSave();}
+function padEdited(){DEV.padMap='custom';const p=padProf();if(p)p.edited=true;padSave();}
+function padProfOn(key){return !!key&&PAD.pads.some(p=>p&&p.connected&&p.id===key);}
+function padPreset(name){if(!PAD_PRESETS[name])return;PAD.map=JSON.parse(JSON.stringify(PAD_PRESETS[name]));PAD.colPosSeen=null;
+  const p=padProf();if(p){p.map=PAD.map;p.tpl=name;p.edited=false;p.kind=padTplKind(name);padBind(p);}DEV.padMap=name;padSave();}
+function padSave(){try{localStorage.setItem('ec135fd.pad',JSON.stringify({v:9,prof:PAD.prof,active:PAD.active,map:PAD.map,dead:cfg.padDead,curve:cfg.padCurve,cyc:cfg.padCyc,colSpd:cfg.padColSpd,ped:cfg.padPed,look:cfg.padLook,preset:DEV.padMap}));}catch(e){}}
+function padLoad(){try{const j=JSON.parse(localStorage.getItem('ec135fd.pad')||'null');
+  if(j&&(j.v||1)>=9&&j.prof&&typeof j.prof==='object'&&Object.keys(j.prof).length){   // (2.21.0) a mapping per controller
+    if(j.dead!==undefined)cfg.padDead=j.dead;if(j.curve)cfg.padCurve=j.curve;if(j.cyc)cfg.padCyc=j.cyc;if(j.colSpd)cfg.padColSpd=j.colSpd;if(j.ped)cfg.padPed=j.ped;if(j.look)cfg.padLook=j.look;
+    PAD.prof=j.prof;for(const k in PAD.prof){const pr=PAD.prof[k];if(!pr||!pr.map)delete PAD.prof[k];else{if(!pr.map.btn)pr.map.btn={};if(pr.kind!=='stick')pr.kind='gamepad';}}
+    const key=PAD.prof[j.active]?j.active:Object.keys(PAD.prof)[0];if(key){const pr=PAD.prof[key];PAD.active=key;PAD.map=pr.map;DEV.padMap=pr.edited?'custom':(pr.tpl||'custom');}}
+  else if(j&&j.map){PAD.map=j.map;if(j.dead!==undefined)cfg.padDead=j.dead;if(j.curve)cfg.padCurve=j.curve;if(j.cyc)cfg.padCyc=j.cyc;if(j.colSpd)cfg.padColSpd=j.colSpd;if(j.ped)cfg.padPed=j.ped;if(j.look)cfg.padLook=j.look;if(j.preset)DEV.padMap=j.preset;
+    if((j.v||1)<3&&DEV.padMap!=='joystick'){DEV.padMap='gamepad';PAD.map=JSON.parse(JSON.stringify(PAD_PRESETS.gamepad));}   // (2.18.5) and again: the pedals back on the stick
+    else if((j.v||1)<5&&DEV.padMap!=='joystick'){if(PAD_PRESETS[DEV.padMap])PAD.map=JSON.parse(JSON.stringify(PAD_PRESETS[DEV.padMap]));else{if(PAD.map.ped&&PAD.map.ped.a===0)PAD.map.ped=null;}}   // (2.19.0) the pedals off the left stick, R3 looks
+    if((j.v||1)<6&&DEV.padMap!=='joystick'){if(PAD_PRESETS[DEV.padMap])PAD.map=JSON.parse(JSON.stringify(PAD_PRESETS[DEV.padMap]));   // (2.19.1) LB looks, the stick clicks glance
+      else if(PAD.map.btn){const B=PAD.map.btn,used=b=>Object.keys(B).some(k=>B[k]&&B[k].b===b);
+        if(B.glanceL&&B.glanceL.b===17)B.glanceL=null;if(B.glanceR&&B.glanceR.b===18)B.glanceR=null;
+        if(B.look&&B.look.b===11){B.look=null;if(!used(4))B.look={d:0,b:4};}
+        if(!B.glanceL&&!used(10))B.glanceL={d:0,b:10};if(!B.glanceR&&!used(11))B.glanceR={d:0,b:11};}}
+    if((j.v||1)<7&&DEV.padMap!=='joystick'){if(PAD_PRESETS[DEV.padMap])PAD.map=JSON.parse(JSON.stringify(PAD_PRESETS[DEV.padMap]));   // (2.19.2) L3 looks, LB and A glance
+      else if(PAD.map.btn){const B=PAD.map.btn,is=(m,b)=>m&&m.b===b;if(is(B.look,4)&&is(B.glanceL,10)&&is(B.glanceR,11)){B.look={d:0,b:10};B.glanceL={d:0,b:4};B.glanceR={d:0,b:0};}}}
+    if((j.v||1)<8&&DEV.padMap!=='joystick'){DEV.padMap='gamepad';PAD.map=JSON.parse(JSON.stringify(PAD_PRESETS.gamepad));}}}catch(e){}   // (2.19.3) A trims, LB / RB glance, L3 looks with the left stick   // (2.18.3) a gamepad mapping from before (preset or learned): the new layout, the triggers are the pedals now
+  if(!PAD.map.btn)PAD.map.btn=JSON.parse(JSON.stringify(PAD_PRESETS[DEV.padMap==='joystick'?'joystick':'gamepad'].btn));
+  {const pr=PAD_PRESETS[DEV.padMap];if(pr&&pr.btn)for(const k in pr.btn)if(PAD.map.btn[k]===undefined)PAD.map.btn[k]=JSON.parse(JSON.stringify(pr.btn[k]));}
+  // (2.21.0) a mapping from before 2.21 (one for every controller): the first controller seen takes it as its own
+  {const pr=padProf();if(!pr||pr.map!==PAD.map){PAD.prof={default:{name:'',kind:DEV.padMap==='joystick'?'stick':'gamepad',tpl:PAD_PRESETS[DEV.padMap]?DEV.padMap:null,edited:DEV.padMap==='custom',map:PAD.map}};PAD.active='default';}}}   // (2.17.0) a mapping saved before the buttons gets the preset's; (2.18.6) a function added since: the preset's button
 function padPoll(){
   if(PAD.blocked||typeof navigator==='undefined'||!navigator.getGamepads){PAD.pads=[];return PAD.pads;}
   try{PAD.pads=Array.from(navigator.getGamepads()||[]);}
-  catch(e){PAD.blocked=true;PAD.pads=[];}   // embedded frames may forbid the Gamepad API: check once, then stay quiet
+  catch(e){PAD.blocked=true;PAD.pads=[];}
+  {const fw=typeof viewPadIn==='function'?viewPadIn():null;if(fw)PAD.pads=fw;}   // (2.20.0) from the extra window in front   // embedded frames may forbid the Gamepad API: check once, then stay quiet
+  /* (2.21.0) a controller unplugged is new again when it comes back; the mapping in use whose controller is gone gives way to the
+     mapping of one still there */
+  {const on={};for(const g of PAD.pads)if(g&&g.connected)on[g.index+'|'+g.id]=1;for(const k in PAD.known)if(!on[k])delete PAD.known[k];
+   if(PAD.active!=='default'&&!padProfOn(PAD.active)&&!PAD.learn&&!PAD.learnT&&!PAD.learnB&&!PAD.wiz){const g=PAD.pads.find(p=>p&&p.connected&&p.id&&PAD.prof[p.id]);if(g){padUse(g.id);dlNote(`Controller: ${padShort(g.id)} · its own mapping`);}
+     else{const n=PAD.pads.find(p=>p&&p.connected&&p.id&&!padAside(p.id));if(n){PAD.active='default';PAD.prof.default=null;delete PAD.prof.default;padNew(n);}}}}
+  for(const g of PAD.pads)if(g&&g.connected){const k=g.index+'|'+g.id;if(!PAD.known[k]){PAD.known[k]=true;padSeen(g);}   // (2.18.3) a new controller
+    /* (2.18.4) some systems report a trigger axis as 0 until it is first touched: both resting at -1 for 0.7 s after that, under the
+       standard preset on a pad without the standard layout, is the Linux layout */
+    if(g.index===0&&g.mapping==='standard'&&g.axes.length>=6&&(DEV.padMap==='gamepad'||DEV.padMap==='gamepad-ff')&&(PAD.active===g.id||PAD.active==='default')){const mv=PAD.mv;for(const a of [2,3,4,5])if(Math.abs(g.axes[a])>0.6)mv[a]=true;   // (2.18.5) which pair the thumb really moves
+      const pre=(mv[4]||mv[5])&&!mv[2]&&!mv[3]?'gamepad-ff':(mv[2]||mv[3])&&!mv[4]&&!mv[5]?'gamepad':null;
+      if(pre&&pre!==DEV.padMap){DEV.padMap=pre;padPreset(pre);dlNote('Gamepad: the right stick found on axes '+(pre==='gamepad'?'2/3':'4/5')+', mapping corrected');}}
+    if(DEV.padMap==='gamepad'&&(PAD.active===g.id||PAD.active==='default')&&g.mapping!=='standard'&&g.axes.length>=6&&g.axes[2]<-0.9&&g.axes[5]<-0.9){const now=performance.now();if(!PAD.rawT)PAD.rawT=now;else if(now-PAD.rawT>700){PAD.rawT=0;padAutoLayout(g);}}else PAD.rawT=0;}
   return PAD.pads;
 }
+/* (2.18.3) A source of 0..1: a button's value (the standard layout's triggers are analogue buttons), an axis from its rest to
+   its full travel (a trigger reported as an axis, resting at -1: it counts once seen at rest, some systems report 0 until it first
+   moves), or an axis as a button (dir: the D-pad as a hat). */
+function padSrc(m){if(!m)return 0;const p=padDev(m);if(!p)return 0;
+  if(m.b!==undefined){const b=p.buttons[m.b];return b?clamp(+b.value||0,0,1):0;}
+  if(m.pairB!==undefined&&m.pairAx){const pk=m.d+':'+m.pairB;let a=PAD.pair[pk];   // (2.18.5) the axis that rises with this trigger's button
+    if(a===undefined){const b=p.buttons[m.pairB];if(b&&(b.value>0.5||b.pressed)){const up=m.pairAx.filter(i=>p.axes[i]>0.2);if(up.length===1){a=PAD.pair[pk]=up[0];}}}
+    if(a!==undefined&&a!==m.a)m=Object.assign({},m,{a});}
+  const v=p.axes[m.a];if(v===undefined||v===null)return 0;if(m.dir)return v*m.dir>0.5?1:0;
+  const k=m.d+':'+m.a,full=m.full||1;if(v!==0)PAD.seen[k]=true;if(v<-0.9)(PAD.neg||(PAD.neg={}))[k]=true;   // seen: anything but the exact 0 of an axis not yet reported
+  const rest=(m.rest||0)>-0.5&&full>0&&PAD.neg&&PAD.neg[k]?-1:(m.rest||0);   // (2.18.5) learned at 0 before its first touch, it rests at -1
+  if(rest<-0.5&&!PAD.seen[k])return 0;
+  return clamp((v-rest)/(full-rest),0,1);}
+/* (2.19.0) What the controller gives, as the aircraft takes it (inputStep) and the mapping screen shows it: the cyclic and the pedal
+   axis through the dead zone and the curve, the triggers' difference, the collective's raw value. Whatever is assigned works: the
+   pedals by an axis and by the triggers add up. */
+function padSample(){const M=PAD.map;let lat=padAxis(M.lat,true)||0,lon=padAxis(M.lon,true)||0,ped=padAxis(M.ped,true)||0;const pedT=(M.pedR||M.pedL)?padTrig(M.pedR)-padTrig(M.pedL):0;
+  if(ped&&M.ped&&M.col&&M.ped.d===M.col.d&&Math.abs(M.ped.a-M.col.a)===1){const a=Math.abs(ped),dz=0.12;ped=a<dz?0:Math.sign(ped)*(a-dz)/(1-dz);}   // on the collective's stick: a wider dead band, the thumb pushing up drifts sideways
+  /* (2.17.0) the stick curve (setup): 'mild' (the default) expo 1.25, 'strong' 1.5, on the cyclic and the pedals; a thumb stick
+     has a few millimetres of travel, and around its centre the small corrections are most of the flying */
+  const pc=cfg.padCurve==='strong'?1.5:cfg.padCurve==='linear'?1:1.25,pex=v=>Math.sign(v)*Math.pow(Math.abs(v),pc);
+  /* (2.20.0) the thumb stick's cyclic: a cubic blend, (1-e)·x + e·x³ with e 0.6 ('mild') or 0.8 ('strong'). The power 1.25 left
+     half the travel 42 % of the command, and a thumb rarely moves less: 30 % of the travel is now 14 %, half 27 %, the stop the full
+     command. A joystick (long travel) keeps the power curve. */
+  const e=cfg.padCurve==='strong'?0.8:cfg.padCurve==='linear'?0:0.6,cx=padKind()==='stick'?pex:v=>(1-e)*v+e*v*v*v;
+  return {lat:cx(lat),lon:cx(lon),ped:pex(ped),pedT,cv:padAxis(M.col,!M.col||M.col.mode!=='position')};}
+// the yaw-rate demand (°/s, rate mode) or the pedal position the pedal inputs make
+function padPedOut(ped,pedT){const st=Math.sign(ped)*Math.pow(Math.abs(ped),1.3),tr=Math.sign(pedT)*Math.pow(Math.abs(pedT),1.6);
+  return cfg.padPed==='direct'||padKind()==='stick'?{pos:clamp(ped+tr*0.5,-1,1)}:{rate:clamp(st+tr,-1,1)*(cfg.pedRate||25)};}
+function padTrig(m){const u=padSrc(m);return u<0.04?0:(u-0.04)/0.96;}   // a small dead band: a trigger at rest is not quite 0
 function padAxis(m,stick){
-  if(!m)return null;const p=PAD.pads[m.d];if(!p||!p.connected)return null;let v=p.axes[m.a];if(v===undefined||v===null)return null;
+  if(!m)return null;const p=padDev(m);if(!p)return null;let v=p.axes[m.a];if(v===undefined||v===null)return null;
   if(m.inv)v=-v;
   if(stick){const dz=cfg.padDead||0;const a=Math.abs(v);v=a<dz?0:Math.sign(v)*(a-dz)/(1-dz);}   // scaled dead zone: no step at its edge
   return clamp(v,-1,1);
@@ -73,23 +174,81 @@ function padLearnStart(f){padPoll();PAD.learn={f,base:PAD.pads.map(p=>p&&p.conne
 function padLearnStep(dt){
   const L=PAD.learn;if(!L)return;L.t+=dt;if(L.t>10){PAD.learn=null;return;}
   let best=null;PAD.pads.forEach((p,d)=>{if(!p||!p.connected||!L.base[d])return;p.axes.forEach((v,a)=>{const dv=v-(L.base[d][a]||0);if(!best||Math.abs(dv)>Math.abs(best.dv))best={d,a,dv,base:L.base[d][a]||0};});});
-  if(best&&Math.abs(best.dv)>0.5){const m={d:best.d,a:best.a,inv:best.dv<0};if(L.f==='col')m.mode=Math.abs(best.base)>0.5?'position':'rate';
-    PAD.map[L.f]=m;PAD.learn=null;DEV.padMap='custom';PAD.colPosSeen=null;padSave();}
+  // (2.18.3) the axis has to go out towards an end: a stick let go back to the centre is not a movement
+  if(best&&Math.abs(best.dv)>0.5&&Math.abs(best.base+best.dv)>0.5){const m={d:best.d,a:best.a,inv:best.dv<0,id:padIdAt(best.d)};if(L.f==='col')m.mode=Math.abs(best.base)>0.5?'position':'rate';
+    PAD.map[L.f]=m;PAD.learn=null;PAD.colPosSeen=null;padEdited();}
 }
-function padBtnOn(f){const m=PAD.map.btn&&PAD.map.btn[f];if(!m)return false;const p=PAD.pads[m.d];const b=p&&p.connected&&p.buttons[m.b];return !!b&&b.value>0.5;}
-function padBtnAct(f){if(f==='trim')trimKey();else if(f==='pause')UI.paused=!UI.paused;else if(f==='reset')keyAction('KeyR');else if(f==='apdemo')keyAction('KeyV');else if(f==='hover')keyAction('KeyH');
+function padBtnOn(f){const m=PAD.map.btn&&PAD.map.btn[f];if(!m)return false;if(m.b===undefined)return padSrc(m)>0.5;const p=padDev(m);const b=p&&p.buttons[m.b];return !!b&&b.value>0.5;}
+function padBtnAct(f){if(f==='trim')trimKey();else if(f==='approach')keyAction('Digit4');else if(f==='cockpit3d')keyAction('Digit5');else if(f==='pause')UI.paused=!UI.paused;else if(f==='reset')keyAction('KeyR');else if(f==='apdemo')keyAction('KeyV');else if(f==='hover')keyAction('KeyH');
   else if(f==='view'){const v=['cockpit','chase','tower'];setView(v[(v.indexOf(cfg.view)+1)%v.length]);}}
 /* Each frame from the main loop, also while paused (the pause button has to come back) */
 function padButtonsStep(dt){
+  if(UI.paused||UI.freeze){if(PAD.learn)padLearnStep(dt);if(PAD.learnT)padLearnTStep(dt);}   // (2.18.3) the menu pauses: learning has to go on there
+  else if(PAD.learnT)padLearnTStep(dt);
+  if(PAD.wiz)padWizStep(dt);
   if(PAD.learnB){padLearnBStep(dt);return;}
+  if(PAD.learnT)return;
   if(PAD.learn||!PAD.pads.some(p=>p&&p.connected))return;
   const st=PAD.bst||(PAD.bst={});
+  if(PC.open){for(const [f] of PAD_BTN)st[f]=padBtnOn(f);return;}   // (2.19.0) the mapping screen open: the buttons only show
   for(const [f,,kind] of PAD_BTN){const on=padBtnOn(f),was=!!st[f];st[f]=on;
     if(kind==='edge'&&on&&!was)padBtnAct(f);
-    if(f==='look'){if(on&&!was&&!DEV.look.on){DEV.look.pad=true;lookStart();}else if(!on&&was&&DEV.look.pad){DEV.look.pad=false;lookStop();}}}}
-function padLearnBStart(f){padPoll();PAD.learn=null;PAD.learnB={f,base:PAD.pads.map(p=>p&&p.connected?p.buttons.map(b=>b.value>0.5):null),t:0};}
+    if(f==='look'){const L=DEV.look;
+      if(on&&!was){if(L.on&&L.pad&&L.padToggled){L.pad=false;L.padToggled=false;lookStop();}else if(!L.on){L.pad=true;L.padToggled=false;PAD.lookT0=performance.now();lookStart();}}
+      else if(!on&&was&&L.pad&&!L.padToggled){if(cfg.padLook!=='hold'&&performance.now()-(PAD.lookT0||0)<350)L.padToggled=true;else{L.pad=false;lookStop();}}}}}   // (2.19.0) a short click: on until the next click; held longer: while held
+/* (2.18.3) Learning a pedal trigger: the button whose value rises past half, or the axis that moves half its range (its rest kept) */
+function padLearnTStart(f){padPoll();PAD.learn=null;PAD.learnB=null;PAD.learnT={f,ax:PAD.pads.map(p=>p&&p.connected?p.axes.slice():null),bt:PAD.pads.map(p=>p&&p.connected?p.buttons.map(b=>+b.value||0):null),t:0};}
+function padLearnTStep(dt){const L=PAD.learnT;if(!L)return;L.t+=dt;if(L.t>10){PAD.learnT=null;return;}let got=null;
+  PAD.pads.forEach((p,d)=>{if(got||!p||!p.connected||!L.bt[d])return;p.buttons.forEach((b,i)=>{if(!got&&(+b.value||0)>0.5&&(L.bt[d][i]||0)<0.2)got={d,b:i};});
+    if(!got)p.axes.forEach((v,a)=>{const b0=L.ax[d][a]||0;if(!got&&Math.abs(v-b0)>0.5&&Math.abs(v)>0.5)got={d,a,rest:b0<-0.5?-1:Math.round(b0*100)/100,full:v>b0?1:-1};});});
+  if(got){got.id=padIdAt(got.d);PAD.map[L.f]=got;PAD.map.trig=false;PAD.learnT=null;padEdited();}}
+function padLearnBStart(f){padPoll();PAD.learn=null;PAD.learnT=null;PAD.learnB={f,base:PAD.pads.map(p=>p&&p.connected?p.buttons.map(b=>b.value>0.5):null),t:0};}
 function padLearnBStep(dt){const L=PAD.learnB;L.t+=dt;if(L.t>10){PAD.learnB=null;return;}
-  PAD.pads.forEach((p,d)=>{if(!PAD.learnB||!p||!p.connected||!L.base[d])return;p.buttons.forEach((b,i)=>{if(PAD.learnB&&b.value>0.5&&!L.base[d][i]){PAD.map.btn[L.f]={d,b:i};PAD.learnB=null;PAD.bst=PAD.bst||{};PAD.bst[L.f]=true;DEV.padMap='custom';padSave();}});});}
+  PAD.pads.forEach((p,d)=>{if(!PAD.learnB||!p||!p.connected||!L.base[d])return;p.buttons.forEach((b,i)=>{if(PAD.learnB&&b.value>0.5&&!L.base[d][i]){if(!PAD.map.btn)PAD.map.btn={};PAD.map.btn[L.f]={d,b:i,id:padIdAt(d)};PAD.learnB=null;PAD.bst=PAD.bst||{};PAD.bst[L.f]=true;padEdited();}});});}
+/* (2.18.3) Setting up step by step: each function learned in turn (the right stick, the collective, the two triggers, trim and
+   look); a step not answered within 10 s is skipped and keeps what it had */
+function padWizSteps(){return padKind()==='stick'?PAD_WIZ_STICK:PAD_WIZ.filter(s=>s[0]!=='ped');}   // (2.19.0) the pedals by the triggers; an axis for them can be assigned on the mapping screen
+const PAD_WIZ=[['lat','ax','Move the RIGHT stick to the right'],['lon','ax','Push the RIGHT stick forward'],['col','ax','Push the LEFT stick up (collective)'],['ped','ax','Push the LEFT stick to the right (right pedal)'],
+  ['pedR','tr','Squeeze the RIGHT trigger (right pedal)'],['pedL','tr','Squeeze the LEFT trigger (left pedal)'],['trim','bt','Press the trim button (A by default)'],['look','bt','Press the look-around button (press the left stick)'],['glanceL','bt','Press the button for a glance to the left (LB)'],['glanceR','bt','Press the button for a glance to the right (RB)']];
+// (2.21.0) a long-travel stick: the pedals on an axis (rudder pedals or the twist grip), the collective on the throttle
+const PAD_WIZ_STICK=[['lat','ax','Move the stick to the right'],['lon','ax','Push the stick forward'],['col','ax','Move the collective (the throttle lever) up / forward'],['ped','ax','Push the right pedal (or twist the stick to the right)'],
+  ['trim','bt','Press the trim button (the trigger, say)'],['look','bt','Press the look-around button'],['glanceL','bt','Press the button for a glance to the left'],['glanceR','bt','Press the button for a glance to the right']];
+function padWizStart(){padPoll();PAD.learn=PAD.learnT=PAD.learnB=null;PAD.wiz={i:0,steps:padWizSteps(),pending:true,qT:0,rest:PAD.pads.map(p=>p&&p.connected?p.axes.slice():null)};}
+/* the control just learned let go for 0.3 s before the next step listens (2.18.5: only that one: Firefox reports a trigger axis as 0
+   until it is first touched and at -1 after, so 'everything back where it was' never came) */
+function padQuiet(){const W=PAD.wiz,L=W.last;if(!L)return PAD.pads.every(p=>!p||!p.connected||p.buttons.every(b=>(+b.value||0)<0.2));const p=PAD.pads[L.d];if(!p||!p.connected)return true;
+  if(L.b!==undefined){const b=p.buttons[L.b];return !b||((+b.value||0)<0.2&&!b.pressed);}
+  const v=p.axes[L.a],r=(W.rest[L.d]||[])[L.a]||0;return Math.abs(v-r)<0.3||(L.trig&&v<=-0.95);}
+function padWizStep(dt){const W=PAD.wiz;if(!W)return;
+  if(W.pending){W.qT=padQuiet()?W.qT+dt:0;if(W.qT>=0.3){W.pending=false;const [f,kind]=W.steps[W.i];if(kind==='ax')padLearnStart(f);else if(kind==='tr')padLearnTStart(f);else padLearnBStart(f);}return;}
+  if(!PAD.learn&&!PAD.learnT&&!PAD.learnB){const [f0,k0]=W.steps[W.i],m0=k0==='bt'?(PAD.map.btn||{})[f0]:PAD.map[f0];W.last=m0?Object.assign({trig:k0==='tr'},m0):null;W.i++;if(W.i>=W.steps.length){PAD.wiz=null;dlNote('Controller set up: try it in the air, Menu › Controls shows what each control gives');return;}W.pending=true;W.qT=0;}}
+/* (2.21.0) A controller seen for the first time on this page: its own mapping if it has one (unless the one flying is plugged in
+   too); the single mapping from before 2.21 goes to the first controller seen; a controller that only adds to the one flying (a
+   throttle, pedals) changes nothing, its controls can be assigned; any other gets a mapping from the template that fits it. */
+function padSeen(g){const P=PAD.prof,cur=P[PAD.active];if(!g.id){padAutoLayout(g);return;}   // nameless: the mapping in use
+  if(P[g.id]){if(PAD.active!==g.id&&!(PAD.active!=='default'&&padProfOn(PAD.active))){padUse(g.id);dlNote(`Controller: ${padShort(g.id)} · its own mapping`);}else if(PAD.active===g.id)padAutoLayout(g);return;}
+  if(padAside(g.id)){dlNote(`Controller connected: ${padShort(g.id)} · its controls can be assigned in the controller mapping`);return;}   // pedals, a throttle: beside a stick, never its own
+  if(PAD.active==='default'&&cur){delete P.default;P[g.id]=cur;cur.name=g.id;PAD.active=g.id;if(!cur.edited)padBind(cur);padSave();padAutoLayout(g);return;}
+  if(cur&&padProfOn(PAD.active)){dlNote(`Controller connected: ${padShort(g.id)} · its controls can be assigned in the controller mapping`);return;}
+  padNew(g);}
+// a mapping of its own for a controller, from the template its layout and name suggest
+function padNew(g){const tpl=padGuess(g);PAD.prof[g.id]={name:g.id,kind:padTplKind(tpl),tpl,edited:false,map:JSON.parse(JSON.stringify(PAD_PRESETS[tpl]))};padUse(g.id);padBind(PAD.prof[g.id]);padSave();padAutoLayout(g);}
+/* a controller that goes beside a stick: pedals or a throttle by its name, or one whose controls another controller's mapping
+   uses */
+function padUses(pr,id){const M=pr&&pr.map;if(!M)return false;for(const k in M){if(k==='btn'){for(const b in M.btn)if(M.btn[b]&&M.btn[b].id===id)return true;}else if(M[k]&&M[k].id===id)return true;}return false;}
+function padAside(id){return /pedal|rudder|throttle|crosswind|quadrant|\btpr\b|tfrp|twcs/i.test(String(id))||Object.keys(PAD.prof).some(k=>k!==id&&padUses(PAD.prof[k],id));}
+// the template a controller's layout and name suggest
+function padGuess(g){const n=String(g.id||'').toLowerCase();
+  if(g.mapping==='standard')return g.axes.length>=6?'gamepad-ff':'gamepad';
+  if(/joystick|flight|stick|hotas|throttle|t\.?16000|t\.?flight|x5[256]|extreme 3d|warthog|saitek|vkb|virpil|winwing|thrustmaster|ch products|sidewinder|cyborg/.test(n))return 'joystick';
+  if(g.axes.length>=6&&g.axes[2]<-0.5&&g.axes[5]<-0.5)return 'gamepad-raw';
+  return 'gamepad';}
+/* (2.18.3) A controller seen for the first time: under the gamepad presets the one that fits its layout, and a word on the
+   sidebar's line what it does or that it wants setting up */
+function padAutoLayout(g){if(!g||(DEV.padMap!=='gamepad'&&DEV.padMap!=='gamepad-raw'&&DEV.padMap!=='gamepad-ff')){if(g)dlNote(`Controller: ${padShort(g.id)} · `+(DEV.padMap==='custom'?'its own mapping':DEV.padMap==='joystick'?'joystick template: check it in Menu › Controls › Controller mapping':'nothing assigned yet: Menu › Controls › Controller mapping'));return;}
+  let pre=null;if(g.mapping==='standard')pre=g.axes.length>=6?'gamepad-ff':'gamepad';else if(g.axes.length>=6&&g.axes[2]<-0.5&&g.axes[5]<-0.5)pre='gamepad-raw';   // (2.18.5) a 'standard' with more than 4 axes: Firefox passing the driver's on
+  if(pre){if(DEV.padMap!==pre){DEV.padMap=pre;padPreset(pre);}dlNote('Gamepad: right stick cyclic · left stick collective · triggers pedals · A trim · press the left stick: look around with it · LB / RB glance');}
+  else dlNote('Controller without the standard layout: Menu › Controls › Controller mapping › “Set up step by step”');}
 /* (2.13.3) The stick wants the mouse's own movement: with the system's pointer acceleration a quick move out and a
    slow one back do not meet, and the stick creeps. Chrome passes the raw movement where it can (unadjustedMovement:
    Windows, macOS, ChromeOS; web.dev "Disable mouse acceleration"); elsewhere, or if it refuses, the plain lock, and
@@ -147,7 +306,7 @@ function inputInit(stage){
     const px=e.deltaY*(e.deltaMode===1?33:e.deltaMode===2?400:1),n=clamp(px/100,-3,3),now=performance.now(),W=DEV.wh||(DEV.wh={t:now,r:0});
     W.r=W.r*Math.exp(-Math.max(0,now-W.t)/250)+Math.abs(n);W.t=now;
     DEV.kbd.col=clamp(DEV.kbd.col-n*0.004*clamp(1+(W.r-2)/2,1,4),0,1);DEV.wheel=true;e.preventDefault();},{passive:false});
-  window.addEventListener('gamepadconnected',e=>{DEV.pad=e.gamepad.index;PAD.connectedT=performance.now();});
+  window.addEventListener('gamepadconnected',e=>{DEV.pad=e.gamepad.index;PAD.connectedT=performance.now();padPoll();});   // (2.18.3) padPoll sees it new and says what it does
   padLoad();
 }
 /* (2.16) The engines by hand: Shift+1 and Shift+2 move an engine's main switch one step (OFF - IDLE - FLIGHT,
@@ -172,7 +331,7 @@ function keyAction(code){
   const shift=DEV.keys.ShiftLeft||DEV.keys.ShiftRight;
   if(shift&&(code==='Digit1'||code==='Digit2')){engKey(code==='Digit1'?0:1);return;}
   if(shift&&code==='KeyB'){const on=!S.eng.brake,why=engBrake(S.eng,on,S.NR);engNote(why?`Rotor brake: ${ENG_WHY[why]}`:on?'Rotor brake ON':'Rotor brake off',why?'#ffb300':undefined);return;}
-  const map={KeyL:()=>replayStart(),KeyV:()=>apDemoToggle(),KeyU:()=>afcsToggle('alt'),KeyI:()=>afcsToggle(S.ias>40*KT?'ias':'hov'),KeyO:()=>afcsToggle('hdg'),KeyJ:()=>apMenuToggle(),Escape:()=>{if(UI.apMenu)apMenuShow(false);else menuToggle();},KeyK:()=>coachCycle(),Slash:()=>{UI.showKeys=!UI.showKeys;},F1:()=>{UI.showKeys=!UI.showKeys;},KeyR:()=>{const k=cfg.resetKind||'pad';if(k.startsWith('ex:'))startExercise(k.slice(3));else uiReset(k);},Digit1:()=>setView('cockpit'),Digit2:()=>setView('chase'),Digit3:()=>setView('tower'),Digit4:()=>{cfg.apr=cfg.apr==='on'?'off':'on';APR.ack=true;APR.fpsCmp={t:performance.now(),f0:UI.fps||0,on:cfg.apr==='on'};uiSync();dlNote('Approach view '+(cfg.apr==='on'?(cfg.aprChin?'on: the gaze lowers, the chin windows come into view (4: back)':'on: the gaze lowers 15° (4: back)'):'off'));},
+  const map={KeyL:()=>replayStart(),KeyV:()=>apDemoToggle(),KeyU:()=>afcsToggle('alt'),KeyI:()=>afcsToggle(S.ias>40*KT?'ias':'hov'),KeyO:()=>afcsToggle('hdg'),KeyJ:()=>apMenuToggle(),Escape:()=>{if(UI.apMenu)apMenuShow(false);else menuToggle();},KeyK:()=>coachCycle(),Slash:()=>{UI.showKeys=!UI.showKeys;},F1:()=>{UI.showKeys=!UI.showKeys;},KeyR:()=>{const k=cfg.resetKind||'pad';if(k.startsWith('ex:'))startExercise(k.slice(3));else uiReset(k);},Digit1:()=>setView('cockpit'),Digit2:()=>setView('chase'),Digit3:()=>setView('tower'),Digit5:()=>{cfg.panel3d=!cfg.panel3d;if(cfg.view!=='cockpit')setView('cockpit');dlNote(cfg.panel3d?'3D cockpit (trial) · 5 back to the flat panel':'Flat panel · 5 for the 3D cockpit');if(typeof uiSync==='function')uiSync();},Digit4:()=>{cfg.apr=cfg.apr==='on'?'off':'on';APR.ack=true;APR.fpsCmp={t:performance.now(),f0:UI.fps||0,on:cfg.apr==='on'};uiSync();dlNote('Approach view '+(cfg.apr==='on'?(cfg.aprChin?'on: the gaze lowers, the chin windows come into view (4: back)':'on: the gaze lowers 15° (4: back)'):'off'));},
     KeyZ:()=>{if(DEV.keys.ShiftLeft||DEV.keys.ShiftRight){if(HT.on)htStop();else htStart();dlNote(HT.on?'Head tracking off':'Head tracking: starting the webcam…');}else if(HT.on){htCentre();dlNote('Head tracking: centred');}},   // (2.13) Shift+Z head tracking on/off, Z centres it
     KeyT:()=>trimKey(),
     KeyY:()=>trimClear(),
@@ -193,18 +352,27 @@ function inputStep(dt){
   const [phi,th,psi]=S.eul;
   // ---- gamepad(s), through the learned or preset mapping
   padPoll();padLearnStep(dt);
-  let gLon=0,gLat=0,gPed=0,gColRate=0,gColPos=null,padActive=false;
+  let gLon=0,gLat=0,gPed=0,gPedT=0,gColRate=0,gColPos=null,padActive=false;
   if(PAD.pads.some(p=>p&&p.connected)&&!PAD.learn){
-    const M=PAD.map;gLat=padAxis(M.lat,true)||0;gLon=padAxis(M.lon,true)||0;gPed=padAxis(M.ped,true)||0;
-    /* (2.17.0) the stick curve (setup): 'mild' (the default) expo 1.25, 'strong' 1.5, on the cyclic and the pedals; a thumb stick
-       has a few millimetres of travel, and around its centre the small corrections are most of the flying */
-    {const pc=cfg.padCurve==='strong'?1.5:cfg.padCurve==='linear'?1:1.25,pex=v=>Math.sign(v)*Math.pow(Math.abs(v),pc);gLat=pex(gLat);gLon=pex(gLon);gPed=pex(gPed);}
-    if(DEV.look.on&&DEV.look.pad){DEV.look.yawT=gLat*2.4;DEV.look.pitchT=clamp(gLon*0.9,-1,1.2);gLat=0;gLon=0;}   // (2.17.0) the look button held: the cyclic stick turns the head, the stick input is centred (a spring stick let go)
-    const cv=padAxis(M.col,!M.col||M.col.mode!=='position');
+    const M=PAD.map,G=padSample();gLat=G.lat;gLon=G.lon;gPed=G.ped;gPedT=G.pedT;
+    /* (2.19.0) looking around with the controller as with the right mouse button: the cyclic stick pans the head (its deflection the
+       speed, up to 160°/s across and 90°/s up and down), the head stays where it was panned to until the look ends; the stick input is
+       centred meanwhile (a spring stick let go: the attitude is held) */
+    let cv=G.cv;
+    /* (2.19.3) with a look stick mapped (lookX / lookY, the left one by default) that stick pans the head and the cyclic flies on;
+       what else sits on it (the collective) holds meanwhile; without one the cyclic stick pans as before */
+    if(DEV.look.on&&DEV.look.pad){const q=v=>Math.sign(v)*v*v,lx=padAxis(M.lookX,true),ly=padAxis(M.lookY,true),own=lx!==null||ly!==null;
+      DEV.look.yawT=clamp((DEV.look.yawT||0)+q(own?lx||0:gLat)*2.8*dt,-2.6,2.6);DEV.look.pitchT=clamp((DEV.look.pitchT||0)+q(own?ly||0:gLon)*1.6*dt,-1,1.2);
+      if(!own){gLat=0;gLon=0;}
+      else{const on=m=>m&&[M.lookX,M.lookY].some(l=>l&&l.d===m.d&&l.a===m.a);if(on(M.col)&&M.col.mode!=='position')cv=0;if(on(M.ped))gPed=0;if(on(M.lat)||on(M.lon)){gLat=0;gLon=0;}}}
+    /* (2.20.0) a hand on a cyclic has mass, a thumb flicks the stick across in 20 ms: the gamepad's cyclic follows through a lag of
+       0.1 s (not a joystick's), so a flick of the thumb is not a full-stick step into the attitude loop */
+    if(padKind()!=='stick'){const F=PAD.cf||(PAD.cf={lat:0,lon:0}),a=1-Math.exp(-dt/0.1);F.lat+=(gLat-F.lat)*a;F.lon+=(gLon-F.lon)*a;
+      if(Math.abs(F.lat)<0.004&&!gLat)F.lat=0;if(Math.abs(F.lon)<0.004&&!gLon)F.lon=0;gLat=F.lat;gLon=F.lon;}
     if(cv!==null){if(M.col&&M.col.mode==='position'){const pos=clamp((cv+1)/2,0,1);if(PAD.colPosSeen===null)PAD.colPosSeen=pos;if(Math.abs(pos-PAD.colPosSeen)>0.02)PAD.colPosSeen=-1;if(PAD.colPosSeen===-1)gColPos=pos;}   // a slider takes over once it has been moved
-      else gColRate=cv;}
-    if(M.trig){const p=PAD.pads[M.lat?M.lat.d:0];const bt=p&&p.buttons;if(bt){const up=bt[7]?bt[7].value:0,dn=bt[6]?bt[6].value:0;if(up>0.05)gColRate+=up;if(dn>0.05)gColRate-=dn;}}
-    padActive=Math.abs(gLon)+Math.abs(gLat)+Math.abs(gPed)+Math.abs(gColRate)>0.02||gColPos!==null;
+      else{const k=cfg.padColSpd==='slow'?0.2:cfg.padColSpd==='fast'?0.6:0.36;gColRate=Math.sign(cv)*cv*cv*k;}}   // (2.18.3) a thumb stick has a few millimetres: squared and a third of the keys' rate, full stick 10 %/s, half 2.5 %/s (about 300 fpm a second)
+    if(M.trig){const p=padDev(M.lat)||PAD.pads[0];const bt=p&&p.buttons;if(bt){const up=bt[7]?bt[7].value:0,dn=bt[6]?bt[6].value:0;if(up>0.05)gColRate+=up;if(dn>0.05)gColRate-=dn;}}
+    padActive=Math.abs(gLon)+Math.abs(gLat)+Math.abs(gPed)+Math.abs(gPedT)+Math.abs(gColRate)>0.02||gColPos!==null;
     if(padActive)DEV.lastPad=S.t;
   }
   /* The pilot takes a control the autopilot's modes drive (70_pilot.js AFCS): a key, the wheel, the
@@ -213,7 +381,7 @@ function inputStep(dt){
   if(afcsAny()&&!UI.apDemo&&!TUTOR.on){const H_=AFCS.held,ov=AFCS_UI.ovAcc;
     ov.lon=Math.max(0,ov.lon-dt*0.08)+(H_.lon?Math.abs(DEV.mouse.vy):0);ov.lat=Math.max(0,ov.lat-dt*0.08)+(H_.lat?Math.abs(DEV.mouse.vx):0);
     if(H_.col&&((k.KeyW||k.KeyS)||DEV.wheel||Math.abs(gColRate)>0.15||(gColPos!==null&&padActive)))afcsPilotTakes('col');
-    if(H_.ped&&((k.KeyA||k.KeyD)||(cfg.mouseButtons==='pedals'&&DEV.mouse.armed&&(DEV.mouse.l||DEV.mouse.r))||Math.abs(gPed)>0.15))afcsPilotTakes('ped');
+    if(H_.ped&&((k.KeyA||k.KeyD)||(cfg.mouseButtons==='pedals'&&DEV.mouse.armed&&(DEV.mouse.l||DEV.mouse.r))||Math.abs(gPed)+Math.abs(gPedT)>0.15))afcsPilotTakes('ped');
     if(H_.lon&&(k.ArrowUp||k.ArrowDown||Math.abs(gLon)>0.15||ov.lon>0.016))afcsPilotTakes('lon');
     if(H_.lat&&(k.ArrowLeft||k.ArrowRight||Math.abs(gLat)>0.15||ov.lat>0.016))afcsPilotTakes('lat');}
   DEV.wheel=false;
@@ -253,7 +421,10 @@ function inputStep(dt){
   // ---- pedals: an offset from the trim pedal; 'heading' = key is a yaw-rate demand, the SAS holds the heading when released
   const pedKey=(k.KeyD?1:0)-(k.KeyA?1:0)+(cfg.mouseButtons==='pedals'&&DEV.mouse.armed?((DEV.mouse.r?1:0)-(DEV.mouse.l?1:0)):0);
   raw.yawCmd=0;
-  if(padActive&&Math.abs(gPed)>0){raw.ped=gPed;}
+  if(padActive&&(Math.abs(gPed)>0||Math.abs(gPedT)>0)){const o=padPedOut(gPed,gPedT);if(o.pos!==undefined)raw.ped=o.pos;else{raw.ped=0;raw.yawCmd=o.rate*DEG;}}   // (2.18.5) a spring stick: a yaw-rate demand, the heading held when let go (half way about 9°/s); 'direct': the pedal position. (2.18.6) the triggers added
+  /* (2.18.4) The triggers spring back and travel a centimetre: as pedal positions (2.18.3) a light squeeze was a large pedal and
+     letting go threw the pedals back. Now, like the pedal keys, a yaw-rate demand the SAS flies, the heading held when both are
+     let go: squeezed half way 8°/s, fully 25°/s (the curve 1.6). 'direct': pedal positions at half travel, squared. */
   else if(cfg.kbdPed==='heading'){raw.ped=0;raw.yawCmd=sat(pedKey,1)*(cfg.pedRate||25)*DEG;}   // key = yaw-rate demand; the SAS closes the loop
   else{if(pedKey!==0)DEV.kbd.ped=sat(DEV.kbd.ped+pedKey*1.2*dt,1);else DEV.kbd.ped=approach(DEV.kbd.ped,0,0.8*dt);raw.ped=DEV.kbd.ped;}
   // ---- cyclic: mouse (virtual stick), gamepad, or arrow keys (stick moves while pressed, centres when released)
@@ -283,6 +454,7 @@ function inputStep(dt){
   lon+=DEV.kbd.lon;lat+=DEV.kbd.lat;if(src==='none'&&(kx||ky))src='keys';
   if(padActive&&Math.abs(gLon)+Math.abs(gLat)>0.1)DEV.cycDev='pad';else if((kx||ky)&&!beep)DEV.cycDev='keys';   // (2.16.8) the device that last moved the cyclic chooses the law under 'auto'
   raw.dev=DEV.cycDev||'mouse';
+  raw.rcK=raw.dev==='pad'&&padKind()!=='stick'?(cfg.padCyc==='gentle'?0.45:cfg.padCyc==='sharp'?1:0.6):1;   // (2.20.0) the rate command's gain on a thumb stick
   raw.att=false;
   raw.lon=sat(lon,1);raw.lat=sat(lat,1);raw.ped=sat(raw.ped,1);   // the trim lives in TRIM (SAS), not as a stick offset
   raw.src=src;

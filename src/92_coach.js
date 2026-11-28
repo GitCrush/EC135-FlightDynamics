@@ -134,6 +134,13 @@ function coachColDir(){const v=COACH.cue.col||0,d=COACH.colDir||0,now=S?S.t:0;
 /* the legend for the first 20 s after switching on; on the hints' line (2.13.3: it lay at a fixed height, in the cockpit on the panel) */
 function coachLegend(x,W){if(!COACH.on||GUIDE.on||REPLAY.on||!S||S.t-COACH.legendT>=20)return;const y=hudSlotB(22);
   x.font='12px "Arial Narrow",sans-serif';x.textAlign='center';x.fillStyle='rgba(13,12,10,0.7)';x.fillRect(W/2-250,y,500,22);x.fillStyle=COACH_GREEN;x.fillText('Coach: green arrow = move the stick this way · ring = target · red = rotor limit · K cycles',W/2,y+15);}
+/* (2.18.1) the coach's marks on the controls display: the collective and pedal arrows with their words, the ghost stick */
+function coachCtlCues(x,bx,by){if((!COACH.on&&!GUIDE.on)||REPLAY.on||!COACH.alive)return;const CC=GUIDE.on?GUIDE_COL:COACH_GREEN,c=COACH.cue;x.save();x.font='bold 12px "Arial Narrow",sans-serif';x.textAlign='center';x.textBaseline='middle';
+  if(COACH.colDir&&!axisHeld('col')){const up=COACH.colDir>0,ax=bx+45,ay=up?by-44:by+40;x.fillStyle=CC;x.beginPath();x.moveTo(ax,ay+(up?-12:12));x.lineTo(ax-8,ay);x.lineTo(ax+8,ay);x.closePath();x.fill();x.fillText(up?('collective in'):('collective out'),ax,up?ay-18:ay+26);}
+  if(Math.abs(c.ped)>0.1&&!axisHeld('ped')){const d=c.ped>0?1:-1,ax=bx+100+d*56,ay=by+26;x.fillStyle=CC;x.beginPath();x.moveTo(ax+d*14,ay);x.lineTo(ax,ay-8);x.lineTo(ax,ay+8);x.closePath();x.fill();x.fillText(d>0?('right pedal'):('left pedal'),bx+100+d*60,ay+24);}
+  // ghost stick in the controls box: a ring where the stick belongs
+  if(!(axisHeld('lon')&&axisHeld('lat'))){const gx=bx+(S.ctl.lat+c.lat)*28,gy=by-(S.ctl.lon+c.lon)*28;x.strokeStyle=CC;x.lineWidth=2;x.beginPath();x.arc(gx,gy,5,0,7);x.stroke();}
+  x.restore();}
 function coachDraw(x,W,Hh){
   if((!COACH.on&&!GUIDE.on)||REPLAY.on)return;
   const CC=GUIDE.on?GUIDE_COL:COACH_GREEN;
@@ -149,12 +156,7 @@ function coachDraw(x,W,Hh){
     const lab=Math.abs(c.lon)>Math.abs(c.lat)?(c.lon>0?('forward'):('back')):(c.lat>0?('right'):('left'));
     x.font='bold 14px "Arial Narrow",sans-serif';x.textAlign='center';x.fillStyle='#0d0c0a';x.fillText(lab,ex+1,ey-19);x.fillStyle=CC;x.fillText(lab,ex,ey-20);}
   // collective and pedal arrows beside the controls box, with words
-  const CF=hudCtlFrame(W,Hh),bx=CF.cx,by=CF.cy;x.save();x.scale(CF.s,CF.s);x.font='bold 12px "Arial Narrow",sans-serif';x.textAlign='center';   // on the control indicator: in the cockpit inside the panel's scale
-  if(COACH.colDir&&!axisHeld('col')){const up=COACH.colDir>0,ax=bx+45,ay=up?by-44:by+40;x.fillStyle=CC;x.beginPath();x.moveTo(ax,ay+(up?-12:12));x.lineTo(ax-8,ay);x.lineTo(ax+8,ay);x.closePath();x.fill();x.fillText(up?('collective in'):('collective out'),ax,up?ay-18:ay+26);}
-  if(Math.abs(c.ped)>0.1&&!axisHeld('ped')){const d=c.ped>0?1:-1,ax=bx+100+d*56,ay=by+26;x.fillStyle=CC;x.beginPath();x.moveTo(ax+d*14,ay);x.lineTo(ax,ay-8);x.lineTo(ax,ay+8);x.closePath();x.fill();x.fillText(d>0?('right pedal'):('left pedal'),bx+100+d*60,ay+24);}
-  // ghost stick in the controls box: a ring where the stick belongs
-  if(!(axisHeld('lon')&&axisHeld('lat'))){const gx=bx+(S.ctl.lat+c.lat)*28,gy=by-(S.ctl.lon+c.lon)*28;x.strokeStyle=CC;x.lineWidth=2;x.beginPath();x.arc(gx,gy,5,0,7);x.stroke();}
-  x.restore();
+  if(!(cfg.view==='cockpit'&&cfg.panel3d)){const CF=hudCtlFrame(W,Hh);x.save();x.scale(CF.s,CF.s);coachCtlCues(x,CF.cx,CF.cy);x.restore();}   // on the control indicator: in the flat cockpit inside the panel's scale; (2.18.1) in the 3D cockpit drawn with the panel's texture (panel3dDraw)
   // the word and the sentence
   if(COACH.hint){const lvl=COACH.hintLevel,flash=S.t-(COACH.flash||0)<0.4;x.textAlign='center';
     x.font='bold 20px "Arial Narrow",sans-serif';const tw=Math.max(x.measureText(COACH.hint).width,0)+40;x.font='13px "Arial Narrow",sans-serif';const lw=x.measureText(COACH.long).width+40;

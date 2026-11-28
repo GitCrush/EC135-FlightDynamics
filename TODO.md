@@ -14,6 +14,11 @@ For a next iteration (a larger model change)
   the 1 g trim at 140 kt: radial inflow variation and tip relief are not modelled.
 
 Needs data (kept as they are, physics consistent with the published derivatives)
+- Pitch due to collective in forward flight (2.21.0, measured, not changed): with rate damping only, 10 % of
+  collective (about 25 % torque) pitches 6–10° within 3 s at 60–110 kt (ADS-33E-PRF 3.4.5.1 ratio 0.7–1.2 °/(ft/s²),
+  its limits 0.5 up / 0.25 down for inputs of 20 % torque and more); with the attitude hold 1.1–2.2° (0.13–0.27).
+  No EC135 figure found (DLR's identified model carries collective into the flapping, Seher-Weiss JAHS 2019, without
+  numbers); the quicker short period (KNOWN, pitch bandwidth) probably adds to it.
 - Hover yaw decay with the governed rotor's inertia in the yaw axis (H4.2); yaw from a sideways
   drift through the Fenestron (H2.5); rotor speed after a hover power loss with the pedals fixed
   (H7.3); collective at 135 kt (F1.5); first yaw in a roll pulse (F3.3, I_xz and N_p unpublished);

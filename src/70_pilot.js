@@ -226,7 +226,7 @@ function sasApply(dt,raw){
     if(rc){
       const fold=(o,v)=>o*v<=0?0:Math.abs(v)<Math.abs(o)?v:o;SAS.rcL=fold(SAS.rcL||0,raw.lon);SAS.rcR=fold(SAS.rcR||0,raw.lat);   // the held stick at the switch folds back to the centre with the hand
       const dz=v=>Math.sign(v)*Math.max(0,Math.abs(v)-0.03)/0.97,uL=dz(raw.lon-SAS.rcL),uR=dz(raw.lat-SAS.rcR);
-      qC=-40*DEG*uL;pC=90*DEG*uR;   // stick forward = nose down; about the bare aircraft's rates (80 to 100°/s of roll at the stop)
+      const kR=raw.rcK||1;qC=-40*DEG*kR*uL;pC=90*DEG*kR*uR;   // (2.20.0) a gamepad (raw.rcK, setup 'Cyclic response'): 0.6 of it by default, 24°/s of pitch and 54°/s of roll at the stop   // stick forward = nose down; about the bare aircraft's rates (80 to 100°/s of roll at the stop)
       /* (2.16.6) The envelope (±26° of pitch, ±43° of bank): the reference slows over the last 8° before its
          limit and stops there, and the commanded rate is the reference's own, so the damping stops the
          aircraft with it. Until now the full rate was still fed forward at the limit: full stick held at

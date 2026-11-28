@@ -16,10 +16,13 @@
 const PANEL={cache:null,key:'',lay:null,card:null,cardKey:''};
 const PNL_W=1330,PNL_H=236;
 /* where everything sits, in nominal pixels (screen = nominal × s) */
-function panelLayout(W,Hh,up){
-  const s=Math.min(1,W/PNL_W),Wn=W/s,Hn=Hh/s,t=Hn-PNL_H-(up||0)/s,rot=cfg.rotorDisc!==false;   // up (2.12): lifted this many screen pixels off the bottom (the approach view)
-  const parts=[['ctl',224],['g',18],['cpds',176],['g',22],['six',312],['g',22],['nav',330]].concat(rot?[['g',18],['rot',176]]:[]);
-  const tot=parts.reduce((a,p)=>a+p[1],0);let x=Wn/2-tot/2;const L={s,Wn,Hn,t,W,Hh};
+function panelLayout(W,Hh,up,p3){
+  const s=p3?1:Math.min(1,W/PNL_W),Wn=W/s,Hn=Hh/s,t=Hn-PNL_H-(up||0)/s,rot=cfg.rotorDisc!==false;   // up (2.12): lifted this many screen pixels off the bottom (the approach view)
+  /* (2.18.1) p3: the 3D cockpit's panel, 1 mm a pixel: the flight instruments ahead of the pilot in the right seat, the CPDS left of
+     them in the middle, then the control positions and the navigation display towards the copilot; (2.19.0) the rotor state right
+     of the flight instruments, all of it inside a 90° view */
+  const parts=p3?[['nav',330],['g',18],['ctl',224],['g',18],['cpds',176],['g',22],['six',312]].concat(rot?[['g',18],['rot',176]]:[]):[['ctl',224],['g',18],['cpds',176],['g',22],['six',312],['g',22],['nav',330]].concat(rot?[['g',18],['rot',176]]:[]);
+  const tot=parts.reduce((a,p)=>a+p[1],0);let x=p3?P3_SIX-156-788:Wn/2-tot/2;const L={s,Wn,Hn,t,W,Hh,p3:!!p3};
   for(const [k,w] of parts){if(k!=='g')L[k]={x,w};x+=w;}
   L.ctl.y=t+40;L.ctl.h=140;L.ctl.cx=L.ctl.x+54;L.ctl.cy=L.ctl.y+62;
   L.cpds.wu={x:L.cpds.x,y:t+22,w:176,h:46};L.cpds.vemd={x:L.cpds.x,y:t+74,w:176,h:150};
@@ -29,6 +32,10 @@ function panelLayout(W,Hh,up){
   return L;}
 /* the screen rectangle of a nominal one */
 function panelScr(L,x,y,w,h){return [x*L.s,y*L.s,w*L.s,h*L.s];}
+/* (2.18.0, trial) the 3D panel's upper edge on the screen: the HUD's hints, boxes and lines stay above it as above the flat panel */
+function panel3dTop(Hh){if(cfg.view!=='cockpit'||!cfg.panel3d||DEV.look.on||!R3.cam||!R3.cam.f||!S.q)return Hh;const R=qmat(S.q);let t=Hh;
+  for(const y of [-0.70,-0.30,0,0.42,0.74])for(const [bx,bz] of [[2.265,-0.073],[2.295,-0.064]]){const p=project(vadd(S.pos,mrot(R,[bx,y,bz])));if(p&&p[0]>-50&&p[0]<R3.w+50)t=Math.min(t,p[1]);}   // the glareshield's outline
+  return t<Hh-24?Math.max(t-2,Hh*0.25):Hh;}
 function panelVisible(){if(cfg.view!=='cockpit'||cfg.panel3d)return 0;const lk=DEV.look;if(lk.on)return 0;
   if(HT.on&&HT.ok&&!LOOK_GLANCE.on)return 1-sm(0.35,0.7,Math.abs(lk.yaw||0)+Math.max(0,lk.pitch||0)*0.8);   // (2.13) with the head tracked the panel stays for small turns and when looking down (it is down there), and goes when the head turns away
   return 1-sm(0.02,0.15,Math.abs(lk.yaw||0)+Math.abs(lk.pitch||0));}
@@ -54,18 +61,19 @@ const PNL_VSI=v=>Math.PI+clamp(v,-2000,2000)/2000*Math.PI*0.9;                 /
 const PNL_RA=h=>{const f=h<=500?h/500*0.62:0.62+Math.min(1,(h-500)/2000)*0.3;return -Math.PI/2+f*Math.PI*2;};   // 0-500 ft over 223°, to 2500 over 108° more
 /* the static panel: surface, glareshield, housings, bezels, faces, placards; cached per size */
 function panelStatic(L,k){
-  const key=[L.W,L.Hh,k,L.s,cfg.rotorDisc!==false].join('|');if(PANEL.key===key&&PANEL.cache)return PANEL.cache;
+  const key=[L.W,L.Hh,k,L.s,cfg.rotorDisc!==false,!!L.p3].join('|');if(PANEL.key===key&&PANEL.cache)return PANEL.cache;
   const cv=PANEL.cache||document.createElement('canvas'),top=L.t-14,h=PNL_H+16;cv.width=Math.ceil(L.W*k);cv.height=Math.ceil(h*L.s*k);
   const x=cv.getContext('2d');x.setTransform(k*L.s,0,0,k*L.s,0,-top*k*L.s);x.clearRect(0,top,L.Wn,h);
   const t=L.t,Wn=L.Wn;
   // the panel surface under the glareshield: dark grey, light from above, a fine grain
-  const edge=()=>{x.beginPath();x.moveTo(-2,t+8);x.quadraticCurveTo(Wn/2,t-8,Wn+2,t+8);};
+  const edge=()=>{x.beginPath();if(L.p3){x.moveTo(-2,top);x.lineTo(Wn+2,top);}else{x.moveTo(-2,t+8);x.quadraticCurveTo(Wn/2,t-8,Wn+2,t+8);}};   // (2.18.1) the 3D panel: all of it, the glareshield is its own
   const bot=t+PNL_H+2;edge();x.lineTo(Wn+2,bot);x.lineTo(-2,bot);x.closePath();
   const g=x.createLinearGradient(0,t,0,bot);g.addColorStop(0,'#3a3c41');g.addColorStop(0.12,'#2f3135');g.addColorStop(1,'#222327');x.fillStyle=g;x.fill();
   {x.save();edge();x.lineTo(Wn+2,bot);x.lineTo(-2,bot);x.closePath();x.clip();let sd=7;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};
    for(let i=0;i<Wn*PNL_H/90;i++){const px=rnd()*Wn,py=t+rnd()*PNL_H,a=rnd();x.fillStyle=a<0.5?`rgba(255,255,255,${(a*0.05).toFixed(3)})`:`rgba(0,0,0,${((a-0.5)*0.12).toFixed(3)})`;x.fillRect(px,py,1.2,1.2);}x.restore();}
   // the glareshield: a padded coaming with a rounded lip, its stitching, and its shade on the panel
-  {const lip=x.createLinearGradient(0,t-9,0,t+16);lip.addColorStop(0,'#505358');lip.addColorStop(0.18,'#2a2c30');lip.addColorStop(0.6,'#16171a');lip.addColorStop(1,'rgba(22,23,26,0)');
+  if(L.p3){const sh=x.createLinearGradient(0,top,0,top+34);sh.addColorStop(0,'rgba(0,0,0,0.62)');sh.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=sh;x.fillRect(0,top,Wn,34);}   // the glareshield's shade
+  else{const lip=x.createLinearGradient(0,t-9,0,t+16);lip.addColorStop(0,'#505358');lip.addColorStop(0.18,'#2a2c30');lip.addColorStop(0.6,'#16171a');lip.addColorStop(1,'rgba(22,23,26,0)');
    x.save();edge();x.lineTo(Wn+2,t+26);x.lineTo(-2,t+26);x.closePath();x.clip();x.fillStyle=lip;x.fillRect(0,t-10,Wn,36);
    x.strokeStyle='rgba(255,255,255,0.07)';x.setLineDash([3,3]);x.lineWidth=0.8;x.beginPath();x.moveTo(-2,t+14);x.quadraticCurveTo(Wn/2,-2+t,Wn+2,t+14);x.stroke();x.setLineDash([]);x.restore();
    edge();x.strokeStyle='rgba(255,255,255,0.22)';x.lineWidth=1.4;x.stroke();}
@@ -173,7 +181,7 @@ function panelCpds(x,L){
 /* the whole panel; returns the layout, or null when it is not drawn. The trainer's screens are drawn
    by their own code inside the panel's scale (90_hud.js) */
 function panelDraw2D(x,W,Hh,k){
-  const a=panelVisible();HUD.panelA=a;if(a<0.02){HUD.panelTop=Hh;HUD.panelUp=0;PANEL.lay=null;return null;}
+  const a=panelVisible();HUD.panelA=a;if(a<0.02){HUD.panelTop=panel3dTop(Hh);HUD.panelA=HUD.panelTop<Hh?1:0;HUD.panelUp=0;PANEL.lay=null;return null;}
   const up=panelLift(W,Hh);HUD.panelUp=up;
   const L=panelLayout(W,Hh,up);PANEL.lay=L;HUD.panelTop=(L.t-8)*L.s;
   const cv=panelStatic(L,k);

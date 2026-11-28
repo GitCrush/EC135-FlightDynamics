@@ -36,9 +36,9 @@ You start as a *Beginner* in calm air, with every aid and the coach. The menu ch
 - **17 exercises:** cold start, autorotation, vortex ring, a rooftop pad, a confined area, a mountain top and more.
 - **Failures on demand:** one or both engines, the tail drive, hot and hung starts.
 - **A world some 14 km across:** mountains, a river, a town, forests whose trees are obstacles, wind that follows the terrain.
-- **The EC135 P2+ panel,** a cockpit frame as attitude reference, glances out of the doors, a look down through the chin windows.
+- **The EC135 P2+ panel,** flat or in a 3D cockpit, a cockpit frame as attitude reference, glances out of the doors, a look down through the chin windows, and extra windows with the view out of the doors for more screens.
 - **Sound synthesised from the model,** nothing recorded: rotor, Fenestron, turbines and gearbox.
-- **Mouse, keyboard, gamepad or joystick.** The menu learns your controller from one movement per axis or button.
+- **Mouse, keyboard, gamepad or joystick,** throttle and pedals too. Every controller keeps its own mapping, made from a template the first time it is seen and changed on the mapping screen from one movement per axis or button.
 
 **To learn from**
 
@@ -56,14 +56,15 @@ The simulator is the single file [`index.html`](index.html): no libraries, no as
 | | Mouse (captured) | Keyboard | Gamepad |
 |---|---|---|---|
 | Cyclic (stick) | movement | arrow keys | right stick |
-| Collective | wheel | `W` / `S` | left stick vertical, triggers |
-| Pedals | | `A` / `D` | left stick horizontal |
-| Trim | left click | `T` | `RB` |
-| Look around | hold right button | hold `C` | hold `LB` |
+| Collective | wheel | `W` / `S` | left stick up / down |
+| Pedals | | `A` / `D` | triggers (right minus left) |
+| Trim | left click | `T` | `A` |
+| Look around | hold right button | hold `C` | press the left stick, then the left stick looks |
+| Glance out of a door | | hold `Q` / `E` | `LB` / `RB` |
 
 `V` autopilot demonstration · `J` autopilot menu · `K` coach · `P` predicted path · `M` click to fly · `L` replay · `1` `2` `3` `4` views · `Space` pause · `R` repeat · `?` all keys
 
-The best upgrade is analog: a joystick with a throttle lever (from about 40 €) is closer to the aircraft than any key or mouse model. Everything else about flying it is in the **[flying manual](docs/MANUAL.md)**.
+Gamepad and joystick layouts are templates: *Menu › Controls › Controller mapping…* shows every control of every controller and assigns any function to any of them. The best upgrade is analog: a joystick with a throttle lever (from about 40 €) is closer to the aircraft than any key or mouse model. Everything else about flying it is in the **[flying manual](docs/MANUAL.md)**.
 
 ## What it cannot do
 

@@ -1,5 +1,35 @@
 # Changelog
 
+## 2.21.0 — 2026-11-28 · A mapping for every controller
+
+- **Every controller keeps its own mapping,** under the name the browser gives it. The first time a controller is seen it gets one from the template that fits it; changed on the mapping screen (*Menu › Controls › Controller mapping…*) it stays changed for that controller only. Unplug the gamepad, plug in a joystick: the joystick flies with its own mapping, and the gamepad's comes back with it.
+- **Templates instead of one fixed layout:** gamepad in the standard layout (Xbox, PlayStation, GameSir …), the forms Firefox and Linux report it in, joystick (stick, twist grip as pedals, throttle as collective), and empty. The GameSir G7 Pro is what the gamepad templates were measured on, not what they are for.
+- **A stick, a throttle and pedals in one mapping.** A binding names its controller as well as its place in the browser's list, so plugged in another order every control still finds its own. Pedals and throttles never take over: they are assigned beside the stick.
+- **Controller type** on the mapping screen: *gamepad* (thumb sticks: the cubic curve, the 0.1 s lag and the gentler rate of 2.20) or *joystick* (long travel: the power curve, the pedals as positions). The step-by-step setup asks for what the type has (a joystick: stick, throttle, pedals or twist grip).
+- The mapping screen lists every controller connected, each with its inputs, and the mappings kept in the browser (use, delete). A mapping saved before 2.21 goes to the first controller seen.
+- `test/handling.js`: the controller checks follow 2.18–2.20 (the pedals on an assigned axis, the curve on a thumb stick) and a new group checks the mappings per controller (templates, a joystick in place of the gamepad and back, pedals plugged in the other way round). `test/loadfull.js` stubs the timers the controller's notes use.
+
+## 2.20.0 — 2026-11-26 · Extra windows for the doors, a calmer thumb stick
+
+- **Extra windows** (*Menu › Display › Extra windows*): the view out of the left and the right door, each in a window of its own to drag onto another screen. They draw, they do not fly: this window sends them the aircraft's state every frame, and they carry it on by its velocity and rates between two messages. Aimed beside the main view; drag in one to aim it, the wheel sets its field of view, double-click for full screen. By default in light graphics at 30 frames a second, the panel in them four times a second. Keys and the controller work in them, a click into one does not pause.
+- **The cyclic on a thumb stick is gentler:** a cubic curve (half the stick 27 % instead of 42 %, the stop still all of it), a lag of 0.1 s so a flick of the thumb is not a step into the attitude loop, and in forward flight 24 °/s of pitch and 54 °/s of roll at the stop instead of 40 and 90. *Cyclic response* (gentle, normal, sharp) on the mapping screen. Measured: 60 % stick for half a second at 100 kt pitched 9.3°, now 3.4°.
+
+## 2.19.0 – 2.19.3 — 2026-11-26 · The controller mapping screen
+
+- **The mapping screen** (*Menu › Controls › Controller mapping…*, or `#controller` after the file's name): every function with what it is on, what it gives now, *Assign*, *Invert* and clear; what the aircraft gets (cyclic, the collective's rate, the pedals' yaw rate, the look); every raw axis and button with the function on it; a control on two functions shows red, a trigger that sends only on / off is named. The simulation pauses and the buttons do nothing while it is open. A step-by-step setup.
+- **The gamepad layout:** right stick cyclic, left stick up and down the collective, the triggers the pedals (right minus left), `A` trims, `LB` / `RB` glance left and right, a press on the left stick looks around with the left stick (a click: until the next click; held: while held) while the right stick flies on and the collective holds.
+- The 3D panel at 0.75 mm a pixel: the flight instruments the size of the real 3-inch ones, and all groups, the navigation display and the rotor state too, inside a 90° view.
+
+## 2.18.3 – 2.18.6 — 2026-11-25 · Gamepads as browsers report them
+
+- **The pedals on the triggers** as a yaw-rate demand like the pedal keys (squeezed half way 8 °/s, fully 25 °/s; the heading held when both are let go), and the collective on a thumb stick as a rate, squared (full stick 10 %/s up).
+- **The layouts browsers really report:** Firefox on Linux calls some controllers 'standard' and still passes the driver's 8 axes (right stick on 4 and 5, the triggers on 6 and 7 resting at −1 once touched); Linux without the standard layout (triggers on 2 and 5); found by the layout and corrected by which axes the thumb really moves. Triggers reported as 0 until first touched count once seen.
+- Glances on the controller's buttons, a learner for the triggers, a step-by-step setup.
+
+## 2.18.0 – 2.18.2 — 2026-11-25 · A 3D cockpit (trial)
+
+- **The 3D cockpit** (`5`, *Display*): the panel in the airframe from the right seat, a padded glareshield, the lower windscreen and the chin windows, its own wider field of view (90° across, at least 64° high). The flat panel's groups are drawn into the panel's face, a little darker at dusk with the screens still lit; its own light from the sky through the windows.
+
 ## 2.17.3 — 2026-11-04 · Chin windows: depth written only nearer
 
 - The README is short again: how to fly the simulator moved to docs/MANUAL.md, the model and its validation to docs/MODEL.md.

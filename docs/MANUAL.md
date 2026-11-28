@@ -36,11 +36,11 @@ Set it in the menu's *Aids* tab. The air is calm unless you choose a wind under 
 | | Mouse (captured) | Keyboard | Gamepad |
 |---|---|---|---|
 | Cyclic (stick) | movement, starts at neutral | arrow keys | right stick |
-| Collective | wheel | `W` / `S` | left stick vertical, triggers |
-| Pedals | (menu: left / right button) | `A` / `D` | left stick horizontal |
-| Trim (the attitude flown becomes the centre) | left click | `T` | `RB` |
-| Look around | hold right or middle button | hold `C` (the mouse turns the head) | hold `LB` (the right stick turns the head) |
-| Glance out of a door window | | hold `Q` / `E` (the mouse keeps flying) | |
+| Collective | wheel | `W` / `S` | left stick up / down (a rate) |
+| Pedals | (menu: left / right button) | `A` / `D` | triggers, right minus left (a yaw rate) |
+| Trim (the attitude flown becomes the centre) | left click | `T` | `A` |
+| Look around | hold right or middle button | hold `C` (the mouse turns the head) | press the left stick: the left stick turns the head, the right one flies on |
+| Glance out of a door window | | hold `Q` / `E` (the mouse keeps flying) | `LB` / `RB` |
 | Head tracking by webcam | | `Shift`+`Z` on / off, `Z` centres | |
 
 | Key | Action |
@@ -86,10 +86,12 @@ A key is on or off, a hand is not, so each keyboard control has a pilot model:
 
 ## Gamepad and joystick
 
-Real controls are analog, so a gamepad or joystick is the bigger step. The menu's gamepad panel (*Controls*) shows every axis and button live, learns each function from a single movement or press, and stores the mapping in the browser. Every axis has an *Invert* button.
+Real controls are analog, so a gamepad or joystick is the bigger step. The mapping screen (*Menu › Controls › Controller mapping…*, or `#controller` after the file's name) lists every controller connected with every axis and button live, assigns each function from a single movement or press (*Assign*), reverses an axis (*Invert*), and shows what the aircraft gets. *Set up step by step* asks for one control after the other.
 
-- **Buttons in the gamepad preset:** `RB` trims, `LB` held looks around, the D-pad beeps the trim, Start pauses, Back resets, Y the autopilot demonstration, X the hover assist, B the next view. In the joystick preset the trigger trims and the thumb button looks around.
-- **Stick curve.** Mild by default on the cyclic and pedals (half the stick gives 39 %), also linear and strong. The collective stays linear.
+- **A mapping per controller.** Every controller keeps its own, under the name the browser gives it: the first time it is seen from the template that fits it, changed from there for that controller only. A stick, a throttle and pedals share one mapping: assign the throttle's and the pedals' controls in the stick's. *Load template* starts a controller's mapping again.
+- **Templates:** gamepad in the standard layout (Xbox, PlayStation, GameSir …) and the forms Firefox and Linux report it in; joystick (stick, twist grip as pedals, throttle as collective); empty.
+- **The gamepad template:** right stick cyclic, left stick collective (a rate), the triggers the pedals (a yaw rate, the heading held when both are let go), `A` trims, `LB` / `RB` glance, a press on the left stick looks around with it, the D-pad beeps the trim, Start pauses, Back resets, Y the autopilot demonstration, X the hover assist, B the next view. The joystick template: the trigger trims, the thumb button looks around.
+- **Controller type:** *gamepad* (thumb sticks: a cubic curve, half the stick 27 %, a lag of 0.1 s, in forward flight 24 °/s of pitch and 54 °/s of roll at the stop with *Cyclic response* normal) or *joystick* (long travel: the curve as a power, mild 1.25, the pedals as positions). The collective stays linear on a lever.
 
 **The best upgrade is analog.** A joystick with a throttle lever (a HOTAS, from about 40 €) is closer to the aircraft than any key or mouse model: the throttle as the collective (a lever that stays where the hand leaves it, like the real one with its friction), the stick as the cyclic, the twist or rudder pedals as the pedals.
 
@@ -198,6 +200,10 @@ Looking around shows the view without the panel.
 - **The cockpit frame:** thin lines of the windscreen's centre post, the pillars, the roof bow and the doors stand in the view as the attitude reference, the horizon against them.
 - **Glances** out of the left and right door window at the ground beside the skid (`Q`, `E` held), while the mouse keeps flying.
 - **Head tracking by webcam** (`Shift`+`Z`, menu: *Display*): the head turns, the view turns with it, both hands stay on the controls. The camera picture never leaves the browser. MediaPipe's face detector (about 10 MB from jsDelivr on the first start) finds the face 20 times a second on the processor. It works on the live page and in the downloaded file opened directly; a page embedded in another site's frame gets no camera.
+
+**3D cockpit** (`5`, menu: *Display*, trial): the panel in the airframe, the glareshield, the lower windscreen and the chin windows, with a wider view of its own; `5` again for the flat panel.
+
+**Extra windows** (menu: *Display*, *Extra windows*): the view out of the left or the right door in a window of its own, for a screen beside this one (drag it there; double-click for full screen). It sits beside the main view; drag in it to aim it, the wheel sets its field of view, a bar at the top (when the mouse moves) switches the cockpit frame and the graphics. It draws what this window flies; each one draws the scene again, by default in light graphics at 30 frames a second. Keys and the controller work in it, a click into it does not pause.
 
 **Approach view** (`4`). The gaze lowers 15° towards the landing spot, the panel rises to where it hangs in the airframe, and under it the two chin windows show the ground right in front of and under the skids. The horizon stays at the top of the view. The menu's *chin windows* (*Display*) can switch the windows off.
 
