@@ -292,7 +292,7 @@ function predGL(){
 
 /* ---- in the HUD (2D): the labels the view needs ---- */
 function predLabel(x,X,Y,text,col,al){x.save();x.globalAlpha=al===undefined?1:al;x.font='bold 12px "Arial Narrow",sans-serif';const w=x.measureText(text).width+10;
-  x.fillStyle='rgba(13,12,10,0.72)';x.fillRect(X-w/2,Y-9,w,18);x.fillStyle=col||'#fff';x.textAlign='center';x.textBaseline='middle';x.fillText(text,X,Y);x.restore();}
+  x.fillStyle='rgba(8,14,22,0.72)';x.fillRect(X-w/2,Y-9,w,18);x.fillStyle=col||'#fff';x.textAlign='center';x.textBaseline='middle';x.fillText(text,X,Y);x.restore();}
 function predDraw3D(x){
   const ev={touch:PD.touch,crash:PD.crash},T=PD.T;
   const vis=p=>p&&p[0]>-40&&p[0]<R3.w+40&&p[1]>-20&&p[1]<R3.h+20;
@@ -367,10 +367,10 @@ function predDrawPlan(x,cx,cy,R){
   const f=scopeFront(),life=scopeLife(),Rmax=(R+8)*1.42,rho=f*Rmax;
   const psi=S.eul[2],c=Math.cos(psi),s=Math.sin(psi),k=R/cur.sc;
   const rel=(n,e)=>{const dn=n-S.pos[0],de=e-S.pos[1];return [dn*c+de*s,-dn*s+de*c];},X=r=>cx+r[1]*k,Y=r=>cy-r[0]*k;
-  x.save();x.fillStyle='rgba(13,12,10,0.62)';x.fillRect(cx-R-8,cy-R-8,2*R+16,2*R+16);
+  x.save();x.fillStyle='rgba(8,14,22,0.62)';x.fillRect(cx-R-8,cy-R-8,2*R+16,2*R+16);
   x.beginPath();x.rect(cx-R-8,cy-R-8,2*R+16,2*R+16);x.clip();
-  x.strokeStyle='rgba(138,130,116,0.5)';x.lineWidth=1;x.beginPath();x.arc(cx,cy,R/2,0,7);x.moveTo(cx+R,cy);x.arc(cx,cy,R,0,7);x.moveTo(cx-R,cy);x.lineTo(cx+R,cy);x.moveTo(cx,cy-R);x.lineTo(cx,cy+R);x.stroke();
-  x.fillStyle='rgba(138,130,116,0.9)';x.font='11px "Arial Narrow",sans-serif';x.textAlign='left';x.textBaseline='alphabetic';x.fillText(cur.sc>=1000?`${cur.sc/1000} km`:`${cur.sc} m`,cx+4,cy-R+11);
+  x.strokeStyle='rgba(139,154,169,0.5)';x.lineWidth=1;x.beginPath();x.arc(cx,cy,R/2,0,7);x.moveTo(cx+R,cy);x.arc(cx,cy,R,0,7);x.moveTo(cx-R,cy);x.lineTo(cx+R,cy);x.moveTo(cx,cy-R);x.lineTo(cx,cy+R);x.stroke();
+  x.fillStyle='rgba(139,154,169,0.9)';x.font='11px "Arial Narrow",sans-serif';x.textAlign='left';x.textBaseline='alphabetic';x.fillText(cur.sc>=1000?`${cur.sc/1000} km`:`${cur.sc} m`,cx+4,cy-R+11);
   // the track flown so far, and the hover spot: as they are
   if(PRED.past.length>1){x.strokeStyle='rgba(200,192,176,0.5)';x.lineWidth=1.5;x.setLineDash([2,3]);x.beginPath();PRED.past.forEach((q,i)=>{const r=rel(q.n,q.e);if(i)x.lineTo(X(r),Y(r));else x.moveTo(X(r),Y(r));});x.lineTo(cx,cy);x.stroke();x.setLineDash([]);}
   if(AFCS.hov){const r=rel(AFCS.spotN,AFCS.spotE),px=clamp(X(r),cx-R,cx+R),py=clamp(Y(r),cy-R,cy+R),act=AFCS_UI.act.lon||AFCS_UI.act.lat,pulse=0.55+0.45*Math.sin(S.t*7);
@@ -386,7 +386,7 @@ function predDrawPlan(x,cx,cy,R){
   if(GUIDE.on)guideDrawPlan(x,X(rel(GUIDE.n,GUIDE.e)),Y(rel(GUIDE.n,GUIDE.e)),cx,cy,R);   // click to fly (92_coach.js): the target, live, over the ping
   // the aircraft: nose up
   x.fillStyle=HUD_COL.amber;x.beginPath();x.moveTo(cx,cy-8);x.lineTo(cx-5,cy+6);x.lineTo(cx,cy+3);x.lineTo(cx+5,cy+6);x.closePath();x.fill();
-  x.fillStyle='rgba(138,130,116,0.95)';x.font='11px "Arial Narrow",sans-serif';x.textAlign='left';
+  x.fillStyle='rgba(139,154,169,0.95)';x.font='11px "Arial Narrow",sans-serif';x.textAlign='left';
   x.fillText(PRED.res?`next ${Math.round(cur.T)} s${cfg.predictT==='auto'||cfg.predictT===undefined?'':' (set)'}`:'predicting…',cx-R-4,cy+R+3);
   x.restore();}
 /* ---- the height profile: the same seconds from left to right. Near the ground (below ~150 ft) the
@@ -406,14 +406,14 @@ function profContent(x,sn,L,Rr,top,bot,T,al){const m=profMap(sn,top,bot),age=S.t
   x.restore();}
 function predDrawProfile(x,x0,y0,w,h){
   const cur=SCOPE.cur,prev=SCOPE.prev;if(!cur)return;
-  x.save();x.fillStyle='rgba(13,12,10,0.62)';x.fillRect(x0,y0,w,h);
+  x.save();x.fillStyle='rgba(8,14,22,0.62)';x.fillRect(x0,y0,w,h);
   const T=Math.max(1,cur.T),L=x0+8,Rr=x0+w-8,top=y0+18,bot=y0+h-18,X=t=>L+(Rr-L)*clamp(t/T,0,1),f=scopeFront(),life=scopeLife(),xs=L+(Rr-L)*f,m=profMap(cur,top,bot);
-  x.fillStyle='rgba(138,130,116,0.95)';x.font='11px "Arial Narrow",sans-serif';x.textAlign='left';x.textBaseline='alphabetic';x.fillText('height',x0+5,y0+12);
+  x.fillStyle='rgba(139,154,169,0.95)';x.font='11px "Arial Narrow",sans-serif';x.textAlign='left';x.textBaseline='alphabetic';x.fillText('height',x0+5,y0+12);
   if(cur.prof.near){x.strokeStyle='rgba(150,120,80,0.9)';x.lineWidth=2;x.beginPath();x.moveTo(L,bot);x.lineTo(Rr,bot);x.stroke();}
-  else{x.strokeStyle='rgba(138,130,116,0.5)';x.lineWidth=1;x.beginPath();x.moveTo(L,(top+bot)/2);x.lineTo(Rr,(top+bot)/2);x.stroke();}
+  else{x.strokeStyle='rgba(139,154,169,0.5)';x.lineWidth=1;x.beginPath();x.moveTo(L,(top+bot)/2);x.lineTo(Rr,(top+bot)/2);x.stroke();}
   x.textAlign='right';x.fillText(m.label,x0+w-5,y0+12);
   // time marks
-  x.strokeStyle='rgba(138,130,116,0.6)';x.lineWidth=1;const step=T>12?5:1;x.beginPath();for(let t=step;t<=T+1e-6;t+=step){x.moveTo(X(t),bot+2);x.lineTo(X(t),bot+(t%5===0?7:5));}x.stroke();
+  x.strokeStyle='rgba(139,154,169,0.6)';x.lineWidth=1;const step=T>12?5:1;x.beginPath();for(let t=step;t<=T+1e-6;t+=step){x.moveTo(X(t),bot+2);x.lineTo(X(t),bot+(t%5===0?7:5));}x.stroke();
   x.textAlign='center';x.fillText(`${Math.round(T)} s`,X(T)-4,y0+h-3);x.textAlign='left';x.fillText('now',L-3,y0+h-3);
   if(m.tgt!==null){const ty=m.Y(m.tgt);x.strokeStyle=AFC_COL.alt;x.lineWidth=1.5;x.setLineDash([5,4]);x.beginPath();x.moveTo(L,ty);x.lineTo(Rr,ty);x.stroke();x.setLineDash([]);}
   // the trace: right of the ping's front the last one, left of it the new one
@@ -428,6 +428,6 @@ function predDrawProfile(x,x0,y0,w,h){
    ±50 ft in the hover, ±500 ft above 40 kt */
 function predDrawHeightBar(x,cx,cy,R){const T=PD.T,q=T>0?dispAt(T-0.01):null;if(!q)return;
   const dh=(S.pos[2]-q.d)/FT,span=S.ias>40*KT?500:50,hx=cx+R+3,hh=R*0.9,yy=cy-clamp(dh/span,-1,1)*hh;x.save();
-  x.strokeStyle='rgba(138,130,116,0.6)';x.lineWidth=1;x.beginPath();x.moveTo(hx,cy-hh);x.lineTo(hx,cy+hh);x.moveTo(hx-3,cy);x.lineTo(hx+3,cy);x.stroke();
+  x.strokeStyle='rgba(139,154,169,0.6)';x.lineWidth=1;x.beginPath();x.moveTo(hx,cy-hh);x.lineTo(hx,cy+hh);x.moveTo(hx-3,cy);x.lineTo(hx+3,cy);x.stroke();
   x.strokeStyle='#fff';x.lineWidth=3;x.beginPath();x.moveTo(hx,cy);x.lineTo(hx,yy);x.stroke();
   x.fillStyle='#fff';x.font='10px "Arial Narrow",sans-serif';x.textAlign='right';x.fillText(`${dh>=0?'+':''}${Math.round(dh)} ft`,hx-3,cy+R+3);x.restore();}

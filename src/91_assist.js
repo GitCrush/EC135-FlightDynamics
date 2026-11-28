@@ -108,12 +108,12 @@ function afcsDraw(x){
   x.save();x.textBaseline='middle';
   /* the mode strip, top left under the Autopilot tab: what exists, what is on, and the last change */
   {const f=S.ias>40*KT,modes=['alt','vs','hdg',f?'ias':'hov'];let px=8;const py=44;
-   x.font='bold 12px "Arial Narrow",sans-serif';
+   x.font='bold 12px B612,"Arial Narrow",sans-serif';
    for(const m of modes){const on=!!AFCS[m],label=AFC_NAME[m]+(on?' '+afcsTargetText(m):''),w=Math.ceil(x.measureText(label).width)+16;
-     x.fillStyle=on?'rgba(13,12,10,0.85)':'rgba(13,12,10,0.70)';x.fillRect(px,py,w,22);x.strokeStyle=on?AFC_COL[m]:'rgba(160,152,138,0.7)';x.lineWidth=on?2:1;x.strokeRect(px+0.5,py+0.5,w-1,21);
-     x.fillStyle=on?AFC_COL[m]:'rgba(200,192,178,0.9)';x.textAlign='left';x.fillText(label,px+8,py+11.5);px+=w+4;}
-   if(!any){x.font='12px "Arial Narrow",sans-serif';const hint='U ALT · I '+(f?'IAS':'HOV')+' · O HDG · J menu',hw=x.measureText(hint).width;if(px+hw+12<W/2-176){x.fillStyle='rgba(13,12,10,0.70)';x.fillRect(px,py,hw+12,22);x.fillStyle='rgba(200,192,178,0.95)';x.fillText(hint,px+6,py+11.5);}}   // (2.14) not under the heading tape in a narrow window
-   const n=AFCS_UI.note;if(n&&S.t-n.t<4&&S.t>=n.t){x.globalAlpha=Math.min(1,(4-(S.t-n.t))/1);x.font='bold 13px "Arial Narrow",sans-serif';const w=x.measureText(n.text).width;x.fillStyle='rgba(13,12,10,0.75)';x.fillRect(8,py+26,w+16,20);x.fillStyle=n.col;x.textAlign='left';x.fillText(n.text,16,py+36);x.globalAlpha=1;}}
+     x.fillStyle=on?'rgba(8,14,22,0.88)':'rgba(8,14,22,0.70)';hudRR(x,px+0.5,py+0.5,w-1,21,6);x.fill();x.strokeStyle=on?AFC_COL[m]:'rgba(139,154,169,0.55)';x.lineWidth=on?2:1;x.stroke();
+     x.fillStyle=on?AFC_COL[m]:'rgba(200,212,222,0.9)';x.textAlign='left';x.fillText(label,px+8,py+11.5);px+=w+4;}
+   if(!any){x.font='12px B612,"Arial Narrow",sans-serif';const hint='U ALT · I '+(f?'IAS':'HOV')+' · O HDG · J menu',hw=x.measureText(hint).width;if(px+hw+12<W/2-176){x.fillStyle='rgba(8,14,22,0.70)';hudRR(x,px,py,hw+12,22,6);x.fill();x.fillStyle='rgba(200,212,222,0.9)';x.fillText(hint,px+6,py+11.5);}}   // (2.14) not under the heading tape in a narrow window
+   const n=AFCS_UI.note;if(n&&S.t-n.t<4&&S.t>=n.t){x.globalAlpha=Math.min(1,(4-(S.t-n.t))/1);x.font='bold 13px B612,"Arial Narrow",sans-serif';const w=x.measureText(n.text).width;x.fillStyle='rgba(8,14,22,0.78)';hudRR(x,8,py+26,w+16,20,6);x.fill();x.fillStyle=n.col;x.textAlign='left';x.fillText(n.text,16,py+36);x.globalAlpha=1;}}
   if(!any){x.restore();return;}
   const glow=(m,ch)=>AFCS_UI.act[ch]&&AFCS[m];
   /* targets and deviations, each on its instrument */
@@ -183,12 +183,12 @@ function afcsDrawLanes(x){
   if(y0+lanes.length*LH>Hh-160&&Hh<560)return;   // no room in a very small window
   x.save();x.textBaseline='middle';
   lanes.forEach((L,i)=>{const y=y0+i*LH,col=AFC_COL[L.m],act=L.ctl.some(c=>c.ch==='stick'?(AFCS_UI.act.lon||AFCS_UI.act.lat):AFCS_UI.act[c.ch]);
-    x.fillStyle='rgba(13,12,10,0.66)';x.fillRect(x0,y,pw,LH-6);x.strokeStyle=col;x.lineWidth=act?2.5:1;x.globalAlpha=act?pulse:0.6;x.strokeRect(x0+0.5,y+0.5,pw-1,LH-7);x.globalAlpha=1;
+    x.fillStyle='rgba(8,14,22,0.7)';hudRR(x,x0+0.5,y+0.5,pw-1,LH-7,8);x.fill();x.strokeStyle=col;x.lineWidth=act?2.5:1;x.globalAlpha=act?pulse:0.6;x.stroke();x.globalAlpha=1;
     x.fillStyle=col;x.font='bold 13px "Arial Narrow",sans-serif';x.textAlign='left';x.fillText(AFC_NAME[L.m],x0+6,y+11);
-    x.fillStyle='rgba(232,226,214,0.75)';x.font='10px "Arial Narrow",sans-serif';x.fillText('off target',x0+6,y+25);x.fillText(L.dev.sc,x0+6,y+37);
+    x.fillStyle='rgba(200,212,222,0.75)';x.font='10px "Arial Narrow",sans-serif';x.fillText('off target',x0+6,y+25);x.fillText(L.dev.sc,x0+6,y+37);
     // the deviation gauge
     afcsGauge(x,L.dev.k,x0+52,y+6,52,48,L.dev.v,L.dev.g,null,col);
-    x.fillStyle='#e8e2d6';x.font='bold 11px "Arial Narrow",sans-serif';x.textAlign='center';x.fillText(L.dev.txt,x0+78,y+61);
+    x.fillStyle='#e6edf3';x.font='bold 11px "Arial Narrow",sans-serif';x.textAlign='center';x.fillText(L.dev.txt,x0+78,y+61);
     // cause → correction
     x.strokeStyle=x.fillStyle=col;x.lineWidth=act?3:1.5;x.globalAlpha=act?pulse:0.5;x.beginPath();x.moveTo(x0+110,y+30);x.lineTo(x0+124,y+30);x.stroke();x.beginPath();x.moveTo(x0+129,y+30);x.lineTo(x0+122,y+25);x.lineTo(x0+122,y+35);x.fill();x.globalAlpha=1;
     // the correction gauges
@@ -197,7 +197,7 @@ function afcsDrawLanes(x){
       const val=c.ch==='stick'?[(IN.lon-b.lon)/c.span,(IN.lat-b.lat)/c.span]:(IN[key]-b[key])/c.span;
       const trail=tr.map(q=>c.ch==='stick'?[(q.lon-b.lon)/c.span,(q.lat-b.lat)/c.span]:(q[key]-b[key])/c.span);
       afcsGauge(x,c.k,gx,y+6,gw,48,val,null,trail,col);
-      x.fillStyle='rgba(232,226,214,0.75)';x.font='10px "Arial Narrow",sans-serif';x.textAlign='center';x.fillText(c.name,gx+gw/2,y+61);});
+      x.fillStyle='rgba(200,212,222,0.75)';x.font='10px "Arial Narrow",sans-serif';x.textAlign='center';x.fillText(c.name,gx+gw/2,y+61);});
   });
   x.restore();}
 function fmtS(v){const a=Math.abs(v),r=a<10?a.toFixed(1):a.toFixed(0);return (v>0.05?'+':v<-0.05?'−':'')+r;}

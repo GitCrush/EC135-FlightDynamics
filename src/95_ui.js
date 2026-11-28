@@ -23,7 +23,7 @@ function refreshTexts(){
   const ex=document.getElementById('exercise');if(ex)for(const op of ex.options)op.textContent=EXERCISES[op.value].name;
   const ts=document.getElementById('tutorSel');if(ts)LESSONS.forEach((L,i)=>{ts.options[i].textContent=(i+1)+' · '+L.title;});
   const b=document.getElementById('brief');if(b&&EXERCISES[UI.ex])b.textContent=EXERCISES[UI.ex].brief;
-  const k=document.getElementById('keys');if(k)k.innerHTML='<kbd>?</kbd> all keys · <kbd>Esc</kbd> the menu';
+  const k=document.getElementById('keys');if(k)k.innerHTML='<kbd>?</kbd> all keys <kbd>Esc</kbd> the menu';
 }
 /* (2.17.1) The menu: six tabs of cards (until 2.17.0 one long setup drawer and a side panel that held
    everything). Each card is [title, rows] or [title, rows, 'wide']; a row is [key, label, type, …] as before,
@@ -127,7 +127,7 @@ const MENU_BLOCK={
   lessons:'<label class="row"><span>Lesson</span><select id="tutorSel"></select></label><div class="btns"><button id="tutorStart">Start lesson</button><button id="tutorStop">Stop</button></div><div class="note">The tutor hands the controls over one at a time. <kbd>N</kbd> next step · <kbd>B</kbd> back · <kbd>Shift+Q</kbd> ends the lesson.</div>',
   starts:'<div class="btns"><button id="rCold">Cold: engines off</button><button id="rPad">On the pad</button><button id="rHover">Hover</button><button id="rHigh">1000 ft</button><button id="rCruise">Cruise</button></div><div class="note">A fresh, trimmed start in calm air or the wind set under Weather; <kbd>R</kbd> repeats the last one.</div>',
   failures:'<div class="btns"><button id="eFail">One engine <kbd>G</kbd></button><button id="eBoth">Both engines</button><button id="eTail" title="Tail drive failure: the Fenestron stops giving thrust">Tail drive</button><button id="eRestore">Restore</button></div><div class="note">The engines by hand: <kbd>Shift+E</kbd> the start sequence, <kbd>Shift+1</kbd> <kbd>Shift+2</kbd> a main switch, <kbd>Shift+B</kbd> the rotor brake.</div>',
-  data:'<canvas id="chart" width="420" height="80" style="width:100%;height:80px;display:block;background:#0d0c0a"></canvas><div class="btns"><button id="replay">Replay <kbd>L</kbd></button><button id="csv">Export CSV <kbd>X</kbd></button></div><div class="note">The last 20 s: rotor speed, FLI, vertical speed and the rotor limits met.</div>',
+  data:'<canvas id="chart" width="420" height="80" style="width:100%;height:80px;display:block;background:#0f1722;border-radius:6px"></canvas><div class="btns"><button id="replay">Replay <kbd>L</kbd></button><button id="csv">Export CSV <kbd>X</kbd></button></div><div class="note">The last 20 s: rotor speed, FLI, vertical speed and the rotor limits met.</div>',
   glinfo:'<div id="gl" class="data note" style="white-space:normal"></div>',
 };
 function menuLabel(sp,label){const m=label.match(/^(.*\S)\s{2,}(\S.*)$/);sp.textContent=m?m[1]:label;if(m)for(const k of m[2].split(/\s+/)){const kb=document.createElement('kbd');kb.textContent=k;sp.appendChild(kb);}}
@@ -154,7 +154,7 @@ function buildSetup(){
           card.appendChild(d);d.querySelector('#htRun').onclick=e=>{e.preventDefault();e.target.blur();if(HT.on)htStop();else htStart();};
           d.querySelector('#htCentre').onclick=e=>{e.preventDefault();e.target.blur();htCentre();};continue;}
         if(type==='perf'){const d=document.createElement('div');   // (2.12.3) the performance test
-          d.innerHTML='<div class="btns"><button id="perfRun" title="Measures the view here, eight ways, 2.5 s each; hands off meanwhile">Performance test (here, 25 s)</button><button id="perfCopy">Copy the result</button></div><textarea id="perfOut" readonly rows="3" style="width:100%;margin-top:6px;font:10px/1.35 ui-monospace,monospace;background:#0d0c0a;color:var(--ink);border:1px solid #2e2924;resize:vertical"></textarea>';
+          d.innerHTML='<div class="btns"><button id="perfRun" title="Measures the view here, eight ways, 2.5 s each; hands off meanwhile">Performance test (here, 25 s)</button><button id="perfCopy">Copy the result</button></div><textarea id="perfOut" readonly rows="3" style="width:100%;margin-top:6px;font:10px/1.35 ui-monospace,monospace;background:#0f1722;color:var(--ink);border:1px solid #2a3b4e;border-radius:6px;resize:vertical"></textarea>';
           card.appendChild(d);d.querySelector('#perfRun').onclick=e=>{e.preventDefault();e.target.blur();perfStart();};
           d.querySelector('#perfCopy').onclick=e=>{e.preventDefault();const t=document.getElementById('perfOut');t.select();let ok=false;try{ok=document.execCommand('copy');}catch(_){}if(!ok&&navigator.clipboard)navigator.clipboard.writeText(t.value).catch(()=>{});e.target.blur();};continue;}
         const row=document.createElement('label');row.className='row';const sp=document.createElement('span');menuLabel(sp,label);row.appendChild(sp);
@@ -172,7 +172,7 @@ function buildSetup(){
   const ex=document.getElementById('exercise');ex.innerHTML='';for(const k in EXERCISES){const op=document.createElement('option');op.value=k;op.textContent=EXERCISES[k].name;ex.appendChild(op);}
   ex.onchange=()=>{startExercise(ex.value);ex.blur();};
 }
-function menuTabSet(id){UI.menuTab=id;document.querySelectorAll('#menuTabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===id));document.querySelectorAll('#menuBody .mtab').forEach(t=>t.classList.toggle('on',t.dataset.tab===id));
+function menuTabSet(id){UI.menuTab=id;{const m=MENU.find(x=>x[0]===id),h=document.getElementById('menuTitle');if(m&&h)h.textContent=m[1];}/* (2.22.0) the page's name on the screen */document.querySelectorAll('#menuTabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===id));document.querySelectorAll('#menuBody .mtab').forEach(t=>t.classList.toggle('on',t.dataset.tab===id));
   const b=document.getElementById('menuBody');if(b)b.scrollTop=0;try{localStorage.setItem('ec135fd.menuTab',id);}catch(e){}}
 /* open and close; the flight pauses while the menu is open (and goes on if it was not paused before) */
 function menuShow(on,tab){const m=document.getElementById('menu');if(!m)return;on=!!on;
@@ -312,10 +312,10 @@ function scoreUpdate(dtF){
 /* Strip chart of the 20 s log: the logger of the rally sim, for the rotor. */
 function chartDraw(){
   const c=document.getElementById('chart');if(!c)return;const x=c.getContext('2d');const W=c.width,Hh=c.height;
-  x.fillStyle='#0d0c0a';x.fillRect(0,0,W,Hh);const L=S.log;if(L.length<2)return;
+  x.fillStyle='#0f1722';x.fillRect(0,0,W,Hh);const L=S.log;if(L.length<2)return;
   const n=L.length,t0=L[0].t,t1=L[n-1].t,dtT=Math.max(t1-t0,1);
-  const trace=(key,lo,hi,col,label,dy)=>{x.strokeStyle=col;x.lineWidth=1.2;x.beginPath();for(let i=0;i<n;i++){const px=(L[i].t-t0)/dtT*W,py=Hh-(clamp(L[i][key],lo,hi)-lo)/(hi-lo)*(Hh-14)-2;if(i)x.lineTo(px,py);else x.moveTo(px,py);}x.stroke();x.fillStyle=col;x.font='10px Arial Narrow,sans-serif';x.fillText(label,4,dy);};
-  trace('nr',88,112,'#e8e2d6','NR 88-112',10);trace('fli',0,12.5,'#ffb300','FLI 0-12.5',20);trace('vs',-2000,2000,'#6fd3e0','V/S ±2000',30);trace('vrs',0,1,'#ff3b1f','VRS',40);trace('stall',0,1,'#ff8a3b','stall',50);
+  const trace=(key,lo,hi,col,label,dy)=>{x.strokeStyle=col;x.lineWidth=1.2;x.beginPath();for(let i=0;i<n;i++){const px=(L[i].t-t0)/dtT*W,py=Hh-(clamp(L[i][key],lo,hi)-lo)/(hi-lo)*(Hh-14)-2;if(i)x.lineTo(px,py);else x.moveTo(px,py);}x.stroke();x.fillStyle=col;x.font='10px B612,"Arial Narrow",sans-serif';x.fillText(label,4,dy);};
+  trace('nr',88,112,'#e6edf3','NR 88-112',10);trace('fli',0,12.5,'#ffb020','FLI 0-12.5',20);trace('vs',-2000,2000,'#3fd0e8','V/S ±2000',30);trace('vrs',0,1,'#ff4b3e','VRS',40);trace('stall',0,1,'#ff8a3b','stall',50);
   if(S.incident&&S.incident.t>=t0){const px=(S.incident.t-t0)/dtT*W;x.strokeStyle='#ff3b1f';x.setLineDash([3,3]);x.beginPath();x.moveTo(px,0);x.lineTo(px,Hh);x.stroke();x.setLineDash([]);}
   if(S.logFreeze>0){x.fillStyle='#ffb300';x.fillText('frozen for review',W-88,10);}
   if(REPLAY.on){const px=(REPLAY.log[REPLAY.i].t-t0)/dtT*W;x.strokeStyle='#ffb300';x.beginPath();x.moveTo(px,0);x.lineTo(px,Hh);x.stroke();}
@@ -445,7 +445,7 @@ function pcUpdate(force){const now=performance.now();if(!force&&now-PC.lastT<33)
   {const s=pcEl('pcPreset');if(s&&document.activeElement!==s&&PAD_PRESETS[DEV.padMap])s.value=DEV.padMap;}}
 // the cyclic's square, the collective's and the pedals' bars, as the aircraft gets them
 function pcDraw(G,o){const cv=pcEl('pcCv');if(!cv)return;const x=cv.getContext('2d'),W=cv.width,H=cv.height;x.clearRect(0,0,W,H);
-  const ink='#e8e2d6',mute='#8a8274',amb='#ffb300',ok='#7ad36f',grid='#2e2924';x.font='600 22px "Arial Narrow",sans-serif';x.textAlign='center';x.textBaseline='alphabetic';
+  const ink='#e6edf3',mute='#8b9aa9',amb='#ffb020',ok='#5be37d',grid='#22303f';x.font='700 22px B612,"Arial Narrow",sans-serif';x.textAlign='center';x.textBaseline='alphabetic';
   // cyclic
   const cx=170,cy=H/2+6,R=110;x.strokeStyle=grid;x.lineWidth=2;x.strokeRect(cx-R,cy-R,2*R,2*R);x.beginPath();x.moveTo(cx-R,cy);x.lineTo(cx+R,cy);x.moveTo(cx,cy-R);x.lineTo(cx,cy+R);x.stroke();
   x.fillStyle=mute;x.fillText('CYCLIC',cx,cy-R-10);x.fillStyle=DEV.look.on&&DEV.look.pad?mute:ok;x.beginPath();x.arc(cx+G.lat*R,cy-G.lon*R,13,0,7);x.fill();
@@ -470,7 +470,7 @@ function padPanelBuild(root){
   {const row=document.createElement('div');row.className='row';const ob=document.createElement('button');ob.textContent='Controller mapping…';ob.title='Every function, what it is on, what the aircraft gets (also: #controller after the file name)';ob.style.cssText='border-color:var(--amber);color:var(--amber)';ob.onclick=()=>{ob.blur();pcOpen(true);};row.appendChild(ob);root.appendChild(row);}   // (2.19.0)
   {const row=document.createElement('div');row.className='row';const wb=document.createElement('button');wb.id='padWiz';wb.textContent='Set up step by step';wb.title='Right stick, collective, the two triggers, trim and look, one after the other';
    wb.onclick=()=>{if(PAD.wiz){PAD.wiz=null;PAD.learn=PAD.learnT=PAD.learnB=null;}else padWizStart();wb.blur();};row.appendChild(wb);const lv=document.createElement('span');lv.id='padLive';lv.style.cssText='flex:1;text-align:right;font-variant-numeric:tabular-nums';row.appendChild(lv);root.appendChild(row);}   // (2.18.3)
-  const cv=document.createElement('canvas');cv.id='padCanvas';cv.width=262;cv.height=110;cv.style.cssText='width:100%;height:110px;background:#0d0c0a;display:block;margin:4px 0';root.appendChild(cv);
+  const cv=document.createElement('canvas');cv.id='padCanvas';cv.width=262;cv.height=110;cv.style.cssText='width:100%;height:110px;background:#0f1722;border-radius:6px;display:block;margin:4px 0';root.appendChild(cv);
   for(const [f] of PAD_FN){const row=document.createElement('div');row.className='row';row.innerHTML=`<span id="padLbl_${f}"></span><b id="padMap_${f}" style="width:auto;flex:1;text-align:left;color:var(--ink)"></b>`;
     const b=document.createElement('button');b.id='padLearn_'+f;b.onclick=()=>{padLearnStart(f);b.blur();};row.appendChild(b);
     const iv=document.createElement('button');iv.id='padInv_'+f;iv.textContent='Invert';iv.title='Reverse this axis';iv.onclick=()=>{const m=PAD.map[f];if(m){m.inv=!m.inv;padEdited();uiSync();}iv.blur();};row.appendChild(iv);
@@ -495,7 +495,7 @@ function padPanelUpdate(){
     :PAD.learnT?(`Now squeeze the trigger for the ${PAD.learnT.f==='pedR'?'right':'left'} pedal …`)
     :PAD.learnB?(`Now press the button for “${PAD_BTN.find(x=>x[0]===PAD.learnB.f)[1]}” …`)
     :pads.map(p=>`${p.index}: ${p.id.slice(0,38)} (${p.mapping||'raw'})`).join(' · ');
-  const cv=el('padCanvas');if(cv)cv.style.display=pads.length?'block':'none';if(cv&&pads.length){const x=cv.getContext('2d');x.fillStyle='#0d0c0a';x.fillRect(0,0,cv.width,cv.height);x.font='10px Arial Narrow,sans-serif';let y=4;
+  const cv=el('padCanvas');if(cv)cv.style.display=pads.length?'block':'none';if(cv&&pads.length){const x=cv.getContext('2d');x.fillStyle='#0f1722';x.fillRect(0,0,cv.width,cv.height);x.font='10px Arial Narrow,sans-serif';let y=4;
     const used={};for(const [f] of PAD_FN){const m=PAD.map[f];if(m)used[m.d+':'+m.a]=f;}
     for(const p of pads){for(let a=0;a<p.axes.length&&y<cv.height-14;a++){const v=p.axes[a],k=p.index+':'+a;x.fillStyle='#8a8274';x.fillText(`${p.index}:${a}`,2,y+8);
         x.fillStyle='#2a2620';x.fillRect(30,y+1,170,8);x.fillStyle=used[k]?'#49e36b':'#6fd3e0';const c=115;x.fillRect(Math.min(c,c+v*85),y+1,Math.abs(v*85),8);x.fillStyle='#e8e2d6';x.fillRect(c,y,1,10);
@@ -692,10 +692,10 @@ function viewLoop(now){
 function viewOverlay(t,m){const c=HUD.c,x=HUD.x;if(!c||!x)return;const W=c.clientWidth|0,Hh=c.clientHeight|0,r=Math.min(2,devicePixelRatio||1);
   if(c.width!==Math.round(W*r)||c.height!==Math.round(Hh*r)){c.width=Math.round(W*r);c.height=Math.round(Hh*r);}
   x.setTransform(r,0,0,r,0,0);x.clearRect(0,0,W,Hh);
-  if(!m){x.fillStyle='#0d0c0a';x.fillRect(0,0,W,Hh);}
-  if(!t)return;x.font='14px "Arial Narrow",sans-serif';x.textAlign='center';const w=x.measureText(t).width+28;
-  x.fillStyle='rgba(13,12,10,0.82)';x.fillRect(W/2-w/2,Hh/2-34,w,46);x.fillStyle='#ffb300';x.fillText(t,W/2,Hh/2-14);
-  x.fillStyle='#8a8274';x.font='11px "Arial Narrow",sans-serif';x.fillText(window.opener?'it feeds this window while it flies':'open it from the main window: Menu › Display › Extra windows',W/2,Hh/2+3);x.textAlign='left';}
+  if(!m){x.fillStyle='#0a1018';x.fillRect(0,0,W,Hh);}
+  if(!t)return;x.font='14px B612,"Arial Narrow",sans-serif';x.textAlign='center';const w=x.measureText(t).width+28;
+  x.fillStyle='rgba(8,14,22,0.88)';x.fillRect(W/2-w/2,Hh/2-34,w,46);x.fillStyle='#ffb020';x.fillText(t,W/2,Hh/2-14);
+  x.fillStyle='#8b9aa9';x.font='11px B612,"Arial Narrow",sans-serif';x.fillText(window.opener?'it feeds this window while it flies':'open it from the main window: Menu › Display › Extra windows',W/2,Hh/2+3);x.textAlign='left';}
 
 function boot(){
   {const vs=viewSideOf();if(vs){try{settingsLoad();}catch(e){}viewBoot(vs);return;}}   // (2.20.0) an extra window: it only draws
@@ -724,9 +724,12 @@ function boot(){
   document.querySelectorAll('#menuBody select').forEach(el=>el.addEventListener('change',()=>el.blur()));
   // welcome card: the first thing a new pilot sees
   const w=document.getElementById('welcome');
+  /* (2.22.0) two ways in, each saying what it does; how to hold the controls in one line; the level chosen here */
   const wl=()=>{w.querySelector('h1').textContent='EC135 Flight Dynamics';
-    w.querySelector('p').textContent='EC135 flight dynamics for learning. A helicopter has four controls that all talk to each other; the tutor hands them over one at a time in thirteen lessons, the stick in five stages. Mouse = stick (a click into the view captures it, Esc releases), W/S = collective, A/D = pedals; ? or F1 lists every key. The training aids are on; the menu (Esc) sets the level.';
-    document.getElementById('wTutor').textContent='Start the tutor – lesson 1';document.getElementById('wFree').textContent='Fly free';};
+    w.querySelector('p').textContent='A helicopter has four controls that all act on each other. The tutor hands them to you one at a time in thirteen lessons; free flight starts you in a trimmed hover.';
+    const c=document.getElementById('wCtl');if(c)c.innerHTML='Click into the view and the mouse is the stick (<kbd>Esc</kbd> lets it go). <kbd>W</kbd> <kbd>S</kbd> move the collective, <kbd>A</kbd> <kbd>D</kbd> the pedals, <kbd>?</kbd> lists every key. A gamepad or joystick works as soon as it is plugged in.';
+    const b=(id,t,s)=>{const e=document.getElementById(id);e.textContent=t;const m=document.createElement('small');m.textContent=s;e.appendChild(m);};
+    b('wTutor','Start lesson 1','The tutor hands you the controls one at a time');b('wFree','Fly free','A trimmed hover over the airfield');};
   wl();
   welcomeLevels();
   const go=()=>{w.style.display='none';UI.started=true;soundStart();coachSet(UI.coachMode||'cues');};

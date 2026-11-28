@@ -11,3 +11,8 @@ Head tracking (2.13) embeds MediaPipe's BlazeFace short-range face detection
 model (blaze_face_short_range.tflite, Google LLC, Apache License 2.0) and
 loads the MediaPipe Tasks Vision library (@mediapipe/tasks-vision 0.10.14,
 Google LLC, Apache License 2.0) from jsDelivr when head tracking is started.
+
+The page embeds the B612 typeface (regular and bold, Latin subset, from
+fontsource 5.3.0): Copyright 2012 The B612 Project Authors
+(https://github.com/polarsys/b612), licensed under the SIL Open Font
+License, Version 1.1; the licence text is in index.html next to the font.

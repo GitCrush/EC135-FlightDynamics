@@ -133,7 +133,7 @@ function coachColDir(){const v=COACH.cue.col||0,d=COACH.colDir||0,now=S?S.t:0;
   return COACH.colDir||0;}
 /* the legend for the first 20 s after switching on; on the hints' line (2.13.3: it lay at a fixed height, in the cockpit on the panel) */
 function coachLegend(x,W){if(!COACH.on||GUIDE.on||REPLAY.on||!S||S.t-COACH.legendT>=20)return;const y=hudSlotB(22);
-  x.font='12px "Arial Narrow",sans-serif';x.textAlign='center';x.fillStyle='rgba(13,12,10,0.7)';x.fillRect(W/2-250,y,500,22);x.fillStyle=COACH_GREEN;x.fillText('Coach: green arrow = move the stick this way · ring = target · red = rotor limit · K cycles',W/2,y+15);}
+  x.font='12px B612,"Arial Narrow",sans-serif';x.textAlign='center';const t='Coach: green arrow = move the stick this way · ring = target · red = rotor limit · K cycles',tw=x.measureText(t).width+24;x.fillStyle='rgba(8,14,22,0.72)';hudRR(x,W/2-tw/2,y,tw,22,7);x.fill();x.fillStyle=COACH_GREEN;x.fillText(t,W/2,y+15);}
 /* (2.18.1) the coach's marks on the controls display: the collective and pedal arrows with their words, the ghost stick */
 function coachCtlCues(x,bx,by){if((!COACH.on&&!GUIDE.on)||REPLAY.on||!COACH.alive)return;const CC=GUIDE.on?GUIDE_COL:COACH_GREEN,c=COACH.cue;x.save();x.font='bold 12px "Arial Narrow",sans-serif';x.textAlign='center';x.textBaseline='middle';
   if(COACH.colDir&&!axisHeld('col')){const up=COACH.colDir>0,ax=bx+45,ay=up?by-44:by+40;x.fillStyle=CC;x.beginPath();x.moveTo(ax,ay+(up?-12:12));x.lineTo(ax-8,ay);x.lineTo(ax+8,ay);x.closePath();x.fill();x.fillText(up?('collective in'):('collective out'),ax,up?ay-18:ay+26);}
@@ -150,7 +150,7 @@ function coachDraw(x,W,Hh){
   const mag=Math.hypot(c.lon,c.lat);
   if(mag>0.06&&!(axisHeld('lon')&&axisHeld('lat'))){const L=Math.min(130,mag*300);const ex=sx+c.lat/mag*L,ey=sy-c.lon/mag*L;const a=Math.atan2(ey-sy,ex-sx);
     const pulse=0.75+0.25*Math.abs(Math.sin(S.t*5));
-    for(const [col,w] of [['rgba(13,12,10,0.8)',mag>0.2?8:6],[CC,mag>0.2?5:3]]){x.strokeStyle=col;x.lineWidth=w;x.globalAlpha=col===CC?pulse:1;x.beginPath();x.moveTo(sx,sy);x.lineTo(ex,ey);x.stroke();}
+    for(const [col,w] of [['rgba(8,14,22,0.8)',mag>0.2?8:6],[CC,mag>0.2?5:3]]){x.strokeStyle=col;x.lineWidth=w;x.globalAlpha=col===CC?pulse:1;x.beginPath();x.moveTo(sx,sy);x.lineTo(ex,ey);x.stroke();}
     x.fillStyle=CC;x.beginPath();x.moveTo(ex+10*Math.cos(a),ey+10*Math.sin(a));x.lineTo(ex-14*Math.cos(a-0.5),ey-14*Math.sin(a-0.5));x.lineTo(ex-14*Math.cos(a+0.5),ey-14*Math.sin(a+0.5));x.closePath();x.fill();x.globalAlpha=1;
     x.strokeStyle='#fff';x.lineWidth=2;x.beginPath();x.arc(ex,ey,11,0,7);x.stroke();
     const lab=Math.abs(c.lon)>Math.abs(c.lat)?(c.lon>0?('forward'):('back')):(c.lat>0?('right'):('left'));
@@ -159,11 +159,11 @@ function coachDraw(x,W,Hh){
   if(!(cfg.view==='cockpit'&&cfg.panel3d)){const CF=hudCtlFrame(W,Hh);x.save();x.scale(CF.s,CF.s);coachCtlCues(x,CF.cx,CF.cy);x.restore();}   // on the control indicator: in the flat cockpit inside the panel's scale; (2.18.1) in the 3D cockpit drawn with the panel's texture (panel3dDraw)
   // the word and the sentence
   if(COACH.hint){const lvl=COACH.hintLevel,flash=S.t-(COACH.flash||0)<0.4;x.textAlign='center';
-    x.font='bold 20px "Arial Narrow",sans-serif';const tw=Math.max(x.measureText(COACH.hint).width,0)+40;x.font='13px "Arial Narrow",sans-serif';const lw=x.measureText(COACH.long).width+40;
+    x.font='bold 20px B612,"Arial Narrow",sans-serif';const tw=Math.max(x.measureText(COACH.hint).width,0)+40;x.font='13px B612,"Arial Narrow",sans-serif';const lw=x.measureText(COACH.long).width+40;
     const bw=Math.min(W-40,Math.max(tw,lw)),ty=hudSlotT(52)+18;   // (2.13.3) in the top stack (90_hud.js), under the tutor and an incident
-    x.fillStyle=lvl>=2?(flash?'rgba(255,59,31,0.95)':'rgba(255,59,31,0.85)'):(flash?(GUIDE.on?'rgba(255,184,26,0.95)':'rgba(73,227,107,0.95)'):'rgba(13,12,10,0.8)');x.fillRect(W/2-bw/2,ty-18,bw,52);
-    x.font='bold 20px "Arial Narrow",sans-serif';x.fillStyle=lvl>=2||flash?'#0d0c0a':CC;x.fillText(COACH.hint,W/2,ty);
-    x.font='13px "Arial Narrow",sans-serif';x.fillStyle=lvl>=2||flash?'#0d0c0a':HUD_COL.ink;x.fillText(COACH.long,W/2,ty+22);}
+    x.fillStyle=lvl>=2?(flash?'rgba(255,59,31,0.95)':'rgba(255,59,31,0.85)'):(flash?(GUIDE.on?'rgba(255,184,26,0.95)':'rgba(73,227,107,0.95)'):'rgba(8,14,22,0.8)');x.fillRect(W/2-bw/2,ty-18,bw,52);
+    x.font='bold 20px B612,"Arial Narrow",sans-serif';x.fillStyle=lvl>=2||flash?'#0d0c0a':CC;x.fillText(COACH.hint,W/2,ty);
+    x.font='13px B612,"Arial Narrow",sans-serif';x.fillStyle=lvl>=2||flash?'#0d0c0a':HUD_COL.ink;x.fillText(COACH.long,W/2,ty+22);}
 }
 
 /* ═══ Click to fly (2.7): the coach leads the way to a target ═══
@@ -286,16 +286,16 @@ function guideGL(){if(!R3.m.column)return;
 function guideDraw(x){if(!GUIDE.on)return;const G=GUIDE;if(G.d<40&&Math.abs(G.dh)<15)return;
   const q=project([G.n,G.e,-(terrainH(G.n,G.e)+1.3+G.h)]);if(!q||q[0]<0||q[0]>R3.w||q[1]<0||q[1]>R3.h)return;if(cfg.view==='cockpit'&&HUD.panelA>0.5&&q[1]>HUD.panelTop)return;
   x.save();x.translate(q[0],q[1]);x.lineJoin='round';
-  for(const [c,w] of [['rgba(13,12,10,0.8)',4],[GUIDE_COL,2]]){x.strokeStyle=c;x.lineWidth=w;x.beginPath();x.moveTo(0,-9);x.lineTo(8,0);x.lineTo(0,9);x.lineTo(-8,0);x.closePath();x.stroke();}
+  for(const [c,w] of [['rgba(8,14,22,0.8)',4],[GUIDE_COL,2]]){x.strokeStyle=c;x.lineWidth=w;x.beginPath();x.moveTo(0,-9);x.lineTo(8,0);x.lineTo(0,9);x.lineTo(-8,0);x.closePath();x.stroke();}
   x.fillStyle=GUIDE_COL;x.beginPath();x.arc(0,0,2,0,7);x.fill();
-  x.font='bold 12px "Arial Narrow",sans-serif';x.textAlign='center';x.textBaseline='top';const t=guideDist(G.d);x.fillStyle='#0d0c0a';x.fillText(t,1,14);x.fillStyle=GUIDE_COL;x.fillText(t,0,13);x.restore();}
+  x.font='bold 12px B612,"Arial Narrow",sans-serif';x.textAlign='center';x.textBaseline='top';const t=guideDist(G.d);x.fillStyle='#0d0c0a';x.fillText(t,1,14);x.fillStyle=GUIDE_COL;x.fillText(t,0,13);x.restore();}
 /* on the heading tape: a gold bug at the target's bearing (a pointer at the tape's end beyond it), and left of the tape what is left of the way */
 function guideDrawTape(x,cx,hd){const G=GUIDE,b=((Math.atan2(G.de,G.dn)*RAD)%360+360)%360,off=((b-hd+540)%360)-180,px=cx+off*2.8,out=Math.abs(px-cx)>160,qx=clamp(px,cx-160,cx+160);
   x.save();x.fillStyle=GUIDE_COL;x.strokeStyle='#0d0c0a';x.lineWidth=1;x.beginPath();
   if(out){const s=Math.sign(off);x.moveTo(qx+s*7,22);x.lineTo(qx-s*3,14);x.lineTo(qx-s*3,30);}else{x.moveTo(qx,13);x.lineTo(qx-6,5);x.lineTo(qx+6,5);}
   x.closePath();x.fill();x.stroke();
   const eta=G.along>1&&G.d>3?G.d/G.along:0,ft=Math.round(G.dh/FT/10)*10,txt=`TARGET ${guideDist(G.d)} · ${ft>0?'↑ '+ft:ft<0?'↓ '+(-ft):'±0'} ft${eta&&eta<600?` · ${Math.round(eta)} s`:''}`;
-  x.font='bold 13px "Arial Narrow",sans-serif';x.textAlign='right';x.textBaseline='middle';const w=x.measureText(txt).width;
+  x.font='bold 13px B612,"Arial Narrow",sans-serif';x.textAlign='right';x.textBaseline='middle';const w=x.measureText(txt).width;
   x.fillStyle=HUD_COL.panel;x.fillRect(cx-176-w-12,4,w+12,22);x.fillStyle=GUIDE_COL;x.fillText(txt,cx-176-6,15.5);x.restore();}
 /* in the plan view (87_predict.js predDrawPlan): the target, or beyond the scale a pointer at the edge */
 function guideDrawPlan(x,px,py,cx,cy,R){const dx=px-cx,dy=py-cy,m=Math.max(Math.abs(dx),Math.abs(dy)),out=m>R,t=out?R/m:1,qx=cx+dx*t,qy=cy+dy*t;
@@ -307,9 +307,9 @@ function guideDrawPlan(x,px,py,cx,cy,R){const dx=px-cx,dy=py-cy,m=Math.max(Math.
 function aimDraw(x){
   if(!AIM.on)return;const W=R3.w,X=AIM.x,Y=AIM.y,p=aimPick(X,Y),col=GUIDE_COL;AIM.pick=p;
   x.save();x.textBaseline='middle';
-  x.strokeStyle=p?col:'rgba(232,226,214,0.8)';x.lineWidth=1.5;x.beginPath();x.arc(X,Y,9,0,7);x.moveTo(X-18,Y);x.lineTo(X-5,Y);x.moveTo(X+5,Y);x.lineTo(X+18,Y);x.moveTo(X,Y-18);x.lineTo(X,Y-5);x.moveTo(X,Y+5);x.lineTo(X,Y+18);x.stroke();
-  const why=p?guideCheck():'',txt=p?(why?why:`fly here · ${guideDist(Math.hypot(p.n-S.pos[0],p.e-S.pos[1]))} · ${guideHText(aimH())}`):'no ground here';x.font='bold 12px "Arial Narrow",sans-serif';const tw=x.measureText(txt).width;
-  x.fillStyle='rgba(13,12,10,0.75)';x.fillRect(X+14,Y+12,tw+12,20);x.fillStyle=p&&!why?col:why?HUD_COL.amber:'rgba(232,226,214,0.8)';x.textAlign='left';x.fillText(txt,X+20,Y+22);
-  const hint='CLICK TO FLY · click a spot on the ground or in the plan view · wheel: height'+(GUIDE.on?' · right-click: clear the target':'')+' · release M to cancel';x.font='13px "Arial Narrow",sans-serif';const hw=x.measureText(hint).width;
-  const ay=hudSlotT(22);x.fillStyle='rgba(13,12,10,0.75)';x.fillRect(W/2-hw/2-10,ay,hw+20,22);x.fillStyle=col;x.textAlign='center';x.fillText(hint,W/2,ay+11);   // (2.13.3) in the top stack
+  x.strokeStyle=p?col:'rgba(200,212,222,0.8)';x.lineWidth=1.5;x.beginPath();x.arc(X,Y,9,0,7);x.moveTo(X-18,Y);x.lineTo(X-5,Y);x.moveTo(X+5,Y);x.lineTo(X+18,Y);x.moveTo(X,Y-18);x.lineTo(X,Y-5);x.moveTo(X,Y+5);x.lineTo(X,Y+18);x.stroke();
+  const why=p?guideCheck():'',txt=p?(why?why:`fly here · ${guideDist(Math.hypot(p.n-S.pos[0],p.e-S.pos[1]))} · ${guideHText(aimH())}`):'no ground here';x.font='bold 12px B612,"Arial Narrow",sans-serif';const tw=x.measureText(txt).width;
+  x.fillStyle='rgba(8,14,22,0.75)';x.fillRect(X+14,Y+12,tw+12,20);x.fillStyle=p&&!why?col:why?HUD_COL.amber:'rgba(200,212,222,0.8)';x.textAlign='left';x.fillText(txt,X+20,Y+22);
+  const hint='CLICK TO FLY · click a spot on the ground or in the plan view · wheel: height'+(GUIDE.on?' · right-click: clear the target':'')+' · release M to cancel';x.font='13px B612,"Arial Narrow",sans-serif';const hw=x.measureText(hint).width;
+  const ay=hudSlotT(22);x.fillStyle='rgba(8,14,22,0.75)';x.fillRect(W/2-hw/2-10,ay,hw+20,22);x.fillStyle=col;x.textAlign='center';x.fillText(hint,W/2,ay+11);   // (2.13.3) in the top stack
   x.restore();}

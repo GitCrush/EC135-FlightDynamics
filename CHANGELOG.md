@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.22.0 — 2026-11-28 · The look of the aircraft's own displays
+
+- **A new look throughout:** what sets up and shows the flight sits in a bezel around a recessed screen, as the avionics in the
+  aircraft do; pages are picked with soft keys whose green bar lights when they are on, as on the H135's AFCS panel. Colour keeps
+  the displays' meaning: cyan what can be selected, green what is engaged, amber caution, red warning, white data.
+- **The type is B612,** the face Airbus designed for cockpit screens (open source, SIL OFL 1.1), embedded so the page stays one
+  file. Its square parentheses come from the next face in the stack.
+- **The menu slides in from the left** as a display unit with its pages on soft keys (*Fly*, *Aids*, *Controls*, *Weather &
+  aircraft*, *Display*, *Failures & data*); the flight stays in view beside it, a click on the view closes it.
+- **The side panel** is a display strip: the numbers on one screen, the exercise, coach, autopilot and last incident each on
+  their own; section names in sentence case instead of spaced capitals.
+- **The welcome card** offers the two ways in with what each does, how to hold the controls in one line, and the level.
+- **The autopilot panel** (`J`) as an AFCS control panel: each mode a key that lights in its colour.
+- **The HUD's boxes, banners and boards** with rounded corners and the displays' colours; the key list (`?`), the hints and the
+  boards in B612. The dense displays (the trainer screens in the panel, the predictor's labels) keep the narrow face.
+- The controller mapping screen, the extra windows' bar and the flight data chart in the same look.
+
 ## 2.21.2 — 2026-11-28 · Cyclic response: normal by default
 
 - *Cyclic response* starts at *normal*, also where an earlier choice was saved: until 2.21.1 it set the rate command only, so a
