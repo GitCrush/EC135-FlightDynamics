@@ -92,7 +92,7 @@ Real controls are analog, so a gamepad or joystick is the bigger step. The mappi
 - **Templates:** gamepad in the standard layout (Xbox, PlayStation, GameSir …) and the forms Firefox and Linux report it in; joystick (stick, twist grip as pedals, throttle as collective); empty.
 - **The gamepad template:** right stick cyclic, left stick collective (a rate), the triggers the pedals (a yaw rate, the heading held when both are let go), `A` trims, `LB` / `RB` glance, a press on the left stick looks around with it, the D-pad beeps the trim, Start pauses, Back resets, Y the autopilot demonstration, X the hover assist, B the next view. The joystick template: the trigger trims, the thumb button looks around.
 - **Controller type:** *gamepad* (thumb sticks) or *joystick* (long travel: the curve as a power, mild 1.25, the pedals as positions). The collective stays linear on a lever.
-- **A thumb stick has a centimetre where a cyclic has a hand's travel.** The physics is the same; *Cyclic response* (gentle, normal, sharp) sets how much of the cyclic the thumb moves. Normal: a cubic curve (half the stick 27 %), a lag of 0.1 s; in the hover full stick commands 18° of pitch and 26° of bank from the trim, followed at up to 20 and 30 °/s; in forward flight 24 °/s of pitch and 40 °/s of roll at the stop; without the attitude hold half the cyclic around the trim. A cross dead zone keeps a stick pushed straight forward from also rolling. *Sharp* gives the whole cyclic, as a joystick does.
+- **A thumb stick has a centimetre where a cyclic has a hand's travel.** The physics is the same; *Cyclic response* (gentle, normal, sharp) sets how much of the cyclic the thumb moves. Normal: a cubic curve (half the stick 27 %), a lag of 0.1 s (0.05 s without the attitude hold); in the hover full stick commands 18° of pitch and 26° of bank from the trim, followed at up to 20 and 30 °/s; in forward flight 24 °/s of pitch and 40 °/s of roll at the stop; without the attitude hold half the cyclic around the trim. A cross dead zone keeps a stick pushed straight forward from also rolling; it starts beyond a fifth of the other axis, so small corrections in both axes at once come through. *Sharp* gives the whole cyclic, as a joystick does.
 
 **The best upgrade is analog.** A joystick with a throttle lever (a HOTAS, from about 40 €) is closer to the aircraft than any key or mouse model: the throttle as the collective (a lever that stays where the hand leaves it, like the real one with its friction), the stick as the cyclic, the twist or rudder pedals as the pedals.
 
@@ -115,6 +115,13 @@ Two couplings a pilot's hands and feet take out are mixed in with the aids on: p
 - **A gamepad, a joystick or the arrow keys** spring back to the centre by themselves, so they fly the rate command. Deflected, the aircraft rolls or pitches at about the bare aircraft's rates. Centred, it holds the attitude it has, so a turn is a push and back to the centre.
 
 Either law can be set for every device.
+
+**Without the attitude hold** (the *Realistic* level, or *Attitude command* off) the stick is the cyclic, and the SAS only damps the rates. That is how the EC135 flies on its basic SAS, and it is hard on purpose: left alone the hover is slowly unstable, an oscillation of about 12 s that doubles in about 5 s, so the aircraft drifts off unless you correct early and in small steps. Real students need hours before they can hold a hover.
+
+- **Trim** (`T`, left click, `A` on the gamepad) makes where the stick is the new datum, as the force trim release does. A spring stick held through it is ignored until it is back at the centre, then it flies from there; the HUD says *Trimmed – centre the stick* meanwhile. So: hold the attitude you want, trim, let go.
+- **Beep trim** (`Shift` + arrows, the D-pad) moves the datum at 2.5 % of the cyclic's travel a second: a tap is a fine correction.
+- **Nothing trims by itself:** the datum stays where you put it.
+- A thumb stick moves half the cyclic around the datum (*Cyclic response* normal). A joystick or the mouse gives finer control than a thumb.
 
 ## Tutor and coach
 

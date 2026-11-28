@@ -28,7 +28,11 @@ const DEV={keys:{},mouse:{x:0,y:0,on:false,down:false,armed:false,vx:0,vy:0},pad
    pointer captured, the same movement steers the head and the stick is
    frozen; without a capture the look takes its own lock and releases it. */
 /* (2.16.8) Trim (T or a left click): the commanded attitude becomes the centre; the HUD says so for a moment */
-function trimKey(){trimSet();if(typeof HUD!=='undefined')HUD.trimT=performance.now()/1000;}
+function trimKey(){trimSet();if(typeof HUD!=='undefined')HUD.trimT=performance.now()/1000;
+  /* (2.22.1) A spring stick cannot stay where the trim put the cyclic: held deflected through the trim, it would add its deflection
+     a second time, and let go, take it away again. As the force trim of the real cyclic holds the stick where it was: from the trim
+     on the controller's cyclic is ignored (and its lag emptied) until the stick is back at its centre, then it flies from there. */
+  if(typeof PAD!=='undefined'){PAD.trimHold=true;PAD.cf={lat:0,lon:0};}}
 function lookStart(){if(DEV.look.on)return;DEV.look.on=true;
   if(!DEV.mouse.armed){const st=DEV.look.stage;if(st&&st.requestPointerLock){try{const r=st.requestPointerLock();if(r&&r.catch)r.catch(()=>{});}catch(e){}}DEV.look.ownLock=true;}}
 function lookStop(){if(!DEV.look.on)return;DEV.look.on=false;
@@ -159,7 +163,9 @@ function padSample(){const M=PAD.map;let lat=padAxis(M.lat,true)||0,lon=padAxis(
   const e=cfg.padCurve==='strong'?0.8:cfg.padCurve==='linear'?0:0.6,cx=padKind()==='stick'?pex:v=>(1-e)*v+e*v*v*v;
   /* (2.21.1) A thumb pushing the stick forward drifts sideways on its arc: a cross dead zone that grows with the other axis (a
      quarter of its deflection, the 'bowtie'), so straight forward or back does not also roll; a diagonal stays a diagonal */
-  if(padKind()!=='stick'){const cr=(v,o)=>{const d=0.25*Math.abs(o);return Math.abs(v)<=d?0:Math.sign(v)*(Math.abs(v)-d)/(1-d);},x=lat,y=lon;lat=cr(x,y);lon=cr(y,x);}
+  /* (2.22.1) only beyond a fifth of the other axis (a quarter of it at the stop as before): the small corrections of the hover, both
+     axes at once, are no longer swallowed, a push across the arc is still straight */
+  if(padKind()!=='stick'){const cr=(v,o)=>{const d=0.25*Math.max(0,Math.abs(o)-0.2)/0.8;return Math.abs(v)<=d?0:Math.sign(v)*(Math.abs(v)-d)/(1-d);},x=lat,y=lon;lat=cr(x,y);lon=cr(y,x);}
   return {lat:cx(lat),lon:cx(lon),ped:pex(ped),pedT,cv:padAxis(M.col,!M.col||M.col.mode!=='position')};}
 // the yaw-rate demand (°/s, rate mode) or the pedal position the pedal inputs make
 function padPedOut(ped,pedT){const st=Math.sign(ped)*Math.pow(Math.abs(ped),1.3),tr=Math.sign(pedT)*Math.pow(Math.abs(pedT),1.6);
@@ -371,7 +377,10 @@ function inputStep(dt){
       else{const on=m=>m&&[M.lookX,M.lookY].some(l=>l&&l.d===m.d&&l.a===m.a);if(on(M.col)&&M.col.mode!=='position')cv=0;if(on(M.ped))gPed=0;if(on(M.lat)||on(M.lon)){gLat=0;gLon=0;}}}
     /* (2.20.0) a hand on a cyclic has mass, a thumb flicks the stick across in 20 ms: the gamepad's cyclic follows through a lag of
        0.1 s (not a joystick's), so a flick of the thumb is not a full-stick step into the attitude loop */
-    if(padKind()!=='stick'){const F=PAD.cf||(PAD.cf={lat:0,lon:0}),a=1-Math.exp(-dt/0.1);F.lat+=(gLat-F.lat)*a;F.lon+=(gLon-F.lon)*a;
+    if(PAD.trimHold){if(Math.hypot(G.lat,G.lon)<0.05){PAD.trimHold=false;PAD.trimHeld=false;}else{gLat=0;gLon=0;PAD.trimHeld=true;}}   // (2.22.1) the trim: see trimKey
+    /* (2.22.1) without the attitude hold (realistic: the stick is the cyclic) the lag is 0.05 s: there the thumb moves half the
+       cyclic, not a whole attitude command, and every 0.1 s more between the hand and the rotor is felt in the hover */
+    if(padKind()!=='stick'){const F=PAD.cf||(PAD.cf={lat:0,lon:0}),tau=typeof SAS!=='undefined'&&(SAS.mode==='damp'||SAS.mode==='raw')?0.05:0.1,a=1-Math.exp(-dt/tau);F.lat+=(gLat-F.lat)*a;F.lon+=(gLon-F.lon)*a;
       if(Math.abs(F.lat)<0.004&&!gLat)F.lat=0;if(Math.abs(F.lon)<0.004&&!gLon)F.lon=0;gLat=F.lat;gLon=F.lon;}
     if(cv!==null){if(M.col&&M.col.mode==='position'){const pos=clamp((cv+1)/2,0,1);if(PAD.colPosSeen===null)PAD.colPosSeen=pos;if(Math.abs(pos-PAD.colPosSeen)>0.02)PAD.colPosSeen=-1;if(PAD.colPosSeen===-1)gColPos=pos;}   // a slider takes over once it has been moved
       else{const k=cfg.padColSpd==='slow'?0.2:cfg.padColSpd==='fast'?0.6:0.36;gColRate=Math.sign(cv)*cv*cv*k;}}   // (2.18.3) a thumb stick has a few millimetres: squared and a third of the keys' rate, full stick 10 %/s, half 2.5 %/s (about 300 fpm a second)

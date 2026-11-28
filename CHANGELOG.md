@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.22.1 — 2026-11-28 · Realistic: trimming that works with a spring stick
+
+Without the attitude hold (*Realistic*) the stick is the cyclic and the aircraft has to be flown all the time; that stays. Four
+things made it harder than the aircraft and are fixed:
+
+- **Trim with a spring stick held deflected** counted the deflection twice until the stick was let go, then took it away: every
+  trim was a jolt. Now, as the force trim holds a real cyclic where it was, the controller's cyclic is ignored after the trim until
+  it is back at the centre (the HUD: *Trimmed – centre the stick*), then it flies from there. In every law, for gamepads and
+  joysticks. A trim from the controller or `T` now also shows *Trimmed* on the HUD (until now only with the mouse stick).
+- **The trim took in the rate damper's share:** without the attitude hold it is now the stick's position (in a pitch of 10 °/s
+  that share was 6 % of cyclic, added once more from the next moment on).
+- **Beep trim did nothing without the attitude hold;** now it moves the stick's datum at 2.5 % of the cyclic's travel a second.
+- **The trim crept by itself:** hands off and calm it eased (over ~10 s) to a stale value, a cyclic input nobody made. Without the
+  attitude hold the datum now stays where the pilot put it.
+- The thumb stick: the cross dead zone starts beyond a fifth of the other axis (small corrections in both axes at once come
+  through), and without the attitude hold the stick's lag is 0.05 s instead of 0.1 s.
+
 ## 2.22.0 — 2026-11-28 · The look of the aircraft's own displays
 
 - **A new look throughout:** what sets up and shows the flight sits in a bezel around a recessed screen, as the avionics in the

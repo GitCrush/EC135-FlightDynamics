@@ -193,6 +193,21 @@ console.log('\n■ (2.21.1) A thumb stick: the attitude command follows it at a 
  check('stop to stop sideways in the hover: peak roll rate (2.20: 110 °/s)',pm,10,40,'°/s');check('… largest bank from the trim (2.20: 40°)',phm,10,30,'deg');
  pad.axes[2]=0.2;pad.axes[3]=-1;F.inputStep(F.DT);check('forward to the stop, the thumb 20 % to the side: nothing sideways',Math.abs(F.padSample().lat),0,0.001,'');
  pad.axes[2]=0.7;pad.axes[3]=-0.7;F.inputStep(F.DT);check('… a diagonal stays one',F.padSample().lat,0.2,0.5,'');pad.axes[2]=pad.axes[3]=0;F.pads[0]=null;}
+console.log('\n■ (2.22.1) Realistic (rate damping only) with a thumb stick: trim, beep trim, no trim of its own');
+{const real=F=>{F.cfg.sas=true;F.cfg.attHold=false;F.cfg.hdgHold=false;F.cfg.hoverAssist=false;};
+ {const F=fresh('hover');real(F);F.padPreset('gamepad');const pad={index:0,id:'t',mapping:'standard',connected:true,axes:[0,0,0,0],buttons:Array.from({length:17},()=>({value:0,pressed:false}))};F.pads[0]=pad;F.cfg.padCyc='normal';
+  run(F,0.5);check('the law without the attitude hold',F.SAS.mode==='damp'?1:0,1,1,'');
+  run(F,1,()=>{pad.axes[3]=-0.5;});const st0=F.SAS.stkLon;F.keyAction('KeyT');let jump=0,prev=st0,held=0;
+  run(F,1.5,t=>{pad.axes[3]=t<0.6?-0.5:t<0.7?-0.5*(0.7-t)/0.1:0;},t=>{jump=Math.max(jump,Math.abs(F.SAS.stkLon-st0));if(F.PAD.trimHold)held=t;});
+  check('stick held forward through T, then let go: the stick datum moves (until 2.22.0: twice the stick, then back)',jump,0,0.01,'');
+  check('… the stick counts again once it is back at the centre',F.PAD.trimHold?1:0,0,0,'');check('… which it was after',held,0.5,0.8,'s');
+  F.pads[0]=null;}
+ {const F=fresh('hover');real(F);run(F,0.5);F.SAS.intL=F.TRIM.lon+0.1;F.SAS.intR=F.TRIM.lat-0.1;const l0=F.TRIM.lon,r0=F.TRIM.lat;run(F,12);
+  check('hands off 12 s: the trim stick stays where it was (until 2.22.0 it crept to a stale value)',Math.abs(F.TRIM.lon-l0)+Math.abs(F.TRIM.lat-r0),0,0.0005,'');
+  const b0=F.TRIM.lon;run(F,1,()=>{F.DEV.keys.ShiftLeft=true;F.DEV.keys.ArrowUp=true;});F.DEV.keys.ShiftLeft=false;F.DEV.keys.ArrowUp=false;
+  check('beep trim forward 1 s: the stick datum forward by 2.5 % of the travel (until 2.22.0: nothing)',F.TRIM.lon-b0,0.045,0.055,'');}
+ {const F=fresh('hover');F.padPreset('gamepad');const pad={index:0,id:'t',connected:true,axes:[0,0,0,0],buttons:Array.from({length:16},()=>({value:0}))};F.pads[0]=pad;F.cfg.padCurve='linear';
+  pad.axes[2]=0.12;pad.axes[3]=-0.3;F.inputStep(F.DT);check('a small correction in both axes: the sideways part is kept (2.21.1: 0)',F.padSample().lat,0.04,0.06,'');F.pads[0]=null;}}
 console.log('\n■ (2.21.0) A mapping per controller: templates, profiles, bindings by the controller\'s name');
 {const F=fresh('hover');const P=F.PAD,btns=n=>Array.from({length:n},()=>({value:0,pressed:false}));
  const gp={index:0,id:'Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 02fd)',mapping:'standard',connected:true,axes:[0,0,0,0],buttons:btns(17)};

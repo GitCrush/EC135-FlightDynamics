@@ -126,7 +126,9 @@ function trimHandover(o){   // from the autopilot's trimmed state
    becomes the new centre, the stick goes back to centre, nothing moves. */
 function trimSet(){
   // the commanded attitude, not the measured one: the aircraft may still be on its way there
-  TRIM.th=SAS.mode==='att'&&SAS.thC!==undefined?SAS.thC:S.eul[1];TRIM.phi=SAS.mode==='att'&&SAS.phC!==undefined?SAS.phC-H.mix.roll*DEG*clamp(IN.raw.col-TRIM.col,-0.4,0.4):S.eul[0];TRIM.col=IN.raw.col;TRIM.qm=S.eng.Qmast;TRIM.lon=SAS.outLon;TRIM.lat=SAS.outLat;
+  /* (2.22.1) without the attitude hold the trim is the stick's position (SAS.stkLon/Lat), not the output with the rate damper's
+     share in it: that share is added again from the next frame on, and in a pitch of 10 °/s was 6 % of cyclic in the trim */
+  TRIM.th=SAS.mode==='att'&&SAS.thC!==undefined?SAS.thC:S.eul[1];TRIM.phi=SAS.mode==='att'&&SAS.phC!==undefined?SAS.phC-H.mix.roll*DEG*clamp(IN.raw.col-TRIM.col,-0.4,0.4):S.eul[0];TRIM.col=IN.raw.col;TRIM.qm=S.eng.Qmast;const dir=(SAS.mode==='damp'||SAS.mode==='raw')&&SAS.stkLon!==undefined;TRIM.lon=dir?clamp(SAS.stkLon,-1,1):SAS.outLon;TRIM.lat=dir?clamp(SAS.stkLat,-1,1):SAS.outLat;
   SAS.refTh=TRIM.th;SAS.refPhi=TRIM.phi;SAS.thC=TRIM.th;SAS.phC=TRIM.phi;SAS.intL=SAS.outLon-0.85*S.om[1];SAS.intR=SAS.outLat+0.7*S.om[0];
   if(typeof DEV!=='undefined'){DEV.kbd.lon=DEV.kbd.lat=0;DEV.mouse.vx=DEV.mouse.vy=0;}
 }
@@ -136,7 +138,11 @@ function trimClear(){const h=TRIM.hover||{th:3.6*DEG,phi:4.2*DEG,lon:-0.385,lat:
 /* Beep trim (Shift + arrows): moves the trim attitude at 3 °/s, as the four-way switch on a cyclic does. */
 /* (2.17.0) the law the forward flight uses now (the setup's choice, 'auto' by the device that last moved the cyclic) */
 function cycLawNow(){return cfg.cycLaw==='auto'?(((typeof DEV!=='undefined'&&DEV.cycDev)||'mouse')==='mouse'?'acah':'rcah'):cfg.cycLaw;}
+/* (2.22.1) Without the attitude hold (realistic, no SAS) there is no attitude to move: the switch runs the trim actuators, the stick's
+   datum, at 2.5 % of the cyclic's travel a second (stop to stop in 40 s, a tap a fine correction; the real one is called slow,
+   the rate an estimate, no published figure). Until 2.22.0 the switch did nothing there. */
 function trimBeep(dl,dt){TRIM.th=clamp(TRIM.th-dl[0]*3*DEG*dt,-0.4,0.35);TRIM.phi=clamp(TRIM.phi+dl[1]*3*DEG*dt,-0.4,0.4);
+  if(SAS.mode==='damp'||SAS.mode==='raw'){TRIM.lon=clamp(TRIM.lon+dl[0]*0.05*dt,-1,1);TRIM.lat=clamp(TRIM.lat+dl[1]*0.05*dt,-1,1);}
   if(SAS.rc){SAS.refTh=clamp(SAS.refTh-dl[0]*3*DEG*dt,-0.45,0.45);SAS.refPhi=clamp(SAS.refPhi+dl[1]*3*DEG*dt,-0.75,0.75);}}   // (2.13.1) under rate command the held attitude is what the switch moves
 function trimLearn(dt,raw){
   // learn only from an unaccelerated aircraft: slow is not enough, an aircraft that is just pulling away is slow too
@@ -144,7 +150,10 @@ function trimLearn(dt,raw){
   const ax=(vN[0]-SAS.vN[0])/dt,ay=(vN[1]-SAS.vN[1])/dt;SAS.vN=vN.slice();SAS.acc=(SAS.acc||0)+(Math.hypot(ax,ay)-(SAS.acc||0))*Math.min(1,dt/1.0);
   const calm=Math.hypot(S.om[0],S.om[1])<4*DEG&&Math.abs(raw.lon)<0.05&&Math.abs(raw.lat)<0.05&&!S.onGround&&SAS.acc<0.08;
   const hover=Math.hypot(S.vb[0],S.vb[1])<1.5;
-  if(calm&&(hover||S.ias>30*KT)){const k=Math.min(1,dt/10);TRIM.th+=(S.eul[1]-TRIM.th)*k;TRIM.phi+=(S.eul[0]-TRIM.phi)*k;TRIM.lon+=(SAS.intL-TRIM.lon)*k;TRIM.lat+=(SAS.intR-TRIM.lat)*k;if(Math.abs(raw.ped)<0.04)TRIM.ped+=((SAS.intP||TRIM.ped)-TRIM.ped)*k;
+  /* (2.22.1) Without the attitude hold no law measures the trim stick (its integrator stands still): the stick's datum is where the
+     pilot trimmed it. Until 2.22.0 it crept here (over ~10 s) towards the integrator's last value, a cyclic input nobody made. */
+  const direct=SAS.mode==='damp'||SAS.mode==='raw';
+  if(calm&&(hover||S.ias>30*KT)){const k=Math.min(1,dt/10);TRIM.th+=(S.eul[1]-TRIM.th)*k;TRIM.phi+=(S.eul[0]-TRIM.phi)*k;if(!direct){TRIM.lon+=(SAS.intL-TRIM.lon)*k;TRIM.lat+=(SAS.intR-TRIM.lat)*k;}if(Math.abs(raw.ped)<0.04)TRIM.ped+=((SAS.intP||TRIM.ped)-TRIM.ped)*k;
     if(hover&&Math.abs(S.vs)<0.3)TRIM.hover={th:TRIM.th,phi:TRIM.phi,lon:TRIM.lon,lat:TRIM.lat};}   // the hover trim Y returns to
 }
 function sasApply(dt,raw){
@@ -268,9 +277,9 @@ function sasApply(dt,raw){
     // light on the skids the integrators may lead the stick by a bounded amount, as a pilot's hand does before the aircraft comes free
     lon=2.0*eL+0.85*(q-qC)+SAS.intL; lat=2.2*eR-0.7*(p-pC)+SAS.intR;SAS.thC=thC;SAS.phC=phC;     // well damped: no overshoot after a large input; under rate command the commanded rate is not damped
   }else if(mode==='damp'){
-    lon=raw.lon*(raw.dK||1)+0.35*q+TRIM.lon; lat=raw.lat*(raw.dK||1)-0.35*p+TRIM.lat;         // rate damping only; the trim stick is still fed forward; (2.21.1) a thumb stick's share of the cyclic (raw.dK)
+    SAS.stkLon=raw.lon*(raw.dK||1)+TRIM.lon;SAS.stkLat=raw.lat*(raw.dK||1)+TRIM.lat;lon=SAS.stkLon+0.35*q; lat=SAS.stkLat-0.35*p;         // rate damping only; the trim stick is still fed forward; (2.21.1) a thumb stick's share of the cyclic (raw.dK)
   }else if(!raw.att){
-    lon=raw.lon*(raw.dK||1)+TRIM.lon; lat=raw.lat*(raw.dK||1)+TRIM.lat;   // no SAS: the stick is where the hand holds it, trim included
+    lon=SAS.stkLon=raw.lon*(raw.dK||1)+TRIM.lon; lat=SAS.stkLat=raw.lat*(raw.dK||1)+TRIM.lat;   // no SAS: the stick is where the hand holds it, trim included
   }
   SAS.outLon=sat(lon,1);SAS.outLat=sat(lat,1);
   if(S.onGround&&!light){SAS.intL=TRIM.lon;SAS.intR=TRIM.lat;SAS.intP=TRIM.ped;}   // no wind-up against the skids
