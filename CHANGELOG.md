@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.21.1 — 2026-11-28 · A thumb stick that does not throw the aircraft about
+
+Reported: strong rolling on a gamepad, forward, back and sideways and on every change of direction. Measured with the right stick
+flicked from one stop to the other in the hover: the attitude command asked for 40° of bank one way and then 40° the other at once,
+and the loop rolled the aircraft at 110 °/s. The physics is unchanged; what changed is how a thumb's centimetre of travel becomes
+the cyclic (setup *Cyclic response*, gentle / normal / sharp; *sharp* and a long-travel joystick keep the whole of it):
+
+- **Attitude command (the hover, the aids on):** a share of it on a thumb stick (normal: full stick 18° of pitch and 26° of bank
+  from the trim instead of 28° and 40°), and the command follows the stick at a limited rate (30 °/s of bank, 20 °/s of pitch), as
+  a hand moves a cyclic. Stop to stop sideways now peaks at 27 °/s of roll and 22° of bank.
+- **Rate command (forward flight):** roll with a gain of its own, 40 °/s at the stop (54 °/s in 2.20); pitch stays at 24 °/s.
+- **Without the attitude hold** (the *Realistic* level, the SAS off): the thumb moves half the cyclic around the trim (normal), a third
+  (gentle), all of it (sharp). Half a stick held for 3 s sideways in the hover banked 45°, now 21°.
+- **Straight forward or back does not roll:** a thumb pushing the stick drifts sideways on its arc; a cross dead zone growing with the
+  other axis (a quarter of its deflection) takes that out, a diagonal stays a diagonal.
+
 ## 2.21.0 — 2026-11-28 · A mapping for every controller
 
 - **Every controller keeps its own mapping,** under the name the browser gives it. The first time a controller is seen it gets one from the template that fits it; changed on the mapping screen (*Menu › Controls › Controller mapping…*) it stays changed for that controller only. Unplug the gamepad, plug in a joystick: the joystick flies with its own mapping, and the gamepad's comes back with it.

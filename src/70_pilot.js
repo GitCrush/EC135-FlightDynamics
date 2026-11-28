@@ -216,7 +216,14 @@ function sasApply(dt,raw){
        mode works against a trim datum, which is this law with T or a left click), a spring-centred device (gamepad,
        joystick, the arrow keys, which centre when released) the rate command, whose centre it finds by itself. */
     const law=cfg.cycLaw==='auto'?((raw.dev||'mouse')==='mouse'?'acah':'rcah'):cfg.cycLaw;
-    const rc=SAS.fwd&&law!=='acah',offL=(15*raw.lon+13*raw.lon**3)*DEG,offR=(20*raw.lat+20*raw.lat**3)*DEG;
+    const rc=SAS.fwd&&law!=='acah',acK=raw.acK||1,offL0=(15*raw.lon+13*raw.lon**3)*DEG*acK,offR0=(20*raw.lat+20*raw.lat**3)*DEG*acK;
+    /* (2.21.1) A thumb stick (raw.acK, raw.acR from the setup's 'Cyclic response'): a share of the attitude command (normal 0.65:
+       full stick 18° of pitch and 26° of bank from the trim) and the command following the stick at a limited rate (normal 30 °/s
+       of bank, 20 °/s of pitch). A thumb flicked from one stop to the other commanded 40° of bank to 40° the other way at once, and
+       the loop rolled the aircraft at 110 °/s; a hand on a cyclic reverses a hover over a second or two. */
+    let offL=offL0,offR=offR0;
+    if(raw.acR){const r=raw.acR*DEG*dt;SAS.offLs=SAS.offLs===undefined?offL0:approach(SAS.offLs,offL0,r*0.67);SAS.offRs=SAS.offRs===undefined?offR0:approach(SAS.offRs,offR0,r);offL=SAS.offLs;offR=SAS.offRs;}
+    else{SAS.offLs=offL0;SAS.offRs=offR0;}
     if(rc!==!!SAS.rc){
       if(rc){SAS.refTh=SAS.thC===undefined?th:SAS.thC;SAS.refPhi=(SAS.phC===undefined?phi:SAS.phC)-phMix;SAS.rcL=raw.lon;SAS.rcR=raw.lat;}
       else if(SAS.fwd){const t0=SAS.thC===undefined?th:SAS.thC,p0=(SAS.phC===undefined?phi:SAS.phC)-phMix;TRIM.th=t0;TRIM.phi=p0;SAS.refTh=t0+offL;SAS.refPhi=p0-offR;}   // (2.16.8) at speed, by a change of device: trimmed where it is
@@ -226,7 +233,7 @@ function sasApply(dt,raw){
     if(rc){
       const fold=(o,v)=>o*v<=0?0:Math.abs(v)<Math.abs(o)?v:o;SAS.rcL=fold(SAS.rcL||0,raw.lon);SAS.rcR=fold(SAS.rcR||0,raw.lat);   // the held stick at the switch folds back to the centre with the hand
       const dz=v=>Math.sign(v)*Math.max(0,Math.abs(v)-0.03)/0.97,uL=dz(raw.lon-SAS.rcL),uR=dz(raw.lat-SAS.rcR);
-      const kR=raw.rcK||1;qC=-40*DEG*kR*uL;pC=90*DEG*kR*uR;   // (2.20.0) a gamepad (raw.rcK, setup 'Cyclic response'): 0.6 of it by default, 24°/s of pitch and 54°/s of roll at the stop   // stick forward = nose down; about the bare aircraft's rates (80 to 100°/s of roll at the stop)
+      const kR=raw.rcK||1;qC=-40*DEG*kR*uL;pC=90*DEG*(raw.rcKr||kR)*uR;   // (2.21.1) roll with a gain of its own (normal 0.45: 40 °/s at the stop)   // (2.20.0) a gamepad (raw.rcK, setup 'Cyclic response'): 0.6 of it by default, 24°/s of pitch and 54°/s of roll at the stop   // stick forward = nose down; about the bare aircraft's rates (80 to 100°/s of roll at the stop)
       /* (2.16.6) The envelope (±26° of pitch, ±43° of bank): the reference slows over the last 8° before its
          limit and stops there, and the commanded rate is the reference's own, so the damping stops the
          aircraft with it. Until now the full rate was still fed forward at the limit: full stick held at
@@ -261,9 +268,9 @@ function sasApply(dt,raw){
     // light on the skids the integrators may lead the stick by a bounded amount, as a pilot's hand does before the aircraft comes free
     lon=2.0*eL+0.85*(q-qC)+SAS.intL; lat=2.2*eR-0.7*(p-pC)+SAS.intR;SAS.thC=thC;SAS.phC=phC;     // well damped: no overshoot after a large input; under rate command the commanded rate is not damped
   }else if(mode==='damp'){
-    lon=raw.lon+0.35*q+TRIM.lon; lat=raw.lat-0.35*p+TRIM.lat;         // rate damping only; the trim stick is still fed forward
+    lon=raw.lon*(raw.dK||1)+0.35*q+TRIM.lon; lat=raw.lat*(raw.dK||1)-0.35*p+TRIM.lat;         // rate damping only; the trim stick is still fed forward; (2.21.1) a thumb stick's share of the cyclic (raw.dK)
   }else if(!raw.att){
-    lon=raw.lon+TRIM.lon; lat=raw.lat+TRIM.lat;                       // no SAS: the stick is where the hand holds it, trim included
+    lon=raw.lon*(raw.dK||1)+TRIM.lon; lat=raw.lat*(raw.dK||1)+TRIM.lat;   // no SAS: the stick is where the hand holds it, trim included
   }
   SAS.outLon=sat(lon,1);SAS.outLat=sat(lat,1);
   if(S.onGround&&!light){SAS.intL=TRIM.lon;SAS.intR=TRIM.lat;SAS.intP=TRIM.ped;}   // no wind-up against the skids

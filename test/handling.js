@@ -187,6 +187,12 @@ console.log('\n■ Gamepad mapping: learning, slider collective, dead zone, bloc
  check('dead zone: nothing below 6 %',Math.abs(vals[0]),0,0.0001,'');check('dead zone: no step at its edge (raw just above)',Math.abs(vals[1]),0,0.01,'');check('dead zone: scaled above it (10 % → ~4 %)',vals[3],0.03,0.05,'');
  F.cfg.padCurve='mild';pad.axes[2]=0.5;F.inputStep(F.DT);check('(2.20.0) mild curve, thumb stick: half the stick → 25 % (cubic blend after the dead zone)',F.padSample().lat,0.23,0.27,'');
  F.PAD.prof[F.PAD.active].kind='stick';check('(2.21.0) … a long-travel stick keeps the power 1.25: 39 %',F.padSample().lat,0.37,0.40,'');F.pads[0]=null;}
+console.log('\n■ (2.21.1) A thumb stick: the attitude command follows it at a limited rate, straight forward does not roll');
+{const F=fresh('hover');F.padPreset('gamepad');const pad={index:0,id:'t',mapping:'standard',connected:true,axes:[0,0,0,0],buttons:Array.from({length:17},()=>({value:0,pressed:false}))};F.pads[0]=pad;F.cfg.padCyc='normal';let pm=0,phm=0;const ph0=trace(F).phi;
+ run(F,4,t=>{pad.axes[2]=t<0.2?0:t<1.7?1:t<3.2?-1:0;},()=>{const tr=trace(F);pm=Math.max(pm,Math.abs(tr.p));phm=Math.max(phm,Math.abs(tr.phi-ph0));});
+ check('stop to stop sideways in the hover: peak roll rate (2.20: 110 °/s)',pm,10,40,'°/s');check('… largest bank from the trim (2.20: 40°)',phm,10,30,'deg');
+ pad.axes[2]=0.2;pad.axes[3]=-1;F.inputStep(F.DT);check('forward to the stop, the thumb 20 % to the side: nothing sideways',Math.abs(F.padSample().lat),0,0.001,'');
+ pad.axes[2]=0.7;pad.axes[3]=-0.7;F.inputStep(F.DT);check('… a diagonal stays one',F.padSample().lat,0.2,0.5,'');pad.axes[2]=pad.axes[3]=0;F.pads[0]=null;}
 console.log('\n■ (2.21.0) A mapping per controller: templates, profiles, bindings by the controller\'s name');
 {const F=fresh('hover');const P=F.PAD,btns=n=>Array.from({length:n},()=>({value:0,pressed:false}));
  const gp={index:0,id:'Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 02fd)',mapping:'standard',connected:true,axes:[0,0,0,0],buttons:btns(17)};

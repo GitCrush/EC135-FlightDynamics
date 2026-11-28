@@ -194,7 +194,7 @@ body.viewmode #stage{cursor:grab}
   <canvas id="ovl"></canvas>
   <div id="menu" role="dialog" aria-label="Menu">
     <div class="win">
-      <div class="mhead"><b>Menu</b><span class="ver">EC135 Flight Dynamics 2.21.0</span><span class="pz" id="menuPz">paused</span><button id="menuClose" title="Esc">Close <kbd>Esc</kbd></button></div>
+      <div class="mhead"><b>Menu</b><span class="ver">EC135 Flight Dynamics 2.21.1</span><span class="pz" id="menuPz">paused</span><button id="menuClose" title="Esc">Close <kbd>Esc</kbd></button></div>
       <nav id="menuTabs"></nav>
       <div id="menuBody"></div>
     </div>
@@ -325,7 +325,7 @@ const wrapPi=a=>{a=(a+Math.PI)%(2*Math.PI);if(a<0)a+=2*Math.PI;return a-Math.PI;
 /* Deterministic PRNG (mulberry32): the harness needs identical turbulence
    between runs. */
 function makeRng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
-const APP_VERSION='2.21.0';   // (2.12.6) set by build.py from package.json
+const APP_VERSION='2.21.1';   // (2.12.6) set by build.py from package.json
 
 /* ═══════════════ ATMOSPHERE, WIND, TERRAIN ═══════════════ */
 /* ISA with a temperature offset (hot-and-high is a helicopter's main
@@ -1867,7 +1867,14 @@ function sasApply(dt,raw){
        mode works against a trim datum, which is this law with T or a left click), a spring-centred device (gamepad,
        joystick, the arrow keys, which centre when released) the rate command, whose centre it finds by itself. */
     const law=cfg.cycLaw==='auto'?((raw.dev||'mouse')==='mouse'?'acah':'rcah'):cfg.cycLaw;
-    const rc=SAS.fwd&&law!=='acah',offL=(15*raw.lon+13*raw.lon**3)*DEG,offR=(20*raw.lat+20*raw.lat**3)*DEG;
+    const rc=SAS.fwd&&law!=='acah',acK=raw.acK||1,offL0=(15*raw.lon+13*raw.lon**3)*DEG*acK,offR0=(20*raw.lat+20*raw.lat**3)*DEG*acK;
+    /* (2.21.1) A thumb stick (raw.acK, raw.acR from the setup's 'Cyclic response'): a share of the attitude command (normal 0.65:
+       full stick 18° of pitch and 26° of bank from the trim) and the command following the stick at a limited rate (normal 30 °/s
+       of bank, 20 °/s of pitch). A thumb flicked from one stop to the other commanded 40° of bank to 40° the other way at once, and
+       the loop rolled the aircraft at 110 °/s; a hand on a cyclic reverses a hover over a second or two. */
+    let offL=offL0,offR=offR0;
+    if(raw.acR){const r=raw.acR*DEG*dt;SAS.offLs=SAS.offLs===undefined?offL0:approach(SAS.offLs,offL0,r*0.67);SAS.offRs=SAS.offRs===undefined?offR0:approach(SAS.offRs,offR0,r);offL=SAS.offLs;offR=SAS.offRs;}
+    else{SAS.offLs=offL0;SAS.offRs=offR0;}
     if(rc!==!!SAS.rc){
       if(rc){SAS.refTh=SAS.thC===undefined?th:SAS.thC;SAS.refPhi=(SAS.phC===undefined?phi:SAS.phC)-phMix;SAS.rcL=raw.lon;SAS.rcR=raw.lat;}
       else if(SAS.fwd){const t0=SAS.thC===undefined?th:SAS.thC,p0=(SAS.phC===undefined?phi:SAS.phC)-phMix;TRIM.th=t0;TRIM.phi=p0;SAS.refTh=t0+offL;SAS.refPhi=p0-offR;}   // (2.16.8) at speed, by a change of device: trimmed where it is
@@ -1877,7 +1884,7 @@ function sasApply(dt,raw){
     if(rc){
       const fold=(o,v)=>o*v<=0?0:Math.abs(v)<Math.abs(o)?v:o;SAS.rcL=fold(SAS.rcL||0,raw.lon);SAS.rcR=fold(SAS.rcR||0,raw.lat);   // the held stick at the switch folds back to the centre with the hand
       const dz=v=>Math.sign(v)*Math.max(0,Math.abs(v)-0.03)/0.97,uL=dz(raw.lon-SAS.rcL),uR=dz(raw.lat-SAS.rcR);
-      const kR=raw.rcK||1;qC=-40*DEG*kR*uL;pC=90*DEG*kR*uR;   // (2.20.0) a gamepad (raw.rcK, setup 'Cyclic response'): 0.6 of it by default, 24°/s of pitch and 54°/s of roll at the stop   // stick forward = nose down; about the bare aircraft's rates (80 to 100°/s of roll at the stop)
+      const kR=raw.rcK||1;qC=-40*DEG*kR*uL;pC=90*DEG*(raw.rcKr||kR)*uR;   // (2.21.1) roll with a gain of its own (normal 0.45: 40 °/s at the stop)   // (2.20.0) a gamepad (raw.rcK, setup 'Cyclic response'): 0.6 of it by default, 24°/s of pitch and 54°/s of roll at the stop   // stick forward = nose down; about the bare aircraft's rates (80 to 100°/s of roll at the stop)
       /* (2.16.6) The envelope (±26° of pitch, ±43° of bank): the reference slows over the last 8° before its
          limit and stops there, and the commanded rate is the reference's own, so the damping stops the
          aircraft with it. Until now the full rate was still fed forward at the limit: full stick held at
@@ -1912,9 +1919,9 @@ function sasApply(dt,raw){
     // light on the skids the integrators may lead the stick by a bounded amount, as a pilot's hand does before the aircraft comes free
     lon=2.0*eL+0.85*(q-qC)+SAS.intL; lat=2.2*eR-0.7*(p-pC)+SAS.intR;SAS.thC=thC;SAS.phC=phC;     // well damped: no overshoot after a large input; under rate command the commanded rate is not damped
   }else if(mode==='damp'){
-    lon=raw.lon+0.35*q+TRIM.lon; lat=raw.lat-0.35*p+TRIM.lat;         // rate damping only; the trim stick is still fed forward
+    lon=raw.lon*(raw.dK||1)+0.35*q+TRIM.lon; lat=raw.lat*(raw.dK||1)-0.35*p+TRIM.lat;         // rate damping only; the trim stick is still fed forward; (2.21.1) a thumb stick's share of the cyclic (raw.dK)
   }else if(!raw.att){
-    lon=raw.lon+TRIM.lon; lat=raw.lat+TRIM.lat;                       // no SAS: the stick is where the hand holds it, trim included
+    lon=raw.lon*(raw.dK||1)+TRIM.lon; lat=raw.lat*(raw.dK||1)+TRIM.lat;   // no SAS: the stick is where the hand holds it, trim included
   }
   SAS.outLon=sat(lon,1);SAS.outLat=sat(lat,1);
   if(S.onGround&&!light){SAS.intL=TRIM.lon;SAS.intR=TRIM.lat;SAS.intP=TRIM.ped;}   // no wind-up against the skids
@@ -2102,7 +2109,7 @@ const wrapPi=a=>{a=(a+Math.PI)%(2*Math.PI);if(a<0)a+=2*Math.PI;return a-Math.PI;
 /* Deterministic PRNG (mulberry32): the harness needs identical turbulence
    between runs. */
 function makeRng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
-const APP_VERSION='2.21.0';   // (2.12.6) set by build.py from package.json
+const APP_VERSION='2.21.1';   // (2.12.6) set by build.py from package.json
 
 /* ═══════════════ ATMOSPHERE, WIND, TERRAIN ═══════════════ */
 /* ISA with a temperature offset (hot-and-high is a helicopter's main
@@ -3644,7 +3651,14 @@ function sasApply(dt,raw){
        mode works against a trim datum, which is this law with T or a left click), a spring-centred device (gamepad,
        joystick, the arrow keys, which centre when released) the rate command, whose centre it finds by itself. */
     const law=cfg.cycLaw==='auto'?((raw.dev||'mouse')==='mouse'?'acah':'rcah'):cfg.cycLaw;
-    const rc=SAS.fwd&&law!=='acah',offL=(15*raw.lon+13*raw.lon**3)*DEG,offR=(20*raw.lat+20*raw.lat**3)*DEG;
+    const rc=SAS.fwd&&law!=='acah',acK=raw.acK||1,offL0=(15*raw.lon+13*raw.lon**3)*DEG*acK,offR0=(20*raw.lat+20*raw.lat**3)*DEG*acK;
+    /* (2.21.1) A thumb stick (raw.acK, raw.acR from the setup's 'Cyclic response'): a share of the attitude command (normal 0.65:
+       full stick 18° of pitch and 26° of bank from the trim) and the command following the stick at a limited rate (normal 30 °/s
+       of bank, 20 °/s of pitch). A thumb flicked from one stop to the other commanded 40° of bank to 40° the other way at once, and
+       the loop rolled the aircraft at 110 °/s; a hand on a cyclic reverses a hover over a second or two. */
+    let offL=offL0,offR=offR0;
+    if(raw.acR){const r=raw.acR*DEG*dt;SAS.offLs=SAS.offLs===undefined?offL0:approach(SAS.offLs,offL0,r*0.67);SAS.offRs=SAS.offRs===undefined?offR0:approach(SAS.offRs,offR0,r);offL=SAS.offLs;offR=SAS.offRs;}
+    else{SAS.offLs=offL0;SAS.offRs=offR0;}
     if(rc!==!!SAS.rc){
       if(rc){SAS.refTh=SAS.thC===undefined?th:SAS.thC;SAS.refPhi=(SAS.phC===undefined?phi:SAS.phC)-phMix;SAS.rcL=raw.lon;SAS.rcR=raw.lat;}
       else if(SAS.fwd){const t0=SAS.thC===undefined?th:SAS.thC,p0=(SAS.phC===undefined?phi:SAS.phC)-phMix;TRIM.th=t0;TRIM.phi=p0;SAS.refTh=t0+offL;SAS.refPhi=p0-offR;}   // (2.16.8) at speed, by a change of device: trimmed where it is
@@ -3654,7 +3668,7 @@ function sasApply(dt,raw){
     if(rc){
       const fold=(o,v)=>o*v<=0?0:Math.abs(v)<Math.abs(o)?v:o;SAS.rcL=fold(SAS.rcL||0,raw.lon);SAS.rcR=fold(SAS.rcR||0,raw.lat);   // the held stick at the switch folds back to the centre with the hand
       const dz=v=>Math.sign(v)*Math.max(0,Math.abs(v)-0.03)/0.97,uL=dz(raw.lon-SAS.rcL),uR=dz(raw.lat-SAS.rcR);
-      const kR=raw.rcK||1;qC=-40*DEG*kR*uL;pC=90*DEG*kR*uR;   // (2.20.0) a gamepad (raw.rcK, setup 'Cyclic response'): 0.6 of it by default, 24°/s of pitch and 54°/s of roll at the stop   // stick forward = nose down; about the bare aircraft's rates (80 to 100°/s of roll at the stop)
+      const kR=raw.rcK||1;qC=-40*DEG*kR*uL;pC=90*DEG*(raw.rcKr||kR)*uR;   // (2.21.1) roll with a gain of its own (normal 0.45: 40 °/s at the stop)   // (2.20.0) a gamepad (raw.rcK, setup 'Cyclic response'): 0.6 of it by default, 24°/s of pitch and 54°/s of roll at the stop   // stick forward = nose down; about the bare aircraft's rates (80 to 100°/s of roll at the stop)
       /* (2.16.6) The envelope (±26° of pitch, ±43° of bank): the reference slows over the last 8° before its
          limit and stops there, and the commanded rate is the reference's own, so the damping stops the
          aircraft with it. Until now the full rate was still fed forward at the limit: full stick held at
@@ -3689,9 +3703,9 @@ function sasApply(dt,raw){
     // light on the skids the integrators may lead the stick by a bounded amount, as a pilot's hand does before the aircraft comes free
     lon=2.0*eL+0.85*(q-qC)+SAS.intL; lat=2.2*eR-0.7*(p-pC)+SAS.intR;SAS.thC=thC;SAS.phC=phC;     // well damped: no overshoot after a large input; under rate command the commanded rate is not damped
   }else if(mode==='damp'){
-    lon=raw.lon+0.35*q+TRIM.lon; lat=raw.lat-0.35*p+TRIM.lat;         // rate damping only; the trim stick is still fed forward
+    lon=raw.lon*(raw.dK||1)+0.35*q+TRIM.lon; lat=raw.lat*(raw.dK||1)-0.35*p+TRIM.lat;         // rate damping only; the trim stick is still fed forward; (2.21.1) a thumb stick's share of the cyclic (raw.dK)
   }else if(!raw.att){
-    lon=raw.lon+TRIM.lon; lat=raw.lat+TRIM.lat;                       // no SAS: the stick is where the hand holds it, trim included
+    lon=raw.lon*(raw.dK||1)+TRIM.lon; lat=raw.lat*(raw.dK||1)+TRIM.lat;   // no SAS: the stick is where the hand holds it, trim included
   }
   SAS.outLon=sat(lon,1);SAS.outLat=sat(lat,1);
   if(S.onGround&&!light){SAS.intL=TRIM.lon;SAS.intR=TRIM.lat;SAS.intP=TRIM.ped;}   // no wind-up against the skids
@@ -3994,6 +4008,9 @@ function padSample(){const M=PAD.map;let lat=padAxis(M.lat,true)||0,lon=padAxis(
      half the travel 42 % of the command, and a thumb rarely moves less: 30 % of the travel is now 14 %, half 27 %, the stop the full
      command. A joystick (long travel) keeps the power curve. */
   const e=cfg.padCurve==='strong'?0.8:cfg.padCurve==='linear'?0:0.6,cx=padKind()==='stick'?pex:v=>(1-e)*v+e*v*v*v;
+  /* (2.21.1) A thumb pushing the stick forward drifts sideways on its arc: a cross dead zone that grows with the other axis (a
+     quarter of its deflection, the 'bowtie'), so straight forward or back does not also roll; a diagonal stays a diagonal */
+  if(padKind()!=='stick'){const cr=(v,o)=>{const d=0.25*Math.abs(o);return Math.abs(v)<=d?0:Math.sign(v)*(Math.abs(v)-d)/(1-d);},x=lat,y=lon;lat=cr(x,y);lon=cr(y,x);}
   return {lat:cx(lat),lon:cx(lon),ped:pex(ped),pedT,cv:padAxis(M.col,!M.col||M.col.mode!=='position')};}
 // the yaw-rate demand (°/s, rate mode) or the pedal position the pedal inputs make
 function padPedOut(ped,pedT){const st=Math.sign(ped)*Math.pow(Math.abs(ped),1.3),tr=Math.sign(pedT)*Math.pow(Math.abs(pedT),1.6);
@@ -4292,7 +4309,12 @@ function inputStep(dt){
   lon+=DEV.kbd.lon;lat+=DEV.kbd.lat;if(src==='none'&&(kx||ky))src='keys';
   if(padActive&&Math.abs(gLon)+Math.abs(gLat)>0.1)DEV.cycDev='pad';else if((kx||ky)&&!beep)DEV.cycDev='keys';   // (2.16.8) the device that last moved the cyclic chooses the law under 'auto'
   raw.dev=DEV.cycDev||'mouse';
-  raw.rcK=raw.dev==='pad'&&padKind()!=='stick'?(cfg.padCyc==='gentle'?0.45:cfg.padCyc==='sharp'?1:0.6):1;   // (2.20.0) the rate command's gain on a thumb stick
+  /* (2.20.0, 2.21.1) A thumb stick has a centimetre where a cyclic has a hand's travel (setup 'Cyclic response', gentle / normal /
+     sharp): the rate command's gains in pitch and roll (normal 24 and 40 °/s at the stop), the attitude command's share and the rate it
+     follows the stick at (normal 0.65 and 30 °/s), and without the attitude hold the thumb's share of the cyclic around the trim
+     (normal half). 'sharp' and a long-travel stick: the whole of each. */
+  {const pk=raw.dev==='pad'&&padKind()!=='stick'?(cfg.padCyc||'normal'):null,G={gentle:[0.45,0.3,0.5,20,0.35],normal:[0.6,0.45,0.65,30,0.5]}[pk]||[1,1,1,0,1];
+   raw.rcK=G[0];raw.rcKr=G[1];raw.acK=G[2];raw.acR=G[3];raw.dK=G[4];}
   raw.att=false;
   raw.lon=sat(lon,1);raw.lat=sat(lat,1);raw.ped=sat(raw.ped,1);   // the trim lives in TRIM (SAS), not as a stick offset
   raw.src=src;

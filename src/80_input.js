@@ -156,6 +156,9 @@ function padSample(){const M=PAD.map;let lat=padAxis(M.lat,true)||0,lon=padAxis(
      half the travel 42 % of the command, and a thumb rarely moves less: 30 % of the travel is now 14 %, half 27 %, the stop the full
      command. A joystick (long travel) keeps the power curve. */
   const e=cfg.padCurve==='strong'?0.8:cfg.padCurve==='linear'?0:0.6,cx=padKind()==='stick'?pex:v=>(1-e)*v+e*v*v*v;
+  /* (2.21.1) A thumb pushing the stick forward drifts sideways on its arc: a cross dead zone that grows with the other axis (a
+     quarter of its deflection, the 'bowtie'), so straight forward or back does not also roll; a diagonal stays a diagonal */
+  if(padKind()!=='stick'){const cr=(v,o)=>{const d=0.25*Math.abs(o);return Math.abs(v)<=d?0:Math.sign(v)*(Math.abs(v)-d)/(1-d);},x=lat,y=lon;lat=cr(x,y);lon=cr(y,x);}
   return {lat:cx(lat),lon:cx(lon),ped:pex(ped),pedT,cv:padAxis(M.col,!M.col||M.col.mode!=='position')};}
 // the yaw-rate demand (°/s, rate mode) or the pedal position the pedal inputs make
 function padPedOut(ped,pedT){const st=Math.sign(ped)*Math.pow(Math.abs(ped),1.3),tr=Math.sign(pedT)*Math.pow(Math.abs(pedT),1.6);
@@ -454,7 +457,12 @@ function inputStep(dt){
   lon+=DEV.kbd.lon;lat+=DEV.kbd.lat;if(src==='none'&&(kx||ky))src='keys';
   if(padActive&&Math.abs(gLon)+Math.abs(gLat)>0.1)DEV.cycDev='pad';else if((kx||ky)&&!beep)DEV.cycDev='keys';   // (2.16.8) the device that last moved the cyclic chooses the law under 'auto'
   raw.dev=DEV.cycDev||'mouse';
-  raw.rcK=raw.dev==='pad'&&padKind()!=='stick'?(cfg.padCyc==='gentle'?0.45:cfg.padCyc==='sharp'?1:0.6):1;   // (2.20.0) the rate command's gain on a thumb stick
+  /* (2.20.0, 2.21.1) A thumb stick has a centimetre where a cyclic has a hand's travel (setup 'Cyclic response', gentle / normal /
+     sharp): the rate command's gains in pitch and roll (normal 24 and 40 °/s at the stop), the attitude command's share and the rate it
+     follows the stick at (normal 0.65 and 30 °/s), and without the attitude hold the thumb's share of the cyclic around the trim
+     (normal half). 'sharp' and a long-travel stick: the whole of each. */
+  {const pk=raw.dev==='pad'&&padKind()!=='stick'?(cfg.padCyc||'normal'):null,G={gentle:[0.45,0.3,0.5,20,0.35],normal:[0.6,0.45,0.65,30,0.5]}[pk]||[1,1,1,0,1];
+   raw.rcK=G[0];raw.rcKr=G[1];raw.acK=G[2];raw.acR=G[3];raw.dK=G[4];}
   raw.att=false;
   raw.lon=sat(lon,1);raw.lat=sat(lat,1);raw.ped=sat(raw.ped,1);   // the trim lives in TRIM (SAS), not as a stick offset
   raw.src=src;
