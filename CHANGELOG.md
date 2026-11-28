@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.21.2 — 2026-11-28 · Cyclic response: normal by default
+
+- *Cyclic response* starts at *normal*, also where an earlier choice was saved: until 2.21.1 it set the rate command only, so a
+  gentle or sharp saved then meant something else. The default is marked in the menu and on the mapping screen.
+
 ## 2.21.1 — 2026-11-28 · A thumb stick that does not throw the aircraft about
 
 Reported: strong rolling on a gamepad, forward, back and sideways and on every change of direction. Measured with the right stick

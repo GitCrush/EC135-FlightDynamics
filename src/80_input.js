@@ -91,13 +91,14 @@ function padEdited(){DEV.padMap='custom';const p=padProf();if(p)p.edited=true;pa
 function padProfOn(key){return !!key&&PAD.pads.some(p=>p&&p.connected&&p.id===key);}
 function padPreset(name){if(!PAD_PRESETS[name])return;PAD.map=JSON.parse(JSON.stringify(PAD_PRESETS[name]));PAD.colPosSeen=null;
   const p=padProf();if(p){p.map=PAD.map;p.tpl=name;p.edited=false;p.kind=padTplKind(name);padBind(p);}DEV.padMap=name;padSave();}
-function padSave(){try{localStorage.setItem('ec135fd.pad',JSON.stringify({v:9,prof:PAD.prof,active:PAD.active,map:PAD.map,dead:cfg.padDead,curve:cfg.padCurve,cyc:cfg.padCyc,colSpd:cfg.padColSpd,ped:cfg.padPed,look:cfg.padLook,preset:DEV.padMap}));}catch(e){}}
+function padSave(){try{localStorage.setItem('ec135fd.pad',JSON.stringify({v:10,prof:PAD.prof,active:PAD.active,map:PAD.map,dead:cfg.padDead,curve:cfg.padCurve,cyc:cfg.padCyc,colSpd:cfg.padColSpd,ped:cfg.padPed,look:cfg.padLook,preset:DEV.padMap}));}catch(e){}}
 function padLoad(){try{const j=JSON.parse(localStorage.getItem('ec135fd.pad')||'null');
+  /* (2.21.2) 'Cyclic response' saved before 2.21.1 meant less (the rate command only): it starts at normal again, the default */
   if(j&&(j.v||1)>=9&&j.prof&&typeof j.prof==='object'&&Object.keys(j.prof).length){   // (2.21.0) a mapping per controller
-    if(j.dead!==undefined)cfg.padDead=j.dead;if(j.curve)cfg.padCurve=j.curve;if(j.cyc)cfg.padCyc=j.cyc;if(j.colSpd)cfg.padColSpd=j.colSpd;if(j.ped)cfg.padPed=j.ped;if(j.look)cfg.padLook=j.look;
+    if(j.dead!==undefined)cfg.padDead=j.dead;if(j.curve)cfg.padCurve=j.curve;if(j.cyc&&(j.v||1)>=10)cfg.padCyc=j.cyc;if(j.colSpd)cfg.padColSpd=j.colSpd;if(j.ped)cfg.padPed=j.ped;if(j.look)cfg.padLook=j.look;
     PAD.prof=j.prof;for(const k in PAD.prof){const pr=PAD.prof[k];if(!pr||!pr.map)delete PAD.prof[k];else{if(!pr.map.btn)pr.map.btn={};if(pr.kind!=='stick')pr.kind='gamepad';}}
     const key=PAD.prof[j.active]?j.active:Object.keys(PAD.prof)[0];if(key){const pr=PAD.prof[key];PAD.active=key;PAD.map=pr.map;DEV.padMap=pr.edited?'custom':(pr.tpl||'custom');}}
-  else if(j&&j.map){PAD.map=j.map;if(j.dead!==undefined)cfg.padDead=j.dead;if(j.curve)cfg.padCurve=j.curve;if(j.cyc)cfg.padCyc=j.cyc;if(j.colSpd)cfg.padColSpd=j.colSpd;if(j.ped)cfg.padPed=j.ped;if(j.look)cfg.padLook=j.look;if(j.preset)DEV.padMap=j.preset;
+  else if(j&&j.map){PAD.map=j.map;if(j.dead!==undefined)cfg.padDead=j.dead;if(j.curve)cfg.padCurve=j.curve;if(j.cyc&&(j.v||1)>=10)cfg.padCyc=j.cyc;if(j.colSpd)cfg.padColSpd=j.colSpd;if(j.ped)cfg.padPed=j.ped;if(j.look)cfg.padLook=j.look;if(j.preset)DEV.padMap=j.preset;
     if((j.v||1)<3&&DEV.padMap!=='joystick'){DEV.padMap='gamepad';PAD.map=JSON.parse(JSON.stringify(PAD_PRESETS.gamepad));}   // (2.18.5) and again: the pedals back on the stick
     else if((j.v||1)<5&&DEV.padMap!=='joystick'){if(PAD_PRESETS[DEV.padMap])PAD.map=JSON.parse(JSON.stringify(PAD_PRESETS[DEV.padMap]));else{if(PAD.map.ped&&PAD.map.ped.a===0)PAD.map.ped=null;}}   // (2.19.0) the pedals off the left stick, R3 looks
     if((j.v||1)<6&&DEV.padMap!=='joystick'){if(PAD_PRESETS[DEV.padMap])PAD.map=JSON.parse(JSON.stringify(PAD_PRESETS[DEV.padMap]));   // (2.19.1) LB looks, the stick clicks glance
