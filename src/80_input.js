@@ -32,7 +32,7 @@ function trimKey(){trimSet();if(typeof HUD!=='undefined')HUD.trimT=performance.n
   /* (2.22.1) A spring stick cannot stay where the trim put the cyclic: held deflected through the trim, it would add its deflection
      a second time, and let go, take it away again. As the force trim of the real cyclic holds the stick where it was: from the trim
      on the controller's cyclic is ignored (and its lag emptied) until the stick is back at its centre, then it flies from there. */
-  if(typeof PAD!=='undefined'){PAD.trimHold=true;PAD.cf={lat:0,lon:0};}}
+  if(typeof PAD!=='undefined'){PAD.trimHold=true;PAD.cf={lat:0,lon:0};if(SAS.mode==='damp'||SAS.mode==='raw')PAD.trimHoldP=true;}}
 function lookStart(){if(DEV.look.on)return;DEV.look.on=true;
   if(!DEV.mouse.armed){const st=DEV.look.stage;if(st&&st.requestPointerLock){try{const r=st.requestPointerLock();if(r&&r.catch)r.catch(()=>{});}catch(e){}}DEV.look.ownLock=true;}}
 function lookStop(){if(!DEV.look.on)return;DEV.look.on=false;
@@ -168,7 +168,10 @@ function padSample(){const M=PAD.map;let lat=padAxis(M.lat,true)||0,lon=padAxis(
   if(padKind()!=='stick'){const cr=(v,o)=>{const d=0.25*Math.max(0,Math.abs(o)-0.2)/0.8;return Math.abs(v)<=d?0:Math.sign(v)*(Math.abs(v)-d)/(1-d);},x=lat,y=lon;lat=cr(x,y);lon=cr(y,x);}
   return {lat:cx(lat),lon:cx(lon),ped:pex(ped),pedT,cv:padAxis(M.col,!M.col||M.col.mode!=='position')};}
 // the yaw-rate demand (°/s, rate mode) or the pedal position the pedal inputs make
-function padPedOut(ped,pedT){const st=Math.sign(ped)*Math.pow(Math.abs(ped),1.3),tr=Math.sign(pedT)*Math.pow(Math.abs(pedT),1.6);
+function padPedOut(ped,pedT,direct){const st=Math.sign(ped)*Math.pow(Math.abs(ped),1.3),tr=Math.sign(pedT)*Math.pow(Math.abs(pedT),1.6);
+  /* (2.23.0) the direct yaw law (Realistic): the device's whole deflection and its share (the triggers half the pedal, as below);
+     sasApply's pedReach takes the last of the travel to the stop, wherever the datum is */
+  if(direct)return Math.abs(pedT)>Math.abs(ped)?{pos:clamp(tr,-1,1),k:0.5}:{pos:clamp(ped,-1,1),k:1};
   return cfg.padPed==='direct'||padKind()==='stick'?{pos:clamp(ped+tr*0.5,-1,1)}:{rate:clamp(st+tr,-1,1)*(cfg.pedRate||25)};}
 function padTrig(m){const u=padSrc(m);return u<0.04?0:(u-0.04)/0.96;}   // a small dead band: a trigger at rest is not quite 0
 function padAxis(m,stick){
@@ -433,12 +436,17 @@ function inputStep(dt){
   engSeqStep();   // (2.16) Shift+E's sequence, one step when the engines are ready
   // ---- pedals: an offset from the trim pedal; 'heading' = key is a yaw-rate demand, the SAS holds the heading when released
   const pedKey=(k.KeyD?1:0)-(k.KeyA?1:0)+(cfg.mouseButtons==='pedals'&&DEV.mouse.armed?((DEV.mouse.r?1:0)-(DEV.mouse.l?1:0)):0);
-  raw.yawCmd=0;
-  if(padActive&&(Math.abs(gPed)>0||Math.abs(gPedT)>0)){const o=padPedOut(gPed,gPedT);if(o.pos!==undefined)raw.ped=o.pos;else{raw.ped=0;raw.yawCmd=o.rate*DEG;}}   // (2.18.5) a spring stick: a yaw-rate demand, the heading held when let go (half way about 9°/s); 'direct': the pedal position. (2.18.6) the triggers added
+  raw.yawCmd=0;raw.pK=1;
+  /* (2.23.0) Without the attitude hold (Realistic) the yaw law is direct: every pedal device gives a pedal position (the yaw-rate
+     demand of the assisted levels does not exist there), and a spring pedal (stick, triggers) held through the trim is ignored
+     until it is back at rest, as the cyclic (trimKey). */
+  const pedDirect=typeof SAS!=='undefined'&&(SAS.mode==='damp'||SAS.mode==='raw');
+  if(PAD.trimHoldP){if(Math.abs(gPed)<0.05&&Math.abs(gPedT)<0.05)PAD.trimHoldP=false;else{gPed=0;gPedT=0;}}
+  if(padActive&&(Math.abs(gPed)>0||Math.abs(gPedT)>0)){const o=padPedOut(gPed,gPedT,pedDirect);raw.pK=o.k||1;if(o.pos!==undefined)raw.ped=o.pos;else{raw.ped=0;raw.yawCmd=o.rate*DEG;}}   // (2.18.5) a spring stick: a yaw-rate demand, the heading held when let go (half way about 9°/s); 'direct': the pedal position. (2.18.6) the triggers added
   /* (2.18.4) The triggers spring back and travel a centimetre: as pedal positions (2.18.3) a light squeeze was a large pedal and
      letting go threw the pedals back. Now, like the pedal keys, a yaw-rate demand the SAS flies, the heading held when both are
      let go: squeezed half way 8°/s, fully 25°/s (the curve 1.6). 'direct': pedal positions at half travel, squared. */
-  else if(cfg.kbdPed==='heading'){raw.ped=0;raw.yawCmd=sat(pedKey,1)*(cfg.pedRate||25)*DEG;}   // key = yaw-rate demand; the SAS closes the loop
+  else if(cfg.kbdPed==='heading'&&!pedDirect){raw.ped=0;raw.yawCmd=sat(pedKey,1)*(cfg.pedRate||25)*DEG;}   // key = yaw-rate demand; the SAS closes the loop
   else{if(pedKey!==0)DEV.kbd.ped=sat(DEV.kbd.ped+pedKey*1.2*dt,1);else DEV.kbd.ped=approach(DEV.kbd.ped,0,0.8*dt);raw.ped=DEV.kbd.ped;}
   // ---- cyclic: mouse (virtual stick), gamepad, or arrow keys (stick moves while pressed, centres when released)
   /* An axis the tutor, the autopilot demonstration or an autopilot mode drives is not in the

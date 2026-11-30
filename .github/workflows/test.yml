@@ -72,6 +72,16 @@ jobs:
           node-version: 20
       - run: node test/handling.js
 
+  realism:
+    name: realism (random flights with guards, regressions of the findings)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node test/realism.js
+
   scenarios:
     name: scenario analysis ${{ matrix.group }}
     runs-on: ubuntu-latest

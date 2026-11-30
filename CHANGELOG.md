@@ -1,5 +1,36 @@
 # Changelog
 
+## 2.23.0 — 2026-11-30 · Hunting the unrealistic edge cases
+
+The scripted tests check what someone thought of, mostly with the attitude hold on and ideal inputs, and judge end
+values; the faults pilots met sat elsewhere. Now there is a hunt for them (`docs/REALISM_AUDIT.md`):
+
+- **`test/realism.js`** (a CI job): random flights in Realistic flown like a person flies, the gamepad's thumbs and
+  triggers through the whole device chain, the trim pressed with the stick held, pedals held through speed changes,
+  wind; guards every frame (the controls are the pilot's plus the SAS damper and nothing else, the datum moves only
+  with the trim, no steps in the physics, finite numbers), and a regression for each finding. `--long`, `--seed N`.
+- **The flight log** records the pilot's inputs and the laws' state; **`test/loganalyze.js`** lists control steps the
+  pilot did not make, law changes, trims and reversing rotations, and who caused them.
+
+What it found, fixed:
+
+- **Realistic: the pedals are the Fenestron at every speed**, as on the EC135; the SAS only damps the yaw rate. Until
+  now the assisted levels' yaw law flew there too: above 45 kt a pedal was 8° of sideslip by its sign only, and
+  slowing through 35 kt a held pedal became up to 25 °/s of yaw at once while the law kicked a third of the pedal in
+  30 ms (a pilot's log: the nose swung from 13 °/s right to 22 °/s left). Gone with it in Realistic: the
+  collective-to-pedal anticipation, the pedal following an engine failure, the yaw-rate integrator (a heading hold in
+  effect), the pedal trim creeping, pedal devices as yaw-rate demands. The trim takes the pedals as datum too.
+- **Pedal authority:** the triggers covered half the pedal around the datum; with the datum trimmed right, full left
+  trigger stayed right of centre and a right spin could not be stopped. The last of a pedal device's travel now runs
+  to the stop wherever the datum is.
+- **Fenestron chatter:** with the flow against the fan (a fast yaw against its thrust) its induced flow took the wrong
+  root of momentum theory as its thrust went to zero, and the fan thrust sawed 0 to 150 N at 22 Hz. Beyond an opposing
+  flow of the hover induced flow it now goes over to the vortex-ring curve and the windmill root, as for the main
+  rotor; in ordinary flight nothing changes (climb, cruise and yaw damping as before).
+- **The SAS damper's authority is limited** (±15 % of half travel, an estimate), as a series actuator's is.
+- **Assisted levels:** the yaw law changes (35/45 kt, a pedal let go while turning) are bumpless, and at speed the
+  sideslip follows how far the pedal goes.
+
 ## 2.22.1 — 2026-11-28 · Realistic: trimming that works with a spring stick
 
 Without the attitude hold (*Realistic*) the stick is the cyclic and the aircraft has to be flown all the time; that stays. Four

@@ -4,6 +4,15 @@ The flight-test iteration (releases 1.8 to 2.2, four flights of the frozen cards
 What it left open needs either flight data that was not found or a larger model change; each
 item has its measured reading in docs/TECHNICAL.md ("Fourth flight and the end of this iteration").
 
+Realism hunt (docs/REALISM_AUDIT.md, from 2.23.0)
+- Sweeps over speed (trim stick, pedal and attitude; steady response to a fixed pedal, cyclic and
+  collective input) against the published data, flagging steps between neighbouring speeds that a
+  single campaign flight does not cross.
+- The campaign for the assisted levels (their guards differ: the laws act there by design, so G1
+  becomes "no step the pilot did not make"), and for the mouse and keyboard chains.
+- Low-level and ground-handling flights in the campaign (lift-off, landing, slope, taxi), which the
+  robot pilot avoids today.
+
 For a next iteration (a larger model change)
 - Pitch bandwidth 2.85 against 1.84 rad/s (KNOWN). The phase delay is matched since 2.16.0 (an
   equivalent delay of 25 ms in the pitch channel: 93 ms against 92). The bandwidth itself needs a

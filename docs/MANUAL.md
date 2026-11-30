@@ -116,11 +116,12 @@ Two couplings a pilot's hands and feet take out are mixed in with the aids on: p
 
 Either law can be set for every device.
 
-**Without the attitude hold** (the *Realistic* level, or *Attitude command* off) the stick is the cyclic, and the SAS only damps the rates. That is how the EC135 flies on its basic SAS, and it is hard on purpose: left alone the hover is slowly unstable, an oscillation of about 12 s that doubles in about 5 s, so the aircraft drifts off unless you correct early and in small steps. Real students need hours before they can hold a hover.
+**Without the attitude hold** (the *Realistic* level, or *Attitude command* off) the stick is the cyclic, the pedals are the Fenestron's pitch, and the SAS only damps the rates, with limited authority. That is how the EC135 flies on its basic SAS, and it is hard on purpose: left alone the hover is slowly unstable, an oscillation of about 12 s that doubles in about 5 s, so the aircraft drifts off unless you correct early and in small steps. Real students need hours before they can hold a hover.
 
-- **Trim** (`T`, left click, `A` on the gamepad) makes where the stick is the new datum, as the force trim release does. A spring stick held through it is ignored until it is back at the centre, then it flies from there; the HUD says *Trimmed – centre the stick* meanwhile. So: hold the attitude you want, trim, let go.
+- **Trim** (`T`, left click, `A` on the gamepad) makes where the stick and the pedals are the new datum, as the force trim release does. A spring stick or trigger held through it is ignored until it is back at rest, then it flies from there; the HUD says *Trimmed – let the stick and pedals come back* meanwhile. So: hold the attitude and the pedal you want, trim, let go.
+- **The pedals are yours at every speed.** A pedal device gives the pedal position (the yaw-rate setting of *Pedals give* and the A/D keys' *heading* act only with the attitude hold). More collective means more torque: the nose yaws right unless you add left pedal, less collective the other way; an engine failure the same. In the hover a pedal turns the aircraft, at speed it slips it, and in between it does a bit of both, with no switch. Squeezed or pushed fully, a trigger or stick reaches the pedal stop wherever the datum is.
 - **Beep trim** (`Shift` + arrows, the D-pad) moves the datum at 2.5 % of the cyclic's travel a second: a tap is a fine correction.
-- **Nothing trims by itself:** the datum stays where you put it.
+- **Nothing trims, turns or holds by itself:** the datum stays where you put it, and no law moves a control you do not move (checked every frame by `test/realism.js`).
 - A thumb stick moves half the cyclic around the datum (*Cyclic response* normal). A joystick or the mouse gives finer control than a thumb.
 
 ## Tutor and coach

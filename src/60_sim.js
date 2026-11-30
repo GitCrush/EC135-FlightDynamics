@@ -209,6 +209,11 @@ function logger(dt){
     phi:S.eul[0]*RAD,th:S.eul[1]*RAD,psi:S.eul[2]*RAD,p:S.om[0]*RAD,q:S.om[1]*RAD,r:S.om[2]*RAD,
     col:S.ctl.col,lon:S.ctl.lon,lat:S.ctl.lat,ped:S.ctl.ped,T:st.T,P:S.Pload,vrs:st.vrs,stall:st.stall,ge:st.ge,
     fen:S.fen.stall,nz:S.nz,mu:st.mu,vy:S.vb[1],n:S.pos[0],e:S.pos[1],d:S.pos[2],u:S.vb[0],w:S.vb[2],rpsi:st.psi,b0:st.beta[0],b1:st.beta[1],b2:st.beta[2],b3:st.beta[3],lam0:st.lam0,cont:S.gear.contact,mode:S.eng.mode,crash:S.crash?1:0,
+    /* (2.23.0) the pilot's hands and feet (the devices, before the laws), what the laws commanded, the datum, and which law flew:
+       a flight log alone explains a reaction now (until 2.22.1 only the controls at the rotor were logged) */
+    pl:IN.raw?IN.raw.lon:0,pr:IN.raw?IN.raw.lat:0,pp:IN.raw?IN.raw.ped:0,pc:IN.raw?IN.raw.col:0,yc:IN.raw&&IN.raw.yawCmd?IN.raw.yawCmd*RAD:0,
+    cl:IN.lon,cr:IN.lat,cp:IN.ped,tl:typeof TRIM!=='undefined'?TRIM.lon:0,tr:typeof TRIM!=='undefined'?TRIM.lat:0,tp:typeof TRIM!=='undefined'?TRIM.ped:0,
+    law:typeof SAS!=='undefined'?(SAS.mode||'-')+(SAS.rc?'/rc':''):'-',yl:typeof SAS!=='undefined'?(SAS.yawLaw||'-'):'-',dev:IN.raw&&IN.raw.dev||'-',
     aoa:st.aoa.map(a=>Float32Array.from(a))};   // per-blade angles of attack: the rotor map in the replay
   if(S.logFreeze>0){S.logFreeze-=1/LOG_HZ;}
   else{S.log.push(rec);if(S.log.length>LOG_N)S.log.shift();}

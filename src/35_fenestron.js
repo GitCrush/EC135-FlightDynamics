@@ -66,7 +66,19 @@ function fenStep(f,st,dt,vb,om,wb,rho,aSound,OmMain,ped,wake,s){
   const vfa=Math.max(Math.abs(Vax+st.vi),5),fd=1/(1+(2.0*(vt[0]*vt[0]+vt[2]*vt[2])+0.5*(wake||0)*(wake||0))/(vfa*vfa));
   let vi;
   if(T>0){const vfD=f.sd*Math.sqrt(Math.max(2*T/(rho*f.A)+Vax*Vax,0));   // ducted inversion: vf from Tf and V
-    const viD=vfD-Vax;
+    let viD=vfD-Vax;
+    /* (2.23.0) Flow through the duct against the fan's own (Vax < 0: the tail swinging into the thrust side, a fast yaw against
+       the pedal) with the thrust falling towards zero: the inversion above takes the climb root there, the induced flow growing
+       to twice the opposing flow as the thrust goes to zero, while the reverse branch below has none. The thrust fell through
+       zero, the induced flow vanished, the blades loaded again: a 22 Hz saw-tooth of 0 to 150 N in the fan at 115 °/s of yaw
+       (found by the realism campaign, test/realism.js). Beyond the opposing flow equal to the hover induced flow (x < -1) the
+       induced flow now goes over to Leishman's vortex-ring curve and, past twice, the windmill-brake root (as the main rotor,
+       30_rotor.js), which goes to zero with the thrust. Within x > -1 the momentum relation stays (the duct's thrust and the
+       yaw damping are built on it; the curve there took 10 % of the shroud's thrust at x = -0.2 and the climb at Vy slid into
+       a 46° sideslip). */
+    if(Vax<0){const vh=f.sd*Math.sqrt(2*T/(rho*f.A)),x=Vax/Math.max(vh,1e-3);
+      if(x<-1){const ring=vh*(1.15-1.125*x-1.372*x*x-1.718*x*x*x-0.655*x*x*x*x)/1.15,mill=vh*(-x/2-Math.sqrt(Math.max(x*x/4-1,0)));
+        viD=lerp(viD,x>=-2?ring:x<=-2.4?mill:lerp(mill,ring,sm(-2.4,-2.0,x)),sm(-1,-2,x));}}
     let viO=st.vi;for(let it=0;it<4;it++){const V=Math.max(Math.sqrt(Vip*Vip+(Vax+viO)*(Vax+viO)),2);viO=0.5*viO+0.5*T/(2*rho*f.A*V);}   // open fan in edgewise flow
     vi=fd*viD+(1-fd)*viO;}
   /* Reverse thrust: the shroud adds little (see below), so the fan works as an open fan of
