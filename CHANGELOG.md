@@ -1,5 +1,39 @@
 # Changelog
 
+## 2.24.0 — 2026-11-30 · Random flights in every level, and what they found
+
+- **The campaign flies every level with every device** (`test/lib/campaign.js`): Realistic, the assisted levels with each
+  cyclic law and without the heading hold, the hover assist, no SAS; gamepad, joystick with twist and throttle, mouse with
+  keys, keys alone; from the ground or in the air, in calm air or wind, gusts and turbulence, with mass and temperature
+  drawn. The robot pilot has reactions of his own and strings intentions together at random: attitudes, speeds, turns,
+  hovering, sideways and backwards, pedal turns, climbs, hands off, pulses and doublets, controls slammed to the stop,
+  a pedal held through everything, trim with the stick held, beep trim, the collective dumped and pulled, landings and
+  lift-offs, autopilot modes engaged and flown against. Guards every frame (new: no control steps in one frame beyond
+  what the pilot's input explains, and hands off in calm air the attitude hold holds), and every flight's log is read
+  through `test/loganalyze.js` as a pilot's log is. A finding keeps the flight's log as CSV; the seed flies it again.
+- **CI:** the regressions and a fixed campaign over every level and device on every push; **a fresh random sample every
+  day** (56 flights of 90 s, the seed in the log, the logs of flights with findings kept as an artifact).
+
+What it found in the assisted levels and the engine, fixed (`docs/REALISM_AUDIT.md`, 15 to 24):
+
+- Lift-off with the stick held: a step of 0.24 of cyclic as the attitude law took over; the integrator light on the
+  skids clamped in one frame (0.19); at touchdown a jump back to the datum.
+- On the skids the assisted levels flew 2.23.0's direct pedals and changed yaw law at the lift-off (0.17 of pedal): the
+  level decides the yaw law now, not the cyclic's law of the moment.
+- The forward heading hold let go in one frame (0.19 of cyclic) when the stick moved; the hover heading hold dropped its
+  command at a touch of the pedal (0.18) and took a heading with a step.
+- The 2.23.0 yaw transfer carried the pilot's own pedal over: a pedal let go at the stop held for a frame, then jumped.
+- V/S handing the collective back, or a trim, moved the collective datum, and the roll mix and the pedal anticipation
+  referred to it jumped.
+- Leaving the rate command at 35 kt with the stick held, the commanded rates' share of the cyclic fell away (0.12);
+  the forward yaw law fed the raw lateral acceleration to the pedal (0.06 a frame in a fast roll), now filtered.
+- An autopilot mode let go in a pitch or roll took the rate terms into the integrator twice (0.15 of cyclic), and with
+  the stick held its offset came on top (0.17).
+- The hover assist changed law at exactly 40 kt, every few frames near it, and clamped its integrators in one frame
+  (0.45 of cyclic): a band of 35 to 40 kt now.
+- The governor's integrator ran down at idle (collective down, rotor fast): pulling again left the rotor 3 % low for
+  seconds with 560 kW in hand. Anti-windup at idle now, as at the top.
+
 ## 2.23.0 — 2026-11-30 · Hunting the unrealistic edge cases
 
 The scripted tests check what someone thought of, mostly with the attitude hold on and ideal inputs, and judge end

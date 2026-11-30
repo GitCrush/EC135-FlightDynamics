@@ -128,9 +128,9 @@ function trimSet(){
   // the commanded attitude, not the measured one: the aircraft may still be on its way there
   /* (2.22.1) without the attitude hold the trim is the stick's position (SAS.stkLon/Lat), not the output with the rate damper's
      share in it: that share is added again from the next frame on, and in a pitch of 10 °/s was 6 % of cyclic in the trim */
-  TRIM.th=SAS.mode==='att'&&SAS.thC!==undefined?SAS.thC:S.eul[1];TRIM.phi=SAS.mode==='att'&&SAS.phC!==undefined?SAS.phC-H.mix.roll*DEG*clamp(IN.raw.col-TRIM.col,-0.4,0.4):S.eul[0];TRIM.col=IN.raw.col;TRIM.qm=S.eng.Qmast;const dir=(SAS.mode==='damp'||SAS.mode==='raw')&&SAS.stkLon!==undefined;TRIM.lon=dir?clamp(SAS.stkLon,-1,1):SAS.outLon;TRIM.lat=dir?clamp(SAS.stkLat,-1,1):SAS.outLat;if(dir&&SAS.stkPed!==undefined)TRIM.ped=clamp(SAS.stkPed,-1,1);   // (2.23.0) and the pedals' (direct yaw)
+  TRIM.th=SAS.mode==='att'&&SAS.thC!==undefined?SAS.thC:S.eul[1];TRIM.phi=SAS.mode==='att'&&SAS.phC!==undefined?SAS.phC-H.mix.roll*DEG*clamp(IN.raw.col-TRIM.col,-0.4,0.4):S.eul[0];TRIM.col=IN.raw.col;TRIM.qm=S.eng.Qmast;const dir=(SAS.mode==='damp'||SAS.mode==='raw')&&SAS.stkLon!==undefined;TRIM.lon=dir?clamp(SAS.stkLon,-1,1):SAS.outLon;TRIM.lat=dir?clamp(SAS.stkLat,-1,1):SAS.outLat;if(yawDirectLaw()&&SAS.stkPed!==undefined)TRIM.ped=clamp(SAS.stkPed,-1,1);   // (2.23.0) and the pedals' (direct yaw)
   SAS.refTh=TRIM.th;SAS.refPhi=TRIM.phi;SAS.thC=TRIM.th;SAS.phC=TRIM.phi;SAS.intL=SAS.outLon-0.85*S.om[1];SAS.intR=SAS.outLat+0.7*S.om[0];
-  if(typeof DEV!=='undefined'){DEV.kbd.lon=DEV.kbd.lat=0;DEV.mouse.vx=DEV.mouse.vy=0;if(dir)DEV.kbd.ped=0;}
+  if(typeof DEV!=='undefined'){DEV.kbd.lon=DEV.kbd.lat=0;DEV.mouse.vx=DEV.mouse.vy=0;if(yawDirectLaw())DEV.kbd.ped=0;}
 }
 /* Clear the trim (key Y): back to the hover trim, eased in by the reference rate limit. */
 function trimClear(){const h=TRIM.hover||{th:3.6*DEG,phi:4.2*DEG,lon:-0.385,lat:0.01};TRIM.th=h.th;TRIM.phi=h.phi;TRIM.lon=h.lon;TRIM.lat=h.lat;SAS.toTrim=!!SAS.rc;
@@ -153,12 +153,20 @@ function trimLearn(dt,raw){
   /* (2.22.1) Without the attitude hold no law measures the trim stick (its integrator stands still): the stick's datum is where the
      pilot trimmed it. Until 2.22.0 it crept here (over ~10 s) towards the integrator's last value, a cyclic input nobody made. */
   const direct=SAS.mode==='damp'||SAS.mode==='raw';
-  if(calm&&(hover||S.ias>30*KT)){const k=Math.min(1,dt/10);TRIM.th+=(S.eul[1]-TRIM.th)*k;TRIM.phi+=(S.eul[0]-TRIM.phi)*k;if(!direct){TRIM.lon+=(SAS.intL-TRIM.lon)*k;TRIM.lat+=(SAS.intR-TRIM.lat)*k;}if(!direct&&Math.abs(raw.ped)<0.04)TRIM.ped+=((SAS.intP||TRIM.ped)-TRIM.ped)*k;
+  if(calm&&(hover||S.ias>30*KT)){const k=Math.min(1,dt/10);TRIM.th+=(S.eul[1]-TRIM.th)*k;TRIM.phi+=(S.eul[0]-TRIM.phi)*k;if(!direct){TRIM.lon+=(SAS.intL-TRIM.lon)*k;TRIM.lat+=(SAS.intR-TRIM.lat)*k;}if(!yawDirectLaw()&&Math.abs(raw.ped)<0.04)TRIM.ped+=((SAS.intP||TRIM.ped)-TRIM.ped)*k;
     if(hover&&Math.abs(S.vs)<0.3)TRIM.hover={th:TRIM.th,phi:TRIM.phi,lon:TRIM.lon,lat:TRIM.lat};}   // the hover trim Y returns to
 }
 /* (2.23.0) The SAS's series actuators have limited authority (a damper, not an autopilot): at most 15 % of a control's half travel,
    about 25 °/s of pitch rate on the cyclic. An estimate: the type's figure is not published; the limit is the principle. */
 const SAS_AUTH=0.15;
+/* (2.24.0) Which yaw law flies: the level decides (Realistic and no SAS: direct pedals), not the cyclic's law of the moment,
+   which on the ground is the damper in every level. In 2.23.0 it followed the cyclic's law: the assisted levels flew the
+   direct pedals on the skids and changed to their yaw law at the lift-off, the pedal jumping 0.17 (found by the campaign). */
+/* (2.24.0) The integrator light on the skids: it may not run further than a bounded lead from the datum, but one that is
+   already beyond it (the stick held at the lift-off: the law took it over bumplessly) is not pulled in at once; until 2.23.0
+   it was clamped in one frame, the cyclic stepping up to 0.19 (found by the campaign). */
+function intLight(v,d,light,c,w){const n=v+d;if(!light)return clamp(n,-1,1);const lo=Math.min(c-w,v),hi=Math.max(c+w,v);return clamp(n,Math.max(-1,lo),Math.min(1,hi));}
+function yawDirectLaw(){return !cfg.sas||(!cfg.attHold&&!cfg.hoverAssist);}
 /* (2.23.0) A pedal device's deflection u (-1..1) with its share k of the pedal travel, around the datum d: the last of the device's
    travel (from 0.85) runs on to the pedal's stop, wherever the datum is, as a foot reaches the stop of a real pedal. Until 2.22.1
    the triggers covered half the travel around the datum: with the datum trimmed right, full left trigger left the pedal right of
@@ -179,13 +187,25 @@ function sasApply(dt,raw){
      while still pivoting on its skids, the high skid up first, the way a
      pilot lifts off, and leaves the ground without a sideways step. */
   const light=S.onGround&&S.rot.T>0.85*S.m*9.81, free=!S.onGround||light;
-  const mode=raw.att?'raw':(cfg.hoverAssist&&S.ias<40*KT&&cfg.sas&&free)?'assist':(cfg.sas&&cfg.attHold&&free)?'att':cfg.sas?'damp':'raw';
+  /* (2.24.0) the hover assist with a band (in below 35 kt, out above 40): exactly at 40 kt it changed law every few frames */
+  SAS.asOn=S.ias<35*KT?true:S.ias>40*KT?false:!!SAS.asOn;
+  const mode=raw.att?'raw':(cfg.hoverAssist&&SAS.asOn&&cfg.sas&&free)?'assist':(cfg.sas&&cfg.attHold&&free)?'att':cfg.sas?'damp':'raw';
   if(mode!==SAS.mode){
     if(mode==='att'||mode==='assist'){
       // lift-off (from the ground law) starts at the trim attitude: that is where the aircraft has to hang the moment it is free
       // lift-off: start at the present attitude and roll into the trim at 5 °/s while still pivoting on the skids
       const lift=SAS.mode==='damp';
-      SAS.refTh=th;SAS.refPhi=phi;SAS.thC=SAS.refTh;SAS.phC=SAS.refPhi;SAS.intL=SAS.outLon-(mode==='att'?0.85:0.55)*q;SAS.intR=SAS.outLat+(mode==='att'?0.7:0.5)*p;SAS.liftT=lift?0:99;}
+      /* (2.24.0) a stick held at the change: the reference takes its offset, so the command is the attitude the aircraft has
+         and the output does not move (until 2.23.0 the offset came on top: at a lift-off with the stick held a step of 0.24
+         of cyclic, found by the campaign); the reference then eases to the trim as before */
+      const pm0=H.mix.roll*DEG*clamp(raw.col-TRIM.col,-0.4,0.4)*(1-sm(20*KT,45*KT,S.ias)),acK0=raw.acK||1;
+      let oL=(15*raw.lon+13*raw.lon**3)*DEG*acK0,oR=(20*raw.lat+20*raw.lat**3)*DEG*acK0;
+      if(mode==='assist'){const R=qmat(S.q),vN=mrot(R,S.vb),c=Math.cos(psi),s=Math.sin(psi);oL=0.06*(raw.lon*8-(vN[0]*c+vN[1]*s));oR=0.06*(raw.lat*8-(-vN[0]*s+vN[1]*c));}
+      SAS.refTh=th+oL;SAS.refPhi=phi-pm0-oR;SAS.offLs=mode==='att'?oL:undefined;SAS.offRs=mode==='att'?oR:undefined;SAS.thC=th;SAS.phC=phi;SAS.intL=SAS.outLon-(mode==='att'?0.85:0.55)*q;SAS.intR=SAS.outLat+(mode==='att'?0.7:0.5)*p;SAS.liftT=lift?0:99;}
+    /* (2.24.0) back to the damper from an attitude law (touchdown in the assisted levels): the datum takes what the integrator
+       held, so the stick does not jump (until 2.23.0 it jumped from the integrator's to the datum's) */
+    if((mode==='damp'||mode==='raw')&&(SAS.mode==='att'||SAS.mode==='assist')&&SAS.outLon!==undefined){
+      const k=mode==='damp'?1:0;TRIM.lon=clamp(SAS.outLon-raw.lon*(raw.dK||1)-k*clamp(0.35*q,-SAS_AUTH,SAS_AUTH),-1,1);TRIM.lat=clamp(SAS.outLat-raw.lat*(raw.dK||1)+k*clamp(0.35*p,-SAS_AUTH,SAS_AUTH),-1,1);}
     SAS.mode=mode;SAS.rc=false;   // the rate command (re)starts from what this law takes over
   }
   SAS.liftT=(SAS.liftT===undefined?99:SAS.liftT)+dt;
@@ -197,13 +217,17 @@ function sasApply(dt,raw){
      helicopters mix this mechanically; here it shifts the attitude the
      centred stick commands. */
   const phMix=H.mix.roll*DEG*clamp(raw.col-TRIM.col,-0.4,0.4)*(1-sm(20*KT,45*KT,S.ias));SAS.phMix=phMix;   // a hover effect: in cruise the fin carries the anti-torque
+  /* (2.24.0) The collective datum moved (a trim, an autopilot mode handing the lever back): the mixes are referred to it, so the
+     bank command keeps what it had and the reference takes the difference. Until 2.23.0 the bank command jumped by the mix,
+     0.04 of cyclic when V/S handed back (found by the campaign). */
+  if(SAS.tcolPrev!==undefined&&SAS.tcolPrev!==TRIM.col&&(mode==='att'||mode==='assist')){const old=H.mix.roll*DEG*clamp(raw.col-SAS.tcolPrev,-0.4,0.4)*(1-sm(20*KT,45*KT,S.ias));SAS.refPhi=clamp(SAS.refPhi+old-phMix,-0.75,0.75);}
   if(mode==='assist'){
     // stick = wanted ground velocity, ±8 m/s; the SAS flies the attitude around the trim. assistK blends towards the raw stick
     const R=qmat(S.q), vN=mrot(R,S.vb), cps=Math.cos(psi),sps=Math.sin(psi);
     const vx=vN[0]*cps+vN[1]*sps, vy=-vN[0]*sps+vN[1]*cps;
     SAS.refTh=approach(SAS.refTh,TRIM.th,ease);SAS.refPhi=approach(SAS.refPhi,TRIM.phi,ease);
     const thC=clamp(SAS.refTh-0.06*(raw.lon*8-vx),-0.3,0.3), phC=clamp(SAS.refPhi+phMix+0.06*(raw.lat*8-vy),-0.3,0.3);
-    SAS.intL=clamp(SAS.intL+(th-thC)*dt*0.5,-0.5,0.5);SAS.intR=clamp(SAS.intR+(phC-phi)*dt*0.5,-0.5,0.5);
+    SAS.intL=intLight(SAS.intL,(th-thC)*dt*0.5,true,0,0.5);SAS.intR=intLight(SAS.intR,(phC-phi)*dt*0.5,true,0,0.5);   // (2.24.0) one taken over beyond ±0.5 is not clamped in one frame (was a step of 0.45 entering at 40 kt)
     const k=clamp(cfg.assistK===undefined?1:cfg.assistK,0,1);
     lon=lerp(raw.lon+0.35*q+TRIM.lon,2.2*(th-thC)+0.55*q+SAS.intL,k); lat=lerp(raw.lat-0.35*p+TRIM.lat,2.4*(phC-phi)-0.5*p+SAS.intR,k);
   }else if(mode==='att'){
@@ -245,6 +269,9 @@ function sasApply(dt,raw){
       if(rc){SAS.refTh=SAS.thC===undefined?th:SAS.thC;SAS.refPhi=(SAS.phC===undefined?phi:SAS.phC)-phMix;SAS.rcL=raw.lon;SAS.rcR=raw.lat;}
       else if(SAS.fwd){const t0=SAS.thC===undefined?th:SAS.thC,p0=(SAS.phC===undefined?phi:SAS.phC)-phMix;TRIM.th=t0;TRIM.phi=p0;SAS.refTh=t0+offL;SAS.refPhi=p0-offR;}   // (2.16.8) at speed, by a change of device: trimmed where it is
       else{SAS.refTh=(SAS.thC===undefined?th:SAS.thC)+offL;SAS.refPhi=(SAS.phC===undefined?phi:SAS.phC)-phMix-offR;TRIM.th=TRIM.hover?TRIM.hover.th:3.6*DEG;}
+      /* (2.24.0) leaving the rate command the commanded rates' share of the output goes to the integrators: until 2.23.0 it fell
+         away in one frame (0.12 of cyclic slowing through 35 kt with the stick held, found by the campaign) */
+      if(!rc&&SAS.rc){SAS.intL=clamp(SAS.intL-0.85*(SAS.qCp||0),-1,1);SAS.intR=clamp(SAS.intR+0.7*(SAS.pCp||0),-1,1);}
       SAS.rc=rc;SAS.holdF=false;SAS.toTrim=false;}
     let qC=0,pC=0;
     if(rc){
@@ -273,17 +300,21 @@ function sasApply(dt,raw){
     if(SAS.fwd&&cfg.hdgHold&&Math.abs(raw.lat)<0.05){
       if(!SAS.holdF&&Math.abs(phi-SAS.refPhi)<3*DEG&&Math.abs(r)<2*DEG&&(!rc||Math.abs(SAS.refPhi-TRIM.phi)<1*DEG)){SAS.holdF=true;SAS.psiRefF=psi;}
       if(SAS.holdF)phHdg=clamp(1.0*wrapPi(SAS.psiRefF-psi),-5*DEG,5*DEG);
-    }else SAS.holdF=false;
+    }else{
+      /* (2.24.0) the hold let go (the stick moved past 5 %): the bank it was flying stays in the reference, the stick takes it
+         from there; until 2.23.0 it fell away in one frame, up to 5° of bank command and 0.19 of cyclic (found by the campaign) */
+      if(SAS.holdF&&SAS.phHdg)SAS.refPhi=clamp(SAS.refPhi+SAS.phHdg,-0.75,0.75);SAS.holdF=false;}
+    SAS.phHdg=phHdg;
     const thC=clamp(SAS.refTh-sl*offL,-0.55,0.55), phC=clamp(SAS.refPhi+phMix+phHdg+sl*offR,-0.75,0.75);
     /* Anti-wind-up: the integrators trim out steady errors (speed changes
        the trimmed stick a lot) but stop while the command itself moves
        fast (a manoeuvre) or the stick is at its stop. */
     const mvL=Math.abs(thC-(SAS.thC===undefined?thC:SAS.thC))/dt>4*DEG, mvR=Math.abs(phC-(SAS.phC===undefined?phC:SAS.phC))/dt>4*DEG;
     const eL=th-thC, eR=phC-phi;
-    if(!mvL&&!(Math.abs(SAS.outLon)>=0.99&&Math.sign(eL)===Math.sign(SAS.outLon)))SAS.intL=clamp(SAS.intL+eL*dt*0.5,light?TRIM.lon-0.12:-1,light?TRIM.lon+0.12:1);
-    if(!mvR&&!(Math.abs(SAS.outLat)>=0.99&&Math.sign(eR)===Math.sign(SAS.outLat)))SAS.intR=clamp(SAS.intR+eR*dt*0.5,light?TRIM.lat-0.10:-1,light?TRIM.lat+0.10:1);
+    if(!mvL&&!(Math.abs(SAS.outLon)>=0.99&&Math.sign(eL)===Math.sign(SAS.outLon)))SAS.intL=intLight(SAS.intL,eL*dt*0.5,light,TRIM.lon,0.12);
+    if(!mvR&&!(Math.abs(SAS.outLat)>=0.99&&Math.sign(eR)===Math.sign(SAS.outLat)))SAS.intR=intLight(SAS.intR,eR*dt*0.5,light,TRIM.lat,0.10);
     // light on the skids the integrators may lead the stick by a bounded amount, as a pilot's hand does before the aircraft comes free
-    lon=2.0*eL+0.85*(q-qC)+SAS.intL; lat=2.2*eR-0.7*(p-pC)+SAS.intR;SAS.thC=thC;SAS.phC=phC;     // well damped: no overshoot after a large input; under rate command the commanded rate is not damped
+    lon=2.0*eL+0.85*(q-qC)+SAS.intL; lat=2.2*eR-0.7*(p-pC)+SAS.intR;SAS.thC=thC;SAS.phC=phC;SAS.qCp=qC;SAS.pCp=pC;     // well damped: no overshoot after a large input; under rate command the commanded rate is not damped
   }else if(mode==='damp'){
     SAS.stkLon=raw.lon*(raw.dK||1)+TRIM.lon;SAS.stkLat=raw.lat*(raw.dK||1)+TRIM.lat;lon=SAS.stkLon+clamp(0.35*q,-SAS_AUTH,SAS_AUTH); lat=SAS.stkLat-clamp(0.35*p,-SAS_AUTH,SAS_AUTH);         // rate damping only; the trim stick is still fed forward; (2.21.1) a thumb stick's share of the cyclic (raw.dK)
   }else if(!raw.att){
@@ -311,7 +342,11 @@ function sasApply(dt,raw){
      too far, and the nose swung 8° the wrong way. */
   const dc=raw.col-TRIM.col,wF=sm(20*KT,60*KT,S.ias);
   if(TRIM.qm===undefined)TRIM.qm=S.eng.Qmast;
-  let antic=cfg.sas?(1-wF)*H.mix.ped*dc+wF*H.mix.pedQ*(S.eng.Qmast-TRIM.qm):0;   // pedal per unit of collective at equilibrium (H.mix, measured from the model): hover value, and in cruise the 100 kt value, where the fin takes part
+  let antic=cfg.sas?(1-wF)*H.mix.ped*dc+wF*H.mix.pedQ*(S.eng.Qmast-TRIM.qm):0;
+  /* (2.24.0) and the pedal's anticipation likewise: its integrator takes the difference (until 2.23.0 the pedal jumped 0.18 when
+     V/S handed the lever back, found by the campaign) */
+  if(SAS.tcolPrev!==undefined&&(SAS.tcolPrev!==TRIM.col||SAS.tqmPrev!==TRIM.qm)&&!yawDirectLaw()){const old=cfg.sas?(1-wF)*H.mix.ped*(raw.col-SAS.tcolPrev)+wF*H.mix.pedQ*(S.eng.Qmast-SAS.tqmPrev):0;SAS.intP=clamp(SAS.intP+old-antic,-0.95,0.95);}
+  SAS.tcolPrev=TRIM.col;SAS.tqmPrev=TRIM.qm;SAS.anticV=antic;   // pedal per unit of collective at equilibrium (H.mix, measured from the model): hover value, and in cruise the 100 kt value, where the fin takes part
   /* Torque loss (engine failure): the drive torque falls far below what
      the collective asks for; the pedal follows the torque that is really
      there (0.86 of the travel from hover torque to none). */
@@ -337,19 +372,26 @@ function sasApply(dt,raw){
      the assisted levels' yaw law flew here too: a pedal was a yaw-rate demand in the hover and 8° of sideslip, by its sign only,
      above 45 kt; slowing through 35 kt a held pedal turned from a slip into 23 °/s of yaw at once, and the law kicked a third of
      the pedal in 30 ms to stop a turn; collective and engine failure moved the pedal by themselves. */
-  const yawDirect=mode==='damp'||mode==='raw';
-  if(yawDirect){SAS.hold=false;SAS.psiRef=psi;SAS.stkPed=TRIM.ped+pedReach(raw.ped,raw.pK||1,TRIM.ped);ped=SAS.stkPed-(mode==='damp'?clamp(0.4*r,-SAS_AUTH,SAS_AUTH):0);}
-  else if(manual){SAS.hold=false;SAS.psiRef=psi;ped=SAS.intP+antic+raw.ped-(cfg.sas?0.4:0)*r;}
+  const yawDirect=yawDirectLaw();
+  if(yawDirect){SAS.hold=false;SAS.psiRef=psi;SAS.stkPed=TRIM.ped+pedReach(raw.ped,raw.pK||1,TRIM.ped);ped=SAS.stkPed-(cfg.sas?clamp(0.4*r,-SAS_AUTH,SAS_AUTH):0);}
+  else if(manual){SAS.hold=false;SAS.psiRef=psi;ped=SAS.intP+antic+(raw.ped-0.04*Math.sign(raw.ped))-(cfg.sas?0.4:0)*r;}   // (2.24.0) from the edge of the 0.04 the law holds below: no step there
   else if(SAS.fwd&&cfg.sas){
     const betaC=-clamp(yc/((cfg.pedRate||25)*DEG),-1,1)*8*DEG,   // (2.23.0) as far as the pedal goes (until 2.22.1 its sign: any pedal 8°)
       rCo=9.81*Math.tan(clamp(phi,-1.2,1.2))*Math.cos(th)/Math.max(S.tas,15);
-    const wb=sm(40*KT,80*KT,S.ias), eB=(1-wb)*beta+wb*(-0.19*S.ay)-betaC;
+    /* (2.24.0) the ball through a filter (0.1 s) as an accelerometer's signal is: in a fast roll the raw lateral acceleration
+       moved the pedal 0.06 a frame (found by the campaign) */
+    SAS.ayF=SAS.ayF===undefined?S.ay:SAS.ayF+(S.ay-SAS.ayF)*Math.min(1,dt/0.1);
+    const wb=sm(40*KT,80*KT,S.ias), eB=(1-wb)*beta+wb*(-0.19*SAS.ayF)-betaC;
     if(!S.onGround)SAS.intP=clamp(SAS.intP+eB*dt*0.8,-0.95,0.95);
     ped=SAS.intP+antic+1.2*(rCo-r)+2.0*eB;SAS.psiRef=psi;
   }else{
     let rc=SAS.rCmd;
-    if(yc!==0||Math.abs(SAS.rCmd)>2*DEG||S.onGround)SAS.hold=false;
-    else if(!SAS.hold&&cfg.hdgHold&&Math.abs(r)<2*DEG){SAS.hold=true;SAS.psiRef=psi;}   // capture where it stopped
+    /* (2.24.0) Letting the heading go and taking it are bumpless: the rate the hold was commanding becomes the rate command,
+       which then follows the pedal; a heading is taken with the reference just where the command it continues points. Until
+       2.23.0 a touch of the pedal dropped the hold's command in one frame (3 times the heading error in pedal: 0.18 for 3°),
+       and a capture took up to 0.05 (found by the campaign). */
+    if(yc!==0||Math.abs(SAS.rCmd)>2*DEG||S.onGround){if(SAS.hold&&!S.onGround){SAS.rCmd=clamp(2.2*wrapPi(SAS.psiRef-psi),-10*DEG,10*DEG);rc=SAS.rCmd;}SAS.hold=false;}
+    else if(!SAS.hold&&cfg.hdgHold&&Math.abs(r)<2*DEG){SAS.hold=true;SAS.psiRef=psi+SAS.rCmd/2.2;}   // capture where it stopped
     if(SAS.hold){const e=wrapPi(SAS.psiRef-psi);rc=clamp(2.2*e,-10*DEG,10*DEG);SAS.intP=clamp(SAS.intP+e*dt*0.5,-0.6,0.9);}
     const loop=yc!==0||SAS.hold||cfg.sas||Math.abs(SAS.rCmd)>0.2*DEG;          // the keyboard limb closes the rate loop while it commands
     /* (2.16.7) The pedal trim follows the yaw-rate error while the heading is not held (turning, stopping), as a
@@ -361,13 +403,15 @@ function sasApply(dt,raw){
     if(loop&&!SAS.hold&&!S.onGround)SAS.intP=clamp(SAS.intP+2.0*(rc-r)*dt,-0.6,0.9);
     ped=SAS.intP+antic+(loop?1.4*(rc-r):0);
   }
-  /* (2.23.0) Bumpless between the yaw laws (direct, pedal held, forward flight, hover): the new law starts from the pedal the
-     old one left, its integrator (the datum, for the direct law) takes the difference. Until 2.22.1 each change jumped: the
-     hover law taking over a turn at 35 kt, or a pedal let go while the aircraft still turned (1.0 of pedal per rad/s). */
-  {const law=yawDirect?'direct':manual?'manual':(SAS.fwd&&cfg.sas)?'fwd':'hover';
-   if(SAS.yawLaw&&law!==SAS.yawLaw&&SAS.pedOut!==undefined&&!S.onGround){const d=SAS.pedOut-ped;
-     if(law==='direct'){TRIM.ped=clamp(TRIM.ped+d,-1,1);SAS.stkPed+=d;}else SAS.intP=clamp(SAS.intP+d,-0.95,0.95);ped+=d;}
-   SAS.yawLaw=law;SAS.pedOut=sat(ped,1);}
+  /* (2.23.0) Bumpless between the yaw laws (direct, pedal held, forward flight, hover). (2.24.0) What carries over is the
+     law's own share (the output less what the pilot's foot puts in directly in that law), as an offset that washes out in
+     about a second: a pedal let go still comes back with the foot. In 2.23.0 the whole output carried over through the
+     integrator: a pedal let go at the stop stayed there for a frame and then jumped 1.16, the integrator's limit cutting
+     the rest (found by the campaign); 2.22.1 jumped at every change (the hover law taking a turn over at 35 kt). */
+  {const law=yawDirect?'direct':manual?'manual':(SAS.fwd&&cfg.sas)?'fwd':'hover',own=law==='direct'?SAS.stkPed-TRIM.ped:law==='manual'?raw.ped-0.04*Math.sign(raw.ped):0;
+   SAS.pedBump=(SAS.pedBump||0)*Math.max(0,1-dt/1.0);
+   if(SAS.yawLaw&&law!==SAS.yawLaw&&SAS.pedLaw!==undefined)SAS.pedBump=SAS.pedLaw-(ped-own);
+   ped+=SAS.pedBump;SAS.yawLaw=law;SAS.pedLaw=ped-own;}
   return {col:raw.col,lon:sat(lon,1),lat:sat(lat,1),ped:sat(ped,1)};
 }
 /* ═══ AFCS: the autopilot's upper modes ═══
@@ -442,8 +486,15 @@ function afcsApply(dt){
   return ch;}
 /* Hand a control back to the pilot's stability augmentation without a bump: the attitude it holds now
    becomes the trim for that axis, and the trim control is the autopilot's last output. */
-function afcsHandback(ch){const [phi,th,psi]=S.eul;
-  if(ch==='lon'){TRIM.th=th;TRIM.lon=IN.lon;SAS.intL=IN.lon;SAS.refTh=th;SAS.thC=th;SAS.outLon=IN.lon;}
-  if(ch==='lat'){TRIM.phi=phi;TRIM.lat=IN.lat;SAS.intR=IN.lat;SAS.refPhi=phi;SAS.phC=phi;SAS.outLat=IN.lat;SAS.holdF=false;}
-  if(ch==='ped'){TRIM.ped=IN.ped;SAS.intP=IN.ped;SAS.psiRef=psi;SAS.rCmd=0;SAS.hold=true;}
+/* (2.24.0) The integrators take the hand-back less the laws' rate terms, which act from the next frame on: until 2.23.0 a mode
+   let go in a pitch of 10 °/s stepped the cyclic by 0.15 (found by the campaign). */
+function afcsHandback(ch){const [phi,th,psi]=S.eul,[p,q,r]=S.om,raw=IN.raw||{lon:0,lat:0},as=SAS.mode==='assist';
+  /* (2.24.0) and the stick the pilot already holds goes into the reference, as at a change of law (sasApply), so the command
+     is the attitude there is: until 2.23.0 a stick moved to take a mode over stepped the cyclic by its offset (0.17) */
+  let oL=0,oR=0;if(SAS.mode==='att'&&!SAS.rc){const k=raw.acK||1;oL=(15*raw.lon+13*raw.lon**3)*DEG*k;oR=(20*raw.lat+20*raw.lat**3)*DEG*k;}
+  if(as){const R=qmat(S.q),vN=mrot(R,S.vb),c=Math.cos(psi),sn=Math.sin(psi);oL=0.06*(raw.lon*8-(vN[0]*c+vN[1]*sn));oR=0.06*(raw.lat*8-(-vN[0]*sn+vN[1]*c));}
+  const pm=SAS.phMix||0;
+  if(ch==='lon'){TRIM.th=th;TRIM.lon=IN.lon;SAS.intL=IN.lon-(as?0.55:0.85)*q;SAS.refTh=th+oL;SAS.thC=th;SAS.outLon=IN.lon;SAS.offLs=oL;}
+  if(ch==='lat'){TRIM.phi=phi;TRIM.lat=IN.lat;SAS.intR=IN.lat+(as?0.5:0.7)*p;SAS.refPhi=phi-pm-oR;SAS.phC=phi;SAS.outLat=IN.lat;SAS.holdF=false;SAS.offRs=oR;}
+  if(ch==='ped'){TRIM.ped=IN.ped;SAS.intP=IN.ped-(SAS.anticV||0)+1.4*r;SAS.psiRef=psi;SAS.rCmd=0;SAS.hold=true;}
   if(ch==='col')TRIM.col=IN.col;}

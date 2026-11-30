@@ -32,7 +32,7 @@ function trimKey(){trimSet();if(typeof HUD!=='undefined')HUD.trimT=performance.n
   /* (2.22.1) A spring stick cannot stay where the trim put the cyclic: held deflected through the trim, it would add its deflection
      a second time, and let go, take it away again. As the force trim of the real cyclic holds the stick where it was: from the trim
      on the controller's cyclic is ignored (and its lag emptied) until the stick is back at its centre, then it flies from there. */
-  if(typeof PAD!=='undefined'){PAD.trimHold=true;PAD.cf={lat:0,lon:0};if(SAS.mode==='damp'||SAS.mode==='raw')PAD.trimHoldP=true;}}
+  if(typeof PAD!=='undefined'){PAD.trimHold=true;PAD.cf={lat:0,lon:0};if(yawDirectLaw())PAD.trimHoldP=true;}}
 function lookStart(){if(DEV.look.on)return;DEV.look.on=true;
   if(!DEV.mouse.armed){const st=DEV.look.stage;if(st&&st.requestPointerLock){try{const r=st.requestPointerLock();if(r&&r.catch)r.catch(()=>{});}catch(e){}}DEV.look.ownLock=true;}}
 function lookStop(){if(!DEV.look.on)return;DEV.look.on=false;
@@ -440,7 +440,7 @@ function inputStep(dt){
   /* (2.23.0) Without the attitude hold (Realistic) the yaw law is direct: every pedal device gives a pedal position (the yaw-rate
      demand of the assisted levels does not exist there), and a spring pedal (stick, triggers) held through the trim is ignored
      until it is back at rest, as the cyclic (trimKey). */
-  const pedDirect=typeof SAS!=='undefined'&&(SAS.mode==='damp'||SAS.mode==='raw');
+  const pedDirect=yawDirectLaw();
   if(PAD.trimHoldP){if(Math.abs(gPed)<0.05&&Math.abs(gPedT)<0.05)PAD.trimHoldP=false;else{gPed=0;gPedT=0;}}
   if(padActive&&(Math.abs(gPed)>0||Math.abs(gPedT)>0)){const o=padPedOut(gPed,gPedT,pedDirect);raw.pK=o.k||1;if(o.pos!==undefined)raw.ped=o.pos;else{raw.ped=0;raw.yawCmd=o.rate*DEG;}}   // (2.18.5) a spring stick: a yaw-rate demand, the heading held when let go (half way about 9°/s); 'direct': the pedal position. (2.18.6) the triggers added
   /* (2.18.4) The triggers spring back and travel a centimetre: as pedal positions (2.18.3) a light squeeze was a large pedal and

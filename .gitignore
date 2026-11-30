@@ -4,3 +4,4 @@ node_modules/
 test/*.png
 test/*.csv
 __pycache__/
+test/out/

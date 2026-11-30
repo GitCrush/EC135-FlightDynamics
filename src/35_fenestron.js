@@ -171,7 +171,10 @@ function engStep(e,st,dt,NRpct,Pload,dCol,colRate,Pcap,lapse){
   let cmd=ff+err*e.kp+st.int;
   if(cmd>totalMax){st.int-=err*dt*e.ki;cmd=totalMax;}
   if(Pcap!==undefined&&cmd>Pcap){st.int-=err*dt*e.ki;cmd=Pcap;}   // run-up schedule
-  if(cmd<e.idle*nRun)cmd=e.idle*nRun;
+  /* (2.24.0) anti-windup at the idle floor too: with the collective down and the rotor above its speed the integrator ran
+     down to its stop (-150 kW) while the command sat at idle, and pulling the lever again left the rotor 3 % low for
+     seconds with 560 kW in hand (found by the realism campaign). A FADEC holds its integrator at either limit. */
+  if(cmd<e.idle*nRun){if(err<0)st.int-=err*dt*e.ki;cmd=e.idle*nRun;}
   st.Pdemand=cmd;
   let Ptot=0;const nIdle=nRun-nFlight,share=nFlight?Math.max(cmd-nIdle*e.idle,0)/nFlight:cmd/Math.max(nRun,1);
   const oat=st.oat===undefined?15:st.oat,totT=(en,tgt)=>{en.TOT=(en.TOT===undefined?oat:en.TOT)+(tgt-(en.TOT===undefined?oat:en.TOT))*Math.min(1,dt/(tgt>en.TOT?1.0:en.on?2.5:40));};

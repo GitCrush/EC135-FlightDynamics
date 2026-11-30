@@ -1,6 +1,6 @@
 {
   "name": "ec135-flight-dynamics",
-  "version": "2.23.0",
+  "version": "2.24.0",
   "description": "EC135 flight dynamics trainer in a single HTML file",
   "license": "Apache-2.0",
   "scripts": {
@@ -11,7 +11,7 @@
     "browser": "python3 test/browser.py",
     "controls": "node test/controls.js",
     "realism": "node test/realism.js",
-    "realism:long": "node test/realism.js --long",
+    "realism:sample": "node test/realism.js --random --flights 56 --dur 90 --jobs 2",
     "scenarios": "node test/scenarios.js A && node test/scenarios.js B && node test/scenarios.js C && node test/scenarios.js D && node test/scenarios.js E",
     "flighttest": "node flighttest/pilot.js && node flighttest/report.js"
   }

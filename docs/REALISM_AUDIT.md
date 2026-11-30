@@ -8,9 +8,9 @@ places for the **Realistic** level (SAS on, no attitude hold: the EC135's basic 
 
 How the hunt works, so it keeps working:
 
-- `test/realism.js` flies random flights in Realistic the way a person flies (gamepad thumbs and triggers through the
-  whole device chain, the trim pressed with the stick held, pedals held through speed changes, wind) with guards
-  every frame: **G1** the controls are the pilot's (datum + stick share + the SAS damper, nothing else), **G2** the
+- `test/realism.js` (with `test/lib/campaign.js`) flies random flights the way a person flies, from 2.24.0 in every
+  level with every device (gamepad thumbs and triggers through the whole device chain, the trim pressed with the stick
+  held, pedals held through speed changes, wind) with guards every frame: **G1** the controls are the pilot's (datum + stick share + the SAS damper, nothing else), **G2** the
   datum moves only when the pilot trims, **G3** no step in the angular acceleration while the controls move smoothly
   (a model switching regime without a blend, a solver chattering), **G4** finite numbers and rotor speed. Every
   finding becomes a regression (R1 to R8) before it is fixed. `--long` flies 20 flights of 2 minutes, `--seed N`
@@ -39,6 +39,32 @@ How the hunt works, so it keeps working:
 | 13 | `padPedOut` | Triggers covered half the pedal around the datum: with the datum trimmed right, full left trigger stayed right of centre and a right spin could not be stopped (campaign) | A foot reaches the stop | **2.23.0**: the last of the device travel runs to the stop |
 | 14 | `fenStep` | Flow against the fan (fast yaw against its thrust): the momentum inversion took the climb root and the fan thrust chattered 0 to 150 N at 22 Hz (campaign, G3) | — (model) | **2.23.0**: beyond an opposing flow of the hover induced flow, the vortex-ring curve and the windmill root as for the main rotor (a first version from zero cost the shroud 10 % of its thrust at small sideslips and the climb at Vy slid into 46° of sideslip: `test/consistency.js` caught it) |
 
+### Found by the campaign over every level and device (2.24.0)
+
+From 2.24.0 the campaign flies every level (Realistic, the assisted levels with each cyclic law and without the
+heading hold, the hover assist, no SAS) with every device (gamepad, joystick with twist and throttle, mouse with the
+keys, the keys alone), from the ground and in the air, in weather, and reads each flight's log the way a pilot's
+log is read (`test/loganalyze.js`). A daily CI job flies a fresh random sample and keeps the logs of the flights
+with findings.
+
+| # | Where | What it did | Status |
+|---|---|---|---|
+| 15 | `sasApply` | The yaw law followed the cyclic's law of the moment, which on the skids is the damper in every level: the assisted levels flew direct pedals on the ground and changed at the lift-off, the pedal jumping 0.17 | **2.24.0**: the level decides |
+| 16 | `sasApply` | Lift-off (and any change to the attitude law) with the stick held: the stick's offset came on top of the output taken over, 0.24 of cyclic in one frame | **2.24.0**: the reference takes the offset |
+| 17 | `sasApply` | Light on the skids the integrator was clamped to the datum ± 0.12 in one frame, a step of up to 0.19 | **2.24.0**: not pulled in at once |
+| 18 | `sasApply` | Back to the damper at touchdown: the cyclic jumped from the integrator's value to the datum's | **2.24.0**: the datum takes it |
+| 19 | `sasApply` | The forward-flight heading hold (bank toward the heading) fell away in one frame when the stick moved past 5 %: up to 5° of bank command, 0.19 of cyclic | **2.24.0**: the bank stays in the reference |
+| 20 | `sasApply` | The 2.23.0 bumpless yaw transfer carried the pilot's own pedal over too: a pedal let go at the stop stayed there for a frame, then jumped 1.16 (the integrator's limit) | **2.24.0**: only the law's share carries over, washing out in a second |
+| 21 | `sasApply` | The pedal held by the hand law began at 0.04 with a step of 0.04 | **2.24.0**: from the edge |
+| 23 | `sasApply` | The hover heading hold let go at a touch of the pedal and dropped its command in one frame (3 times the heading error in pedal: 0.18 for 3°); a capture took up to 0.05 | **2.24.0**: the hold's rate becomes the rate command; a capture continues the command |
+| 24 | `afcsHandback`, `trimSet` | The collective datum moved (V/S handing the lever back, a trim): the roll mix and the pedal anticipation referred to it jumped, 0.04 of cyclic and 0.18 of pedal | **2.24.0**: the bank reference and the pedal integrator take the difference |
+| 25 | `sasApply` | Leaving the rate command (slowing through 35 kt) with the stick held: the commanded rates' share of the output fell away, 0.12 of cyclic | **2.24.0**: the integrators take it |
+| 26 | `sasApply` | The forward yaw law fed the raw lateral acceleration to the pedal: in a fast roll 0.06 of pedal a frame | **2.24.0**: filtered as an accelerometer's signal (0.1 s) |
+| 27 | `afcsHandback` | An autopilot mode let go while the aircraft pitched or rolled: the integrator took the output with the rate terms in it, which then acted again, 0.15 of cyclic at 10 °/s | **2.24.0**: the integrators take it less the rate terms |
+| 28 | `sasApply` | The hover assist changed law at exactly 40 kt (both ways, every few frames near it), and taking over clamped its integrators to ±0.5 in one frame: 0.45 of cyclic | **2.24.0**: a band of 35 to 40 kt; not clamped at once |
+| 29 | `afcsHandback` | A mode let go with the stick already held: the stick's offset came on top, 0.17 of cyclic | **2.24.0**: into the reference, as at a change of law |
+| 22 | `engStep` | The governor's integrator ran down to its stop while the command sat at idle (collective down, rotor fast); pulling again left NR 3 % low for seconds with 560 kW in hand | **2.24.0**: anti-windup at idle too |
+
 ## Accepted, with the reason
 
 | What | Why it stays |
@@ -47,6 +73,8 @@ How the hunt works, so it keeps working:
 | Device curves, dead zones, the 0.05 s thumb lag | Device emulation, not aircraft behaviour; documented in the manual |
 | AFCS upper modes (ALT, V/S, HDG, IAS, HOV) can be engaged in Realistic | The type's optional autopilot has them; they act only when engaged |
 | FADEC governing the rotor speed | The type has it |
+| Rotor stall: a blade section separates within a frame (dynamic stall onset takes milliseconds) | With a few dozen sections, deep stall gives small steps in the moments: the buffet. The campaign's G3 leaves frames with stalled sections out |
+| NR drooping when the pilot pulls more than the engines give | An overpitch; G4 only judges a droop with power in hand for more than a second |
 
 ## Physics (all levels)
 

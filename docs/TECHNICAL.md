@@ -84,7 +84,12 @@ student who sets the controls directly; `test/handling.js` checks what a
 human uses: keys, mouse and gamepad through the input models and control
 laws, looking for jumps, swing-back, overshoot, asymmetry, wind-up and bad
 hand-overs (it was added after a pedal swing-back the first two could not
-see).
+see). `test/realism.js` (from 2.23.0) flies what nobody scripted: random
+flights in every level with every device, a robot pilot stringing random
+intentions together, guards every frame and every flight's log read as a
+pilot's log is (`test/loganalyze.js`); CI flies a fixed campaign on every
+push and a fresh random sample every day. The findings and what became of
+them: `docs/REALISM_AUDIT.md`.
 
 ## Sources and calibration
 
