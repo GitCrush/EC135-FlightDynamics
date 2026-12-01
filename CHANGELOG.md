@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.25.2 — 2026-12-01 · Low flight and landings in the campaign
+
+- The robot pilot lands as one lands: only near the start (the pad, where there is room, not in the trees), slowing to a
+  walk before the last 15 m, then down at a third of a metre a second; it also hovers low (2 to 8 m) for a while, and pulls
+  harder when low and sinking. Low flight, touchdowns and lift-offs get their share of the random flights.
+- The open point of 2.25.1 looked at: the attitude hold lagging its command by up to 11° came with the collective dumped
+  in a steep descent, where the cyclic has little control power; the aircraft's doing, not the law's. The hands-off guard
+  judges the hold with the collective above 40 %. Still open: in a steep descent with the lever low at speed the hold's
+  integrator is slow to take the nose-down moment (6° below the command for seconds, seed 247); a tuning of the assisted
+  levels for the next iteration.
+
 ## 2.25.1 — 2026-12-01 · The test series carried on
 
 A pass on the hover assist alone and more random samples over every level (each 56 flights of a minute) found, fixed:

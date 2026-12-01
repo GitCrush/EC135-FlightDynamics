@@ -74,8 +74,13 @@ with findings.
 | 38 | `afcsApply` | (2.25.1) The modes change their laws at 35 / 45 kt; a channel they keep stepped (HDG's pedal, 0.05) | **2.25.1**: the new law starts from the old output |
 | 22 | `engStep` | The governor's integrator ran down to its stop while the command sat at idle (collective down, rotor fast); pulling again left NR 3 % low for seconds with 560 kW in hand | **2.24.0**: anti-windup at idle too |
 
-Open (2.25.1): the attitude hold (ACAH at speed) let the pitch lag its command by up to 7° for more than a second in a
-deceleration, hands off (seed 990223, the daily sample's GH guard). A holding quality, not a step; to be looked at.
+Looked at (2.25.2): the attitude hold let the pitch lag its command by up to 11° for seconds (seed 990223) with the
+collective dumped to 7 % in a 2,000 ft/min descent: with little rotor thrust the cyclic has little control power, and the
+hold's proportional share (2 per radian) gives a third of the cyclic for 10°, the integrator the rest over seconds. That
+is what the aircraft does with the lever down. Still open, a holding quality of the assisted levels, not a step: with the
+collective at 30 % in a 2,000 ft/min descent at 85 kt (seed 247) the hold let the pitch sit 6° below its command for
+seconds, its integrator (0.5 per radian-second) slow to take the nose-down moment. Raising it touches the assisted levels'
+validated feel (overshoot, swing-back); for the next iteration. The GH guard judges the hold with the collective above 40 %.
 
 ## Accepted, with the reason
 
