@@ -1,6 +1,6 @@
 {
   "name": "ec135-flight-dynamics",
-  "version": "2.24.0",
+  "version": "2.25.0",
   "description": "EC135 flight dynamics trainer in a single HTML file",
   "license": "Apache-2.0",
   "scripts": {

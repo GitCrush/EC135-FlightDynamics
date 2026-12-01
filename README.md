@@ -58,7 +58,7 @@ The simulator is the single file [`index.html`](index.html): no libraries, no as
 | Cyclic (stick) | movement | arrow keys | right stick |
 | Collective | wheel | `W` / `S` | left stick up / down |
 | Pedals | | `A` / `D` | triggers (right minus left) |
-| Trim | left click | `T` | `A` |
+| Trim | left click | `T` | right stick press (R3) |
 | Look around | hold right button | hold `C` | press the left stick, then the left stick looks |
 | Glance out of a door | | hold `Q` / `E` | `LB` / `RB` |
 

@@ -44,7 +44,7 @@ const random=args.includes('--random');
 if(!random&&!args.includes('--flights')){
 /* ---------- 2. regressions ---------- */
 console.log('■ R1 Realistic, slowing through 35 kt in a turn with the left pedal held: the pedal is the pilot\'s (found in a flight log, 2.22.1)');
-{const [F,pad]=realistic('cruise');frame(F);F.TRIM.lon-=0.45;F.TRIM.lat+=0.06;let worst=0,i35=false,step=0,prev=null;
+{const [F,pad]=realistic('cruise');F.cfg.pedSet='spring';frame(F);F.TRIM.lon-=0.45;F.TRIM.lat+=0.06;let worst=0,i35=false,step=0,prev=null;
  for(let i=0;i<Math.round(14/F.DT);i++){pad.buttons[6].value=0.5;F.inputStep(F.DT);F.afcsStep(F.DT);const s=F.S,raw=F.IN.raw;
    const e=sat(F.TRIM.ped+F.pedReach(raw.ped,raw.pK||1,F.TRIM.ped)-cl(0.4*s.om[2],0.15));worst=Math.max(worst,Math.abs(F.IN.ped-e));
    if(prev!==null)step=Math.max(step,Math.abs(F.IN.ped-prev));prev=F.IN.ped;F.step(F.DT);if(F.S.ias<35*F.KT)i35=true;}
@@ -54,12 +54,12 @@ console.log('■ R2 Realistic: the collective does not move the pedal (until 2.2
 {const [F]=realistic('high');for(let i=0;i<200;i++)frame(F);const p0=F.TRIM.ped;F.DEV.kbd.col+=0.1;for(let i=0;i<360;i++)frame(F);F.inputStep(F.DT);
  check('pedal 1 s after +10 % collective, less the damper: the datum',Math.abs(F.IN.ped+cl(0.4*F.S.om[2],0.15)-p0)*1e6,0,1,' ppm');
  check('… so the torque yaws the nose, for the pilot to catch',F.S.om[2]*R2D,2,40,' °/s');}
-console.log('■ R3 Realistic: trim with a trigger held takes the pedal as the datum, the trigger counts again once let go');
-{const [F,pad]=realistic('high');for(let i=0;i<100;i++)frame(F);pad.buttons[6].value=0.7;for(let i=0;i<100;i++)frame(F);
+console.log('■ R3 Realistic, springing pedals: trim with a trigger held takes the pedal as the datum, the trigger counts again once let go');
+{const [F,pad]=realistic('high');F.cfg.pedSet='spring';for(let i=0;i<100;i++)frame(F);pad.buttons[6].value=0.7;for(let i=0;i<100;i++)frame(F);
  const held=F.SAS.stkPed,d0=F.TRIM.ped;F.trimKey();frame(F);check('datum = the held pedal',F.TRIM.ped-held,-1e-9,1e-9);check('… moved by the trigger',d0-F.TRIM.ped,0.05,1);
  check('trigger still squeezed: ignored',F.PAD.trimHoldP?1:0,1,1);pad.buttons[6].value=0;frame(F);frame(F);check('let go: counts again',F.PAD.trimHoldP?1:0,0,0);}
-console.log('■ R4 Realistic: a trigger squeezed fully reaches the pedal stop wherever the datum is (found by the campaign)');
-{const [F,pad]=realistic('high');for(let i=0;i<100;i++)frame(F);F.TRIM.ped=0.7;pad.buttons[6].value=1;frame(F);check('left trigger full, datum right: pedal',F.SAS.stkPed,-1,-0.999);
+console.log('■ R4 Realistic, springing pedals: a trigger squeezed fully reaches the pedal stop wherever the datum is (found by the campaign)');
+{const [F,pad]=realistic('high');F.cfg.pedSet='spring';for(let i=0;i<100;i++)frame(F);F.TRIM.ped=0.7;pad.buttons[6].value=1;frame(F);check('left trigger full, datum right: pedal',F.SAS.stkPed,-1,-0.999);
  pad.buttons[6].value=0;pad.buttons[7].value=1;F.TRIM.ped=-0.7;frame(F);check('right trigger full, datum left: pedal',F.SAS.stkPed,0.999,1);}
 console.log('■ R5 Fenestron at a fast yaw against its thrust: no chatter (found by the campaign: 22 Hz, 0 to 150 N)');
 {const [F,pad]=realistic('high');let rmax=0,jump=0,prev=null;
@@ -76,7 +76,16 @@ console.log('■ R7 Assisted levels: at speed a part pedal is a part of the side
  const a=slip(0.45),b=slip(1);check('change of sideslip in 6 s, trigger at 45 % / fully',a/b,0.1,0.6);}
 console.log('■ R8 Realistic: the SAS damper has limited authority');
 {const [F]=realistic('high');frame(F);F.S.om[1]=1.5;F.inputStep(F.DT);check('damper share of the cyclic at 86 °/s of pitch',F.IN.lon-F.TRIM.lon-F.IN.raw.lon*(F.IN.raw.dK||1),0.149,0.151);}
-console.log('■ R9–R20 (2.24.0) the campaign\'s flights that found something fly clean now');
+console.log('■ R21 (2.25.0) Realistic: pedals that stay where they are left; both triggers bring them back to the datum; trim on the right stick\'s press');
+{const [F,pad]=realistic('high');for(let i=0;i<100;i++)frame(F);const d0=F.TRIM.ped,p0=F.SAS.stkPed;
+ for(let i=0;i<Math.round(0.5/F.DT);i++){pad.buttons[6].value=1;frame(F);}pad.buttons[6].value=0;const p1=F.SAS.stkPed;for(let i=0;i<Math.round(2/F.DT);i++)frame(F);
+ check('left trigger fully for 0.5 s: the pedal at the left stop (1 travel a second)',p1,-1,-0.999);check('… let go: it stays (2 s later)',Math.abs(F.SAS.stkPed-p1),0,1e-9);
+ for(let i=0;i<Math.round(1/F.DT);i++){pad.buttons[6].value=0.8;pad.buttons[7].value=0.8;frame(F);}pad.buttons[6].value=pad.buttons[7].value=0;frame(F);
+ check('both triggers 1 s: back at the datum',Math.abs(F.SAS.stkPed-d0),0,1e-6);
+ for(let i=0;i<Math.round(0.3/F.DT);i++){pad.buttons[7].value=0.6;frame(F);}pad.buttons[7].value=0;const p2=F.SAS.stkPed;F.trimKey();frame(F);
+ check('trim: the datum takes the pedal, which stays',Math.abs(F.TRIM.ped-p2)+Math.abs(F.SAS.stkPed-p2),0,1e-6);
+ check('the right stick\'s press trims (gamepad template)',F.PAD.map.btn.trim.b,11,11);}
+console.log('■ R9–R22 (2.24.0, 2.25.0) the campaign\'s flights that found something fly clean now');
 for(const [seed,mode,device,dur,what] of [
   [17,'assisted-acah','mouse',20,'lift-off with the stick held: the attitude law takes over without a step (was 0.24 of cyclic), the yaw law stays the level\'s (was a pedal jump of 0.17)'],
   [24,'assisted-acah','keys',20,'collective down, then up: the governor\'s integrator held at idle (NR was 3 % low with 560 kW in hand)'],
@@ -89,6 +98,10 @@ for(const [seed,mode,device,dur,what] of [
   [26,'assisted-nohdg','keys',40,'IAS let go in a pitch of 10 °/s: the integrator takes the output less the rate term (was 0.15 of cyclic in one frame)'],
   [661936,'hover-assist','mouse',60,'the hover assist taken at 40 kt with the cyclic near the stop: its integrators not clamped in one frame (was 0.45 of cyclic), and a band of 35 to 40 kt'],
   [661894,'hover-assist','pad',60,'HOV let go with the stick held: the stick goes into the reference (was 0.17 of cyclic in one frame)'],
+  [20,'hover-assist','mouse',40,'the hover assist not entered at 52° of bank (pulled to 17° with the whole cyclic in one frame)'],
+  [27,'hover-assist','keys',40,'HDG let go at 49 kt: the forward yaw law starts from the pedal it left (was 0.16 in one frame)'],
+  [886742,'assisted-acah','mouse',60,'a trim in a roll of 90 °/s: the integrator not clamped at its stop in the next frame (was 0.04)'],
+  [886731,'hover-assist','pad',60,'IAS let go at 106 kt with the stick held, rate command: the stick folds back with the hand (was 0.044)'],
   [102,'assisted','pad',44,'V/S hands the collective back: the roll mix and the pedal anticipation keep their values (were 0.04 and 0.18 in one frame)']]){
   const r=fly({seed,mode,device,dur});const bad=Object.entries(r.finds).filter(([k])=>!k.startsWith('crash'));
   check(`seed ${seed} ${mode}/${device}: ${what}`,bad.length,0,0);if(bad.length)for(const [k,v] of bad)console.log(`       ${k}: ${v.ex[0]}`);}

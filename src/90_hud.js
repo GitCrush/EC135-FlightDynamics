@@ -50,7 +50,7 @@ function hudCtl(x,cx,cy){x.save();x.font='13px "Arial Narrow",sans-serif';x.text
     if(TUTOR.on&&TUTOR.showTrim){const tx=cx+TUTOR.trim.lat*28,ty=cy-TUTOR.trim.lon*28;x.strokeStyle=HUD_COL.ice;x.lineWidth=2;x.beginPath();x.moveTo(tx-6,ty);x.lineTo(tx+6,ty);x.moveTo(tx,ty-6);x.lineTo(tx,ty+6);x.stroke();}
     x.fillStyle=HUD_COL.amber;x.beginPath();x.arc(cx+S.ctl.lat*28,cy-S.ctl.lon*28,4,0,7);x.fill();
     x.fillStyle='#000';x.fillRect(cx+40,cy-30,10,60);x.fillStyle=HUD_COL.ok;x.fillRect(cx+40,cy+30,10,-S.ctl.col*60);
-    x.fillStyle='#000';x.fillRect(cx+60,cy+22,80,8);x.fillStyle=HUD_COL.amber;x.fillRect(cx+100+S.ctl.ped*40-3,cy+20,6,12);
+    x.fillStyle='#000';x.fillRect(cx+60,cy+22,80,8);x.fillStyle=HUD_COL.mute;x.fillRect(cx+100+TRIM.ped*40-1,cy+18,2,16);x.fillStyle=HUD_COL.amber;x.fillRect(cx+100+S.ctl.ped*40-3,cy+20,6,12);   // (2.25.0) the pedal's datum, where both triggers bring it back
     x.fillStyle=HUD_COL.mute;x.textAlign='left';if(!AFCS.held.col)x.fillText('COL '+(S.ctl.col*100).toFixed(0)+'%',cx+60,cy-24);if(!AFCS.held.ped)x.fillText('PED '+(S.ctl.ped*100).toFixed(0)+'%',cx+60,cy+8);   // the autopilot's own marks replace them on the controls it drives
     x.fillText(IN.raw.src==='mouse'?'mouse':IN.raw.src==='pad'?'gamepad':(cfg.mouse&&!DEV.mouse.armed?'mouse: click':'keys'),cx+60,cy-8);
     if(cfg.hoverAssist){x.fillStyle=HUD_COL.ice;x.fillText('HOVER ASSIST',cx-30,cy-36);}

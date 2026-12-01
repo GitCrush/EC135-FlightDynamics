@@ -63,12 +63,17 @@ with findings.
 | 27 | `afcsHandback` | An autopilot mode let go while the aircraft pitched or rolled: the integrator took the output with the rate terms in it, which then acted again, 0.15 of cyclic at 10 °/s | **2.24.0**: the integrators take it less the rate terms |
 | 28 | `sasApply` | The hover assist changed law at exactly 40 kt (both ways, every few frames near it), and taking over clamped its integrators to ±0.5 in one frame: 0.45 of cyclic | **2.24.0**: a band of 35 to 40 kt; not clamped at once |
 | 29 | `afcsHandback` | A mode let go with the stick already held: the stick's offset came on top, 0.17 of cyclic | **2.24.0**: into the reference, as at a change of law |
+| 30 | `sasApply` | (2.25.0) The hover assist entered at 52° of bank (35 kt, its band) pulled the bank to its 17° limit with the whole cyclic in one frame | **2.25.0**: entered only within its command range |
+| 31 | `afcsHandback`, `sasApply` | (2.25.0) HDG let go at 49 kt: the pedal integrator took the hover law's terms, the forward law has others: 0.16 of pedal | **2.25.0**: whichever law takes the pedal starts from it |
+| 32 | `trimSet`, `intLight` | (2.25.0) A trim in a 90 °/s roll left the integrator at 1.04; the next frame clamped it (0.04) | **2.25.0**: not pulled in at once |
+| 33 | `afcsHandback` | (2.25.0) A mode let go under the rate command with the stick held: its rate came on top (0.044) | **2.25.0**: the stick folds back with the hand |
 | 22 | `engStep` | The governor's integrator ran down to its stop while the command sat at idle (collective down, rotor fast); pulling again left NR 3 % low for seconds with 560 kW in hand | **2.24.0**: anti-windup at idle too |
 
 ## Accepted, with the reason
 
 | What | Why it stays |
 |---|---|
+| Pedals that stay where left (2.25.0, the default in Realistic): a trigger moves the pedal, the pedal stays | A real pedal has no spring; a trigger has one. The rate input makes quick yaw corrections a little slower, the SAS yaw damper takes the quick part. *Spring* remains selectable |
 | Thumb-stick share of the cyclic (*Cyclic response*, normal: half the travel around the datum) | A thumb travels a centimetre; the share is the resolution. The datum is moved with the trim, and *sharp* gives the whole travel. Unlike the pedals, the stops are not needed to recover the aircraft |
 | Device curves, dead zones, the 0.05 s thumb lag | Device emulation, not aircraft behaviour; documented in the manual |
 | AFCS upper modes (ALT, V/S, HDG, IAS, HOV) can be engaged in Realistic | The type's optional autopilot has them; they act only when engaged |

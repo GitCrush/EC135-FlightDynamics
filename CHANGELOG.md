@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.25.0 — 2026-12-01 · Pedals that stay, the trim on the right stick
+
+- **Realistic: the pedals stay where you leave them** (setup *Pedals in Realistic*, `stay` by default). A real pedal has no
+  spring, the foot leaves it where the torque wants it; the triggers spring back, so until now the torque's pedal had to
+  be held all the time. Now a trigger, a pedal thumb axis or `A`/`D` moves the pedal while pressed (a touch 0.1 of the
+  travel a second, fully the whole travel in a second) and leaves it there. **Both triggers together** (or `A` and `D`)
+  bring it back to the datum, now marked on the HUD's pedal bar. *Spring* keeps the old behaviour; a joystick's twist stays
+  a pedal position.
+- **The trim on the right stick's press (R3).** The thumb stays on the stick that holds the attitude, presses, and lets the
+  stick come back; with `A` it had to leave the stick first, the stick sprang to the centre and the trim took the wrong
+  attitude, then the thumb's return overcorrected. Saved gamepad mappings that still trimmed with `A` move to R3.
+- The random flights found two more steps, fixed: the hover assist entered at 52° of bank (pulled to 17° with the whole
+  cyclic in one frame: now entered only within its command range), and HDG handing the pedal back at speed (0.16: now
+  whichever yaw law takes it starts from it). And two small ones from the daily-sample run: a trim in a fast roll left an
+  integrator past its stop (0.04), a mode let go under the rate command with the stick held added its rate (0.044).
+
 ## 2.24.0 — 2026-11-30 · Random flights in every level, and what they found
 
 - **The campaign flies every level with every device** (`test/lib/campaign.js`): Realistic, the assisted levels with each

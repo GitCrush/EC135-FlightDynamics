@@ -32,7 +32,7 @@ function trimKey(){trimSet();if(typeof HUD!=='undefined')HUD.trimT=performance.n
   /* (2.22.1) A spring stick cannot stay where the trim put the cyclic: held deflected through the trim, it would add its deflection
      a second time, and let go, take it away again. As the force trim of the real cyclic holds the stick where it was: from the trim
      on the controller's cyclic is ignored (and its lag emptied) until the stick is back at its centre, then it flies from there. */
-  if(typeof PAD!=='undefined'){PAD.trimHold=true;PAD.cf={lat:0,lon:0};if(yawDirectLaw())PAD.trimHoldP=true;}}
+  if(typeof PAD!=='undefined'){PAD.trimHold=true;PAD.cf={lat:0,lon:0};if(yawDirectLaw()&&cfg.pedSet==='spring')PAD.trimHoldP=true;}}
 function lookStart(){if(DEV.look.on)return;DEV.look.on=true;
   if(!DEV.mouse.armed){const st=DEV.look.stage;if(st&&st.requestPointerLock){try{const r=st.requestPointerLock();if(r&&r.catch)r.catch(()=>{});}catch(e){}}DEV.look.ownLock=true;}}
 function lookStop(){if(!DEV.look.on)return;DEV.look.on=false;
@@ -48,17 +48,17 @@ const PAD_PRESETS={
      right; A trims: a GameSir G7 Pro's L5 / R5 send nothing until they are given a button on the controller (M + L5 held until
      the Xbox light flashes, then A; the same for R5) */
   gamepad:{lat:{d:0,a:2,inv:false},lon:{d:0,a:3,inv:true},ped:null,pedR:{d:0,b:7},pedL:{d:0,b:6},col:{d:0,a:1,inv:true,mode:'rate'},lookX:{d:0,a:0,inv:false},lookY:{d:0,a:1,inv:true},trig:false,
-    btn:{trim:{d:0,b:0},look:{d:0,b:10},glanceL:{d:0,b:4},glanceR:{d:0,b:5},beepU:{d:0,b:12},beepD:{d:0,b:13},beepL:{d:0,b:14},beepR:{d:0,b:15},pause:{d:0,b:9},reset:{d:0,b:8},apdemo:{d:0,b:3},view:{d:0,b:1},hover:{d:0,b:2}}},
+    btn:{trim:{d:0,b:11},look:{d:0,b:10},glanceL:{d:0,b:4},glanceR:{d:0,b:5},beepU:{d:0,b:12},beepD:{d:0,b:13},beepL:{d:0,b:14},beepR:{d:0,b:15},pause:{d:0,b:9},reset:{d:0,b:8},apdemo:{d:0,b:3},view:{d:0,b:1},hover:{d:0,b:2}}},
   /* (2.18.5) Firefox on Linux calls some controllers 'standard' and still passes the driver's axes: a GameSir G7 Pro (3537-1022)
      measured with 8 axes, the left stick on 0 and 1, 2 and 3 dead, the right stick on 4 and 5, the triggers on 6 and 7 (resting
      at -1 once touched, before that 0) and as digital buttons 6 and 7 as well; the buttons where the standard puts them. Which
      trigger axis is which side is checked by the trigger buttons at the first squeeze (pairB). */
   'gamepad-ff':{lat:{d:0,a:4,inv:false},lon:{d:0,a:5,inv:true},ped:null,pedR:{d:0,a:7,rest:-1,full:1,pairB:7,pairAx:[6,7]},pedL:{d:0,a:6,rest:-1,full:1,pairB:6,pairAx:[6,7]},col:{d:0,a:1,inv:true,mode:'rate'},lookX:{d:0,a:0,inv:false},lookY:{d:0,a:1,inv:true},trig:false,
-    btn:{trim:{d:0,b:0},look:{d:0,b:10},glanceL:{d:0,b:4},glanceR:{d:0,b:5},beepU:{d:0,b:12},beepD:{d:0,b:13},beepL:{d:0,b:14},beepR:{d:0,b:15},pause:{d:0,b:9},reset:{d:0,b:8},apdemo:{d:0,b:3},view:{d:0,b:1},hover:{d:0,b:2}}},
+    btn:{trim:{d:0,b:11},look:{d:0,b:10},glanceL:{d:0,b:4},glanceR:{d:0,b:5},beepU:{d:0,b:12},beepD:{d:0,b:13},beepL:{d:0,b:14},beepR:{d:0,b:15},pause:{d:0,b:9},reset:{d:0,b:8},apdemo:{d:0,b:3},view:{d:0,b:1},hover:{d:0,b:2}}},
   /* (2.18.3) the same controller as Linux reports it without the standard layout (Firefox: an Xbox-type pad through the kernel's
      driver): the right stick on axes 3 and 4, the triggers on axes 2 and 5 resting at -1, the D-pad on axes 6 and 7 */
   'gamepad-raw':{lat:{d:0,a:3,inv:false},lon:{d:0,a:4,inv:true},ped:null,pedR:{d:0,a:5,rest:-1,full:1},pedL:{d:0,a:2,rest:-1,full:1},col:{d:0,a:1,inv:true,mode:'rate'},lookX:{d:0,a:0,inv:false},lookY:{d:0,a:1,inv:true},trig:false,
-    btn:{trim:{d:0,b:0},look:{d:0,b:9},glanceL:{d:0,b:4},glanceR:{d:0,b:5},beepU:{d:0,a:7,dir:-1},beepD:{d:0,a:7,dir:1},beepL:{d:0,a:6,dir:-1},beepR:{d:0,a:6,dir:1},pause:{d:0,b:7},reset:{d:0,b:6},apdemo:{d:0,b:3},view:{d:0,b:1},hover:{d:0,b:2}}},
+    btn:{trim:{d:0,b:10},look:{d:0,b:9},glanceL:{d:0,b:4},glanceR:{d:0,b:5},beepU:{d:0,a:7,dir:-1},beepD:{d:0,a:7,dir:1},beepL:{d:0,a:6,dir:-1},beepR:{d:0,a:6,dir:1},pause:{d:0,b:7},reset:{d:0,b:6},apdemo:{d:0,b:3},view:{d:0,b:1},hover:{d:0,b:2}}},
   joystick:{lat:{d:0,a:0,inv:false},lon:{d:0,a:1,inv:true},ped:{d:0,a:2,inv:false},col:{d:0,a:3,inv:true,mode:'position'},trig:false,
     btn:{trim:{d:0,b:0},look:{d:0,b:1}}},
 };
@@ -95,7 +95,7 @@ function padEdited(){DEV.padMap='custom';const p=padProf();if(p)p.edited=true;pa
 function padProfOn(key){return !!key&&PAD.pads.some(p=>p&&p.connected&&p.id===key);}
 function padPreset(name){if(!PAD_PRESETS[name])return;PAD.map=JSON.parse(JSON.stringify(PAD_PRESETS[name]));PAD.colPosSeen=null;
   const p=padProf();if(p){p.map=PAD.map;p.tpl=name;p.edited=false;p.kind=padTplKind(name);padBind(p);}DEV.padMap=name;padSave();}
-function padSave(){try{localStorage.setItem('ec135fd.pad',JSON.stringify({v:10,prof:PAD.prof,active:PAD.active,map:PAD.map,dead:cfg.padDead,curve:cfg.padCurve,cyc:cfg.padCyc,colSpd:cfg.padColSpd,ped:cfg.padPed,look:cfg.padLook,preset:DEV.padMap}));}catch(e){}}
+function padSave(){try{localStorage.setItem('ec135fd.pad',JSON.stringify({v:11,prof:PAD.prof,active:PAD.active,map:PAD.map,dead:cfg.padDead,curve:cfg.padCurve,cyc:cfg.padCyc,colSpd:cfg.padColSpd,ped:cfg.padPed,look:cfg.padLook,preset:DEV.padMap}));}catch(e){}}
 function padLoad(){try{const j=JSON.parse(localStorage.getItem('ec135fd.pad')||'null');
   /* (2.21.2) 'Cyclic response' saved before 2.21.1 meant less (the rate command only): it starts at normal again, the default */
   if(j&&(j.v||1)>=9&&j.prof&&typeof j.prof==='object'&&Object.keys(j.prof).length){   // (2.21.0) a mapping per controller
@@ -112,7 +112,14 @@ function padLoad(){try{const j=JSON.parse(localStorage.getItem('ec135fd.pad')||'
         if(!B.glanceL&&!used(10))B.glanceL={d:0,b:10};if(!B.glanceR&&!used(11))B.glanceR={d:0,b:11};}}
     if((j.v||1)<7&&DEV.padMap!=='joystick'){if(PAD_PRESETS[DEV.padMap])PAD.map=JSON.parse(JSON.stringify(PAD_PRESETS[DEV.padMap]));   // (2.19.2) L3 looks, LB and A glance
       else if(PAD.map.btn){const B=PAD.map.btn,is=(m,b)=>m&&m.b===b;if(is(B.look,4)&&is(B.glanceL,10)&&is(B.glanceR,11)){B.look={d:0,b:10};B.glanceL={d:0,b:4};B.glanceR={d:0,b:0};}}}
-    if((j.v||1)<8&&DEV.padMap!=='joystick'){DEV.padMap='gamepad';PAD.map=JSON.parse(JSON.stringify(PAD_PRESETS.gamepad));}}}catch(e){}   // (2.19.3) A trims, LB / RB glance, L3 looks with the left stick   // (2.18.3) a gamepad mapping from before (preset or learned): the new layout, the triggers are the pedals now
+    if((j.v||1)<8&&DEV.padMap!=='joystick'){DEV.padMap='gamepad';PAD.map=JSON.parse(JSON.stringify(PAD_PRESETS.gamepad));}}
+  /* (2.25.0) The trim on the right stick's press: the thumb stays on the stick that holds the attitude, presses, and lets it
+     come back (with A the thumb left the stick first, the stick sprang to the centre before the trim). A gamepad mapping
+     that still trims with A (the old default) moves to it, if nothing else uses the press. */
+  if(j&&(j.v||1)<11){const mig=(m,tpl)=>{if(!m||!m.btn||!m.btn.trim||m.btn.trim.b!==0)return;const r3=tpl==='gamepad-raw'?10:11;
+      if(!Object.keys(m.btn).some(k=>k!=='trim'&&m.btn[k]&&m.btn[k].b===r3))m.btn.trim={d:m.btn.trim.d||0,b:r3};};
+    for(const k in PAD.prof){const pr=PAD.prof[k];if(pr&&pr.kind!=='stick')mig(pr.map,pr.tpl);}
+    if(DEV.padMap!=='joystick')mig(PAD.map,DEV.padMap);}}catch(e){}   // (2.19.3) A trims, LB / RB glance, L3 looks with the left stick   // (2.18.3) a gamepad mapping from before (preset or learned): the new layout, the triggers are the pedals now
   if(!PAD.map.btn)PAD.map.btn=JSON.parse(JSON.stringify(PAD_PRESETS[DEV.padMap==='joystick'?'joystick':'gamepad'].btn));
   {const pr=PAD_PRESETS[DEV.padMap];if(pr&&pr.btn)for(const k in pr.btn)if(PAD.map.btn[k]===undefined)PAD.map.btn[k]=JSON.parse(JSON.stringify(pr.btn[k]));}
   // (2.21.0) a mapping from before 2.21 (one for every controller): the first controller seen takes it as its own
@@ -166,7 +173,7 @@ function padSample(){const M=PAD.map;let lat=padAxis(M.lat,true)||0,lon=padAxis(
   /* (2.22.1) only beyond a fifth of the other axis (a quarter of it at the stop as before): the small corrections of the hover, both
      axes at once, are no longer swallowed, a push across the arc is still straight */
   if(padKind()!=='stick'){const cr=(v,o)=>{const d=0.25*Math.max(0,Math.abs(o)-0.2)/0.8;return Math.abs(v)<=d?0:Math.sign(v)*(Math.abs(v)-d)/(1-d);},x=lat,y=lon;lat=cr(x,y);lon=cr(y,x);}
-  return {lat:cx(lat),lon:cx(lon),ped:pex(ped),pedT,cv:padAxis(M.col,!M.col||M.col.mode!=='position')};}
+  return {lat:cx(lat),lon:cx(lon),ped:pex(ped),pedT,tL:M.pedL?padTrig(M.pedL):0,tR:M.pedR?padTrig(M.pedR):0,cv:padAxis(M.col,!M.col||M.col.mode!=='position')};}
 // the yaw-rate demand (°/s, rate mode) or the pedal position the pedal inputs make
 function padPedOut(ped,pedT,direct){const st=Math.sign(ped)*Math.pow(Math.abs(ped),1.3),tr=Math.sign(pedT)*Math.pow(Math.abs(pedT),1.6);
   /* (2.23.0) the direct yaw law (Realistic): the device's whole deflection and its share (the triggers half the pedal, as below);
@@ -365,9 +372,9 @@ function inputStep(dt){
   const [phi,th,psi]=S.eul;
   // ---- gamepad(s), through the learned or preset mapping
   padPoll();padLearnStep(dt);
-  let gLon=0,gLat=0,gPed=0,gPedT=0,gColRate=0,gColPos=null,padActive=false;
+  let gLon=0,gLat=0,gPed=0,gPedT=0,gBoth=0,gColRate=0,gColPos=null,padActive=false;
   if(PAD.pads.some(p=>p&&p.connected)&&!PAD.learn){
-    const M=PAD.map,G=padSample();gLat=G.lat;gLon=G.lon;gPed=G.ped;gPedT=G.pedT;
+    const M=PAD.map,G=padSample();gLat=G.lat;gLon=G.lon;gPed=G.ped;gPedT=G.pedT;gBoth=Math.min(G.tL,G.tR);
     /* (2.19.0) looking around with the controller as with the right mouse button: the cyclic stick pans the head (its deflection the
        speed, up to 160°/s across and 90°/s up and down), the head stays where it was panned to until the look ends; the stick input is
        centred meanwhile (a spring stick let go: the attitude is held) */
@@ -441,8 +448,21 @@ function inputStep(dt){
      demand of the assisted levels does not exist there), and a spring pedal (stick, triggers) held through the trim is ignored
      until it is back at rest, as the cyclic (trimKey). */
   const pedDirect=yawDirectLaw();
-  if(PAD.trimHoldP){if(Math.abs(gPed)<0.05&&Math.abs(gPedT)<0.05)PAD.trimHoldP=false;else{gPed=0;gPedT=0;}}
-  if(padActive&&(Math.abs(gPed)>0||Math.abs(gPedT)>0)){const o=padPedOut(gPed,gPedT,pedDirect);raw.pK=o.k||1;if(o.pos!==undefined)raw.ped=o.pos;else{raw.ped=0;raw.yawCmd=o.rate*DEG;}}   // (2.18.5) a spring stick: a yaw-rate demand, the heading held when let go (half way about 9°/s); 'direct': the pedal position. (2.18.6) the triggers added
+  if(PAD.trimHoldP){if(Math.abs(gPed)<0.05&&Math.abs(gPedT)<0.05&&gBoth<0.05)PAD.trimHoldP=false;else{gPed=0;gPedT=0;gBoth=0;}}
+  /* (2.25.0) Pedals that stay where they are left (Realistic, setup 'Pedals in Realistic', the default): a real pedal has no
+     spring, the foot leaves it where the torque wants it. A spring device (triggers, a thumb stick's axis, the A/D keys) moves
+     the pedal while it is pressed, the further the faster (a touch 0.1 of the travel a second, fully the whole travel in a
+     second), and leaves it there; both triggers (or A and D) together bring it back to the datum. A joystick's twist stays a
+     position, as rudder pedals are. Until 2.24.0 the triggers sprang back: the torque's pedal had to be held all the time. */
+  raw.pAbs=false;
+  if(pedDirect&&cfg.pedSet!=='spring'&&!(padActive&&padKind()==='stick')){
+    if(DEV.pedSet===undefined)DEV.pedSet=0;
+    const both=gBoth>0.3||(k.KeyA&&k.KeyD);
+    const u=both?0:padActive&&(Math.abs(gPedT)>0||Math.abs(gPed)>0)?(Math.abs(gPedT)>Math.abs(gPed)?gPedT:gPed):pedKey;
+    if(both)DEV.pedSet=approach(DEV.pedSet,0,3*dt);
+    else if(u){const v=Math.sign(u)*(0.1+1.9*Math.pow(Math.abs(u),2));DEV.pedSet=clamp(DEV.pedSet+v*dt,-1-TRIM.ped,1-TRIM.ped);}
+    raw.ped=DEV.pedSet;raw.pAbs=true;raw.pK=1;}
+  else if(padActive&&(Math.abs(gPed)>0||Math.abs(gPedT)>0)){const o=padPedOut(gPed,gPedT,pedDirect);raw.pK=o.k||1;if(o.pos!==undefined)raw.ped=o.pos;else{raw.ped=0;raw.yawCmd=o.rate*DEG;}}   // (2.18.5) a spring stick: a yaw-rate demand, the heading held when let go (half way about 9°/s); 'direct': the pedal position. (2.18.6) the triggers added
   /* (2.18.4) The triggers spring back and travel a centimetre: as pedal positions (2.18.3) a light squeeze was a large pedal and
      letting go threw the pedals back. Now, like the pedal keys, a yaw-rate demand the SAS flies, the heading held when both are
      let go: squeezed half way 8°/s, fully 25°/s (the curve 1.6). 'direct': pedal positions at half travel, squared. */

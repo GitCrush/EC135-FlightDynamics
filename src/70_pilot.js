@@ -130,7 +130,7 @@ function trimSet(){
      share in it: that share is added again from the next frame on, and in a pitch of 10 °/s was 6 % of cyclic in the trim */
   TRIM.th=SAS.mode==='att'&&SAS.thC!==undefined?SAS.thC:S.eul[1];TRIM.phi=SAS.mode==='att'&&SAS.phC!==undefined?SAS.phC-H.mix.roll*DEG*clamp(IN.raw.col-TRIM.col,-0.4,0.4):S.eul[0];TRIM.col=IN.raw.col;TRIM.qm=S.eng.Qmast;const dir=(SAS.mode==='damp'||SAS.mode==='raw')&&SAS.stkLon!==undefined;TRIM.lon=dir?clamp(SAS.stkLon,-1,1):SAS.outLon;TRIM.lat=dir?clamp(SAS.stkLat,-1,1):SAS.outLat;if(yawDirectLaw()&&SAS.stkPed!==undefined)TRIM.ped=clamp(SAS.stkPed,-1,1);   // (2.23.0) and the pedals' (direct yaw)
   SAS.refTh=TRIM.th;SAS.refPhi=TRIM.phi;SAS.thC=TRIM.th;SAS.phC=TRIM.phi;SAS.intL=SAS.outLon-0.85*S.om[1];SAS.intR=SAS.outLat+0.7*S.om[0];
-  if(typeof DEV!=='undefined'){DEV.kbd.lon=DEV.kbd.lat=0;DEV.mouse.vx=DEV.mouse.vy=0;if(yawDirectLaw())DEV.kbd.ped=0;}
+  if(typeof DEV!=='undefined'){DEV.kbd.lon=DEV.kbd.lat=0;DEV.mouse.vx=DEV.mouse.vy=0;if(yawDirectLaw()){DEV.kbd.ped=0;DEV.pedSet=0;}}   // (2.25.0) a pedal that stays: the datum takes it, the offset starts again from 0
 }
 /* Clear the trim (key Y): back to the hover trim, eased in by the reference rate limit. */
 function trimClear(){const h=TRIM.hover||{th:3.6*DEG,phi:4.2*DEG,lon:-0.385,lat:0.01};TRIM.th=h.th;TRIM.phi=h.phi;TRIM.lon=h.lon;TRIM.lat=h.lat;SAS.toTrim=!!SAS.rc;
@@ -165,7 +165,7 @@ const SAS_AUTH=0.15;
 /* (2.24.0) The integrator light on the skids: it may not run further than a bounded lead from the datum, but one that is
    already beyond it (the stick held at the lift-off: the law took it over bumplessly) is not pulled in at once; until 2.23.0
    it was clamped in one frame, the cyclic stepping up to 0.19 (found by the campaign). */
-function intLight(v,d,light,c,w){const n=v+d;if(!light)return clamp(n,-1,1);const lo=Math.min(c-w,v),hi=Math.max(c+w,v);return clamp(n,Math.max(-1,lo),Math.min(1,hi));}
+function intLight(v,d,light,c,w){const n=v+d;if(!light)return clamp(n,Math.min(-1,v),Math.max(1,v));   /* (2.25.0) nor beyond the stops: a trim in a 90 °/s roll left it at 1.04, clamped in the next frame (0.04) */const lo=Math.min(c-w,v),hi=Math.max(c+w,v);return clamp(n,Math.max(-1,lo),Math.min(1,hi));}
 function yawDirectLaw(){return !cfg.sas||(!cfg.attHold&&!cfg.hoverAssist);}
 /* (2.23.0) A pedal device's deflection u (-1..1) with its share k of the pedal travel, around the datum d: the last of the device's
    travel (from 0.85) runs on to the pedal's stop, wherever the datum is, as a foot reaches the stop of a real pedal. Until 2.22.1
@@ -189,6 +189,9 @@ function sasApply(dt,raw){
   const light=S.onGround&&S.rot.T>0.85*S.m*9.81, free=!S.onGround||light;
   /* (2.24.0) the hover assist with a band (in below 35 kt, out above 40): exactly at 40 kt it changed law every few frames */
   SAS.asOn=S.ias<35*KT?true:S.ias>40*KT?false:!!SAS.asOn;
+  /* (2.25.0) and only within its own command range (16° of pitch and bank) or once it flies: entered at 52° of bank it pulled
+     the bank back to 17° with the whole cyclic in one frame (found by the campaign) */
+  if(SAS.asOn&&SAS.mode!=='assist'&&(Math.abs(phi)>16*DEG||Math.abs(th)>16*DEG))SAS.asOn=false;
   const mode=raw.att?'raw':(cfg.hoverAssist&&SAS.asOn&&cfg.sas&&free)?'assist':(cfg.sas&&cfg.attHold&&free)?'att':cfg.sas?'damp':'raw';
   if(mode!==SAS.mode){
     if(mode==='att'||mode==='assist'){
@@ -373,7 +376,7 @@ function sasApply(dt,raw){
      above 45 kt; slowing through 35 kt a held pedal turned from a slip into 23 °/s of yaw at once, and the law kicked a third of
      the pedal in 30 ms to stop a turn; collective and engine failure moved the pedal by themselves. */
   const yawDirect=yawDirectLaw();
-  if(yawDirect){SAS.hold=false;SAS.psiRef=psi;SAS.stkPed=TRIM.ped+pedReach(raw.ped,raw.pK||1,TRIM.ped);ped=SAS.stkPed-(cfg.sas?clamp(0.4*r,-SAS_AUTH,SAS_AUTH):0);}
+  if(yawDirect){SAS.hold=false;SAS.psiRef=psi;SAS.stkPed=raw.pAbs?clamp(TRIM.ped+raw.ped,-1,1):TRIM.ped+pedReach(raw.ped,raw.pK||1,TRIM.ped);ped=SAS.stkPed-(cfg.sas?clamp(0.4*r,-SAS_AUTH,SAS_AUTH):0);}
   else if(manual){SAS.hold=false;SAS.psiRef=psi;ped=SAS.intP+antic+(raw.ped-0.04*Math.sign(raw.ped))-(cfg.sas?0.4:0)*r;}   // (2.24.0) from the edge of the 0.04 the law holds below: no step there
   else if(SAS.fwd&&cfg.sas){
     const betaC=-clamp(yc/((cfg.pedRate||25)*DEG),-1,1)*8*DEG,   // (2.23.0) as far as the pedal goes (until 2.22.1 its sign: any pedal 8°)
@@ -411,6 +414,9 @@ function sasApply(dt,raw){
   {const law=yawDirect?'direct':manual?'manual':(SAS.fwd&&cfg.sas)?'fwd':'hover',own=law==='direct'?SAS.stkPed-TRIM.ped:law==='manual'?raw.ped-0.04*Math.sign(raw.ped):0;
    SAS.pedBump=(SAS.pedBump||0)*Math.max(0,1-dt/1.0);
    if(SAS.yawLaw&&law!==SAS.yawLaw&&SAS.pedLaw!==undefined)SAS.pedBump=SAS.pedLaw-(ped-own);
+   /* (2.25.0) an autopilot mode handing the pedal back: the law starts from the pedal it left, whichever law it is (the forward
+      law's terms are not the hover law's: HDG let go at 49 kt stepped the pedal 0.16, found by the campaign) */
+   if(SAS.pedHB!==undefined){SAS.pedBump=SAS.pedHB-ped;SAS.pedHB=undefined;}
    ped+=SAS.pedBump;SAS.yawLaw=law;SAS.pedLaw=ped-own;}
   return {col:raw.col,lon:sat(lon,1),lat:sat(lat,1),ped:sat(ped,1)};
 }
@@ -494,7 +500,10 @@ function afcsHandback(ch){const [phi,th,psi]=S.eul,[p,q,r]=S.om,raw=IN.raw||{lon
   let oL=0,oR=0;if(SAS.mode==='att'&&!SAS.rc){const k=raw.acK||1;oL=(15*raw.lon+13*raw.lon**3)*DEG*k;oR=(20*raw.lat+20*raw.lat**3)*DEG*k;}
   if(as){const R=qmat(S.q),vN=mrot(R,S.vb),c=Math.cos(psi),sn=Math.sin(psi);oL=0.06*(raw.lon*8-(vN[0]*c+vN[1]*sn));oR=0.06*(raw.lat*8-(-vN[0]*sn+vN[1]*c));}
   const pm=SAS.phMix||0;
+  /* (2.25.0) under the rate command the stick held at the hand-back folds back with the hand, as at the change into it: until
+     then its rate came on top (IAS let go at 106 kt: 0.044 of cyclic, found by the random sample) */
+  if(SAS.rc){if(ch==='lon')SAS.rcL=raw.lon;if(ch==='lat')SAS.rcR=raw.lat;}
   if(ch==='lon'){TRIM.th=th;TRIM.lon=IN.lon;SAS.intL=IN.lon-(as?0.55:0.85)*q;SAS.refTh=th+oL;SAS.thC=th;SAS.outLon=IN.lon;SAS.offLs=oL;}
   if(ch==='lat'){TRIM.phi=phi;TRIM.lat=IN.lat;SAS.intR=IN.lat+(as?0.5:0.7)*p;SAS.refPhi=phi-pm-oR;SAS.phC=phi;SAS.outLat=IN.lat;SAS.holdF=false;SAS.offRs=oR;}
-  if(ch==='ped'){TRIM.ped=IN.ped;SAS.intP=IN.ped-(SAS.anticV||0)+1.4*r;SAS.psiRef=psi;SAS.rCmd=0;SAS.hold=true;}
+  if(ch==='ped'){TRIM.ped=IN.ped;SAS.intP=IN.ped-(SAS.anticV||0)+1.4*r;SAS.psiRef=psi;SAS.rCmd=0;SAS.hold=true;SAS.pedHB=IN.ped;}   // (2.25.0) whatever law takes the pedal, it starts from it (sasApply)
   if(ch==='col')TRIM.col=IN.col;}

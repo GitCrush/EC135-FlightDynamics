@@ -33,7 +33,7 @@ const MODES={
   'hover-assist':{sas:true,attHold:true,hdgHold:true,hoverAssist:true,cycLaw:'auto'},
   'no-sas':{sas:false,attHold:false,hdgHold:false,hoverAssist:false,cycLaw:'auto'}};
 const DEVICES=['pad','stick','mouse','keys'];
-const INTENTS=['attitude','speed','speed','turn','turn','hover','translate','pedalTurn','climb','release','release','pulse','slam','trim','beep','collective','land','afcs','pedalHold'];
+const INTENTS=['attitude','speed','speed','turn','turn','hover','translate','pedalTurn','climb','release','release','pulse','slam','trim','beep','collective','land','afcs','pedalHold','center'];
 
 function newPad(){return {index:0,id:'Test pad (STANDARD GAMEPAD)',mapping:'standard',connected:true,timestamp:0,axes:[0,0,0,0,0,0,0,0],buttons:Array.from({length:17},()=>({value:0,pressed:false}))};}
 
@@ -67,6 +67,7 @@ function fly(opt){
     if(kind==='translate'){I.vx=pick([-1,0,0,1])*U(2,7);I.vy=pick([-1,1])*U(2,7);}
     if(kind==='pedalTurn'){I.r=(rnd()<0.5?-1:1)*U(10,60)*D2R;}
     if(kind==='pulse'||kind==='slam'){I.axis=pick(['lon','lat','ped','col']);I.amp=(rnd()<0.5?-1:1)*(kind==='slam'?1:U(0.2,0.8));I.w=kind==='slam'?U(0.3,1.5):U(0.1,0.6);I.doublet=rnd()<0.5;I.t1=t+I.w*(I.doublet?2:1)+U(1,3);}
+    if(kind==='center'){I.t1=t+U(0.4,1.2);}
     if(kind==='beep'){I.dl=[pick([-1,0,1]),pick([-1,0,1])];I.t1=t+U(0.2,2);}
     if(kind==='collective'){I.rate=(rnd()<0.5?-1:1);I.t1=t+U(0.3,1.2);}
     if(kind==='land'){I.t1=t+U(15,30);}
@@ -93,7 +94,7 @@ function fly(opt){
       case 'translate':th=cl(-0.05*(I.vx-vx),0.2)+3*D2R;ph=cl(0.06*(I.vy-vy),0.25);break;
       case 'climb':th=spd(Math.max(v,30));break;
       case 'land':th=cl(0.04*vx,0.15)+3*D2R;ph=cl(-0.05*vy,0.2);vs=o.h>8?-2.5:o.h>1.5?-0.8:-0.4;if(s.onGround&&t-I.t0>4)vs=t>I.t1-4?3:-1;break;
-      case 'release':case 'trim':case 'beep':case 'collective':case 'pulse':case 'slam':th=o.th;ph=o.ph;break;}
+      case 'release':case 'trim':case 'beep':case 'collective':case 'pulse':case 'slam':case 'center':th=o.th;ph=o.ph;break;}
     /* survival: low and sinking, or low and fast nose down */
     if(I.kind!=='land'&&(o.h<20&&o.vs<-2||o.h<10)){vs=3;th=cl(th,-5*D2R,8*D2R);ph=cl(ph,-0.15,0.15);}
     let lon=sat(P.kth*(o.th-th)+P.kq*o.om[1]),lat=sat(P.kph*(ph-o.ph)-P.kp*o.om[0]);
@@ -113,14 +114,17 @@ function fly(opt){
     if(t-afcsAt<DT*1.5)ev=true;
     /* devices */
     for(const k of ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyS','KeyA','KeyD'])keys[k]=false;
-    if(device==='pad'){pad.axes[3]=-lon;pad.axes[2]=lat;pad.axes[1]=-colRate;pad.buttons[6].value=ped<0?-ped:0;pad.buttons[7].value=ped>0?ped:0;}
+    const stay=(mode==='realistic'||mode==='no-sas')&&F.cfg.pedSet!=='spring'&&(device==='pad'||device==='keys'||device==='mouse');
+    let pv=ped,centre=false;
+    if(stay){centre=I.kind==='center';const e=ped*0.6-(F.DEV.pedSet||0);pv=centre?0:sat(4*e);if(Math.abs(e)<0.01)pv=0;}
+    if(device==='pad'){pad.axes[3]=-lon;pad.axes[2]=lat;pad.axes[1]=-colRate;pad.buttons[6].value=centre?0.8:pv<0?-pv:0;pad.buttons[7].value=centre?0.8:pv>0?pv:0;}
     else if(device==='stick'){pad.axes[0]=lat;pad.axes[1]=-lon;pad.axes[2]=ped;colPos=cl(colPos+colRate*0.35*DT,0,1);if(colPos<0)colPos=0;pad.axes[3]=1-2*colPos;}
     else{
       const kb=F.DEV.kbd,hy=0.06;
       if(device==='mouse'){F.DEV.mouse.vy=-lon;F.DEV.mouse.vx=lat;}
       else{if(lon>kb.lon+hy)keys.ArrowUp=true;else if(lon<kb.lon-hy)keys.ArrowDown=true;if(lat>kb.lat+hy)keys.ArrowRight=true;else if(lat<kb.lat-hy)keys.ArrowLeft=true;}
       if(colRate>0.25)keys.KeyW=true;else if(colRate<-0.25)keys.KeyS=true;
-      if(ped>0.3)keys.KeyD=true;else if(ped<-0.3)keys.KeyA=true;}
+      if(centre){keys.KeyA=true;keys.KeyD=true;}else if(stay){if(pv>0.2)keys.KeyD=true;else if(pv<-0.2)keys.KeyA=true;}else if(ped>0.3)keys.KeyD=true;else if(ped<-0.3)keys.KeyA=true;}
     const T0={lon:F.TRIM.lon,lat:F.TRIM.lat,ped:F.TRIM.ped};
     F.inputStep(DT);F.tutorStep(DT);F.afcsStep(DT);
     const raw=F.IN.raw,dK=raw.dK||1,[p,q,r]=s.om;
@@ -129,7 +133,7 @@ function fly(opt){
     /* G1, G2: the direct levels */
     if((mode==='realistic'||mode==='no-sas')&&(F.SAS.mode==='damp'||F.SAS.mode==='raw')){const k=F.SAS.mode==='damp'?1:0;
       if(!F.AFCS||!(F.AFCS.alt||F.AFCS.vs||F.AFCS.hdg||F.AFCS.ias||F.AFCS.hov)){
-        const e={lon:sat(F.TRIM.lon+raw.lon*dK+k*cl(0.35*q,0.15)),lat:sat(F.TRIM.lat+raw.lat*dK-k*cl(0.35*p,0.15)),ped:sat(F.TRIM.ped+F.pedReach(raw.ped,raw.pK||1,F.TRIM.ped)-(F.cfg.sas?1:0)*cl(0.4*r,0.15)+(F.SAS.pedBump||0)),col:raw.col};   // pedBump: a level changed in flight (the start), washing out
+        const e={lon:sat(F.TRIM.lon+raw.lon*dK+k*cl(0.35*q,0.15)),lat:sat(F.TRIM.lat+raw.lat*dK-k*cl(0.35*p,0.15)),ped:sat((raw.pAbs?cl(F.TRIM.ped+raw.ped,1):F.TRIM.ped+F.pedReach(raw.ped,raw.pK||1,F.TRIM.ped))-(F.cfg.sas?1:0)*cl(0.4*r,0.15)+(F.SAS.pedBump||0)),col:raw.col};   // pedBump: a level changed in flight (the start), washing out
         for(const a of ['lon','lat','ped','col'])if(Math.abs(F.IN[a]-e[a])>1e-6)flag(`G1 ${a} not the pilot's`,`out ${F.IN[a].toFixed(3)}, pilot + damper ${e[a].toFixed(3)} | ${ctx()}`);}
       if(I.kind!=='trim'&&I.kind!=='beep'&&t>1)for(const a of ['lon','lat','ped'])if(Math.abs(F.TRIM[a]-T0[a])>1e-9)flag(`G2 datum moved by itself: ${a}`,`${T0[a].toFixed(4)} -> ${F.TRIM[a].toFixed(4)} | ${ctx()}`);}
     /* GS: steps in one frame beyond the pilot's own */
@@ -146,7 +150,7 @@ function fly(opt){
     /* GH: hands off the attitude goes where the law commands it (the commanded attitude may move: easing to the trim, the
        heading hold's bank) and the yaw stops; the hover assist flies attitudes for its velocity hold, so not there */
     if(cfgM.attHold&&!cfgM.hoverAssist&&F.SAS.mode==='att'&&I.kind==='release'&&!pedHold&&F.WIND.turb===0&&F.WIND.gust===0&&!s.onGround&&s.hAGL>15&&t-I.t0>3&&!(F.AFCS.alt||F.AFCS.vs||F.AFCS.hdg||F.AFCS.ias||F.AFCS.hov)){
-      const dth=Math.abs(s.eul[1]-F.SAS.thC)*R2D,dph=Math.abs(s.eul[0]-F.SAS.phC)*R2D,rr=Math.abs(r)*R2D;
+      const dth=Math.abs(s.eul[1]-F.SAS.thC)*R2D,dph=Math.abs(s.eul[0]-F.SAS.phC)*R2D,rr=F.SAS.fwd?0:Math.abs(r)*R2D;   // at speed a held bank is a turn: the yaw follows it
       if(dth>4||dph>4||rr>4)flag('GH hands off: not held',`pitch ${dth.toFixed(1)}° and bank ${dph.toFixed(1)}° from the command, yaw ${rr.toFixed(1)} °/s | ${ctx()}`);}
     const c0={col:s.ctl.col,lon:s.ctl.lon,lat:s.ctl.lat,ped:s.ctl.ped},gnd0=s.onGround||s.gear.contact,stall0=s.rot.stall;
     F.step(DT);
