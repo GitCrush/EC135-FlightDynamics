@@ -165,6 +165,10 @@ const SAS_AUTH=0.15;
 /* (2.24.0) The integrator light on the skids: it may not run further than a bounded lead from the datum, but one that is
    already beyond it (the stick held at the lift-off: the law took it over bumplessly) is not pulled in at once; until 2.23.0
    it was clamped in one frame, the cyclic stepping up to 0.19 (found by the campaign). */
+/* (2.26.0) The attitude law's integrators run at 1.0 per radian-second (until 2.25.2: 0.5). In a steep descent at 85 kt with
+   the lever at 30 % the hold let the pitch sit 6° below its command for seconds, the integrator slow to take the nose-down
+   moment (found by the random campaign's hands-off guard). Twice as fast: held within a degree there; a 3 s stick step swings
+   back 0.6° instead of 0.3° in cruise, 1.1° instead of 0.8° in the hover (SAS.kI overrides it for tests). */
 function intLight(v,d,light,c,w){const n=v+d;if(!light)return clamp(n,Math.min(-1,v),Math.max(1,v));   /* (2.25.0) nor beyond the stops: a trim in a 90 °/s roll left it at 1.04, clamped in the next frame (0.04) */const lo=Math.min(c-w,v),hi=Math.max(c+w,v);return clamp(n,Math.max(-1,lo),Math.min(1,hi));}
 function yawDirectLaw(){return !cfg.sas||(!cfg.attHold&&!cfg.hoverAssist);}
 /* (2.23.0) A pedal device's deflection u (-1..1) with its share k of the pedal travel, around the datum d: the last of the device's
@@ -314,8 +318,8 @@ function sasApply(dt,raw){
        fast (a manoeuvre) or the stick is at its stop. */
     const mvL=Math.abs(thC-(SAS.thC===undefined?thC:SAS.thC))/dt>4*DEG, mvR=Math.abs(phC-(SAS.phC===undefined?phC:SAS.phC))/dt>4*DEG;
     const eL=th-thC, eR=phC-phi;
-    if(!mvL&&!(Math.abs(SAS.outLon)>=0.99&&Math.sign(eL)===Math.sign(SAS.outLon)))SAS.intL=intLight(SAS.intL,eL*dt*0.5,light,TRIM.lon,0.12);
-    if(!mvR&&!(Math.abs(SAS.outLat)>=0.99&&Math.sign(eR)===Math.sign(SAS.outLat)))SAS.intR=intLight(SAS.intR,eR*dt*0.5,light,TRIM.lat,0.10);
+    if(!mvL&&!(Math.abs(SAS.outLon)>=0.99&&Math.sign(eL)===Math.sign(SAS.outLon)))SAS.intL=intLight(SAS.intL,eL*dt*(SAS.kI||1.0),light,TRIM.lon,0.12);
+    if(!mvR&&!(Math.abs(SAS.outLat)>=0.99&&Math.sign(eR)===Math.sign(SAS.outLat)))SAS.intR=intLight(SAS.intR,eR*dt*(SAS.kI||1.0),light,TRIM.lat,0.10);
     // light on the skids the integrators may lead the stick by a bounded amount, as a pilot's hand does before the aircraft comes free
     lon=2.0*eL+0.85*(q-qC)+SAS.intL; lat=2.2*eR-0.7*(p-pC)+SAS.intR;SAS.thC=thC;SAS.phC=phC;SAS.qCp=qC;SAS.pCp=pC;     // well damped: no overshoot after a large input; under rate command the commanded rate is not damped
   }else if(mode==='damp'){

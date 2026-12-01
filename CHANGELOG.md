@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.26.0 — 2026-12-01 · A firmer attitude hold, and sweeps over speed
+
+- **The assisted levels' attitude hold is firmer:** its integrators run twice as fast (1.0 per radian-second). In a steep
+  descent at 85 kt with the lever at 30 % the hold let the pitch sit 6° below its command for seconds (the open point of
+  2.25.2); now within a degree. The price, measured: a 3 s stick step swings back 0.6° instead of 0.3° in cruise, 1.1°
+  instead of 0.8° in the hover. All handling, tutor and scenario suites pass unchanged.
+- **Sweeps over speed** (`node test/realism.js --sweep`, and in CI): trimmed at 0 and 30 to 140 kt, Realistic, the trim
+  (cyclic, pedal, collective, pitch) and the response to a small step of each control, each against its neighbours. A
+  value that jumps against both is a regime switching without a blend. All eight curves are smooth; the response is taken
+  against the same flight without the step, as the autopilot's trim is not quite steady at low speed.
+
 ## 2.25.2 — 2026-12-01 · Low flight and landings in the campaign
 
 - The robot pilot lands as one lands: only near the start (the pad, where there is room, not in the trees), slowing to a

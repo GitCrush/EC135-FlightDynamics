@@ -79,8 +79,9 @@ collective dumped to 7 % in a 2,000 ft/min descent: with little rotor thrust the
 hold's proportional share (2 per radian) gives a third of the cyclic for 10°, the integrator the rest over seconds. That
 is what the aircraft does with the lever down. Still open, a holding quality of the assisted levels, not a step: with the
 collective at 30 % in a 2,000 ft/min descent at 85 kt (seed 247) the hold let the pitch sit 6° below its command for
-seconds, its integrator (0.5 per radian-second) slow to take the nose-down moment. Raising it touches the assisted levels'
-validated feel (overshoot, swing-back); for the next iteration. The GH guard judges the hold with the collective above 40 %.
+seconds, its integrator (0.5 per radian-second) slow to take the nose-down moment. **2.26.0**: the integrators run at 1.0 (was 0.5):
+held within a degree there; a 3 s stick step swings back 0.6° instead of 0.3° in cruise, 1.1° instead of 0.8° in the
+hover, and every handling suite passes. The GH guard judges the hold with the collective above 40 %.
 
 ## Accepted, with the reason
 
@@ -98,5 +99,6 @@ validated feel (overshoot, swing-back); for the next iteration. The GH guard jud
 
 The physics modules (`10`–`60`) do not read the setup except mass, CG and temperature (checked 2.23.0): no level
 changes the aircraft. Their regime changes (vortex ring, ground effect, Fenestron stall, ground contact) are watched
-by G3 in the campaign. Next: sweeps of trim and response over speed against the published data, for steps across
-speed that a single flight does not cross.
+by G3 in the campaign. From 2.26.0 the sweeps over speed (S1 in `test/realism.js`, `--sweep` alone) check the trim and the step responses from
+0 to 140 kt for steps between neighbouring speeds: all smooth. Next: the same curves against the published data
+(the flight-test cards cover single points).

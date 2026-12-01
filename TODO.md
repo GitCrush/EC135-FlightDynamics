@@ -5,9 +5,8 @@ What it left open needs either flight data that was not found or a larger model 
 item has its measured reading in docs/TECHNICAL.md ("Fourth flight and the end of this iteration").
 
 Realism hunt (docs/REALISM_AUDIT.md, from 2.23.0)
-- Sweeps over speed (trim stick, pedal and attitude; steady response to a fixed pedal, cyclic and
-  collective input) against the published data, flagging steps between neighbouring speeds that a
-  single campaign flight does not cross.
+- Sweeps over speed: the smoothness check is in (2.26.0, S1); the curves against the published data
+  are still to do.
 - The campaign for the assisted levels (their guards differ: the laws act there by design, so G1
   becomes "no step the pilot did not make"), and for the mouse and keyboard chains.
 - Low-level and ground-handling flights in the campaign (lift-off, landing, slope, taxi), which the

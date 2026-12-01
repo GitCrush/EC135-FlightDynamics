@@ -23,6 +23,31 @@ function realistic(kind,wind){const F=loadFull();F.WIND.spd=wind?wind.spd:0;F.WI
   Object.assign(F.cfg,{attHold:false,hdgHold:false,cycLaw:'auto',predict:false});F.padPreset('gamepad');const pad=newPad();F.pads[0]=pad;return [F,pad];}
 function frame(F){F.inputStep(F.DT);F.afcsStep(F.DT);F.step(F.DT);}
 
+/* ---------- (2.26.0) sweeps over speed: steps between neighbouring speeds a single flight does not cross ----------
+   Trimmed by the autopilot at 0 to 140 kt, then Realistic: the trim (cyclic, pedal, collective, pitch) and the response to a
+   small step of each control. Physics is smooth in speed; a value that jumps against both its neighbours (the second
+   difference far beyond the curve's own) is a regime switching without a blend. */
+function sweep(){
+  const sp=[0,30,40,50,60,70,80,90,100,110,120,130,140],rows=[];   // below 30 kt the autopilot's trim holds the spot
+  for(const kt of sp){const F=loadFull();F.WIND.spd=0;F.WIND.turb=0;F.WIND.gust=0;F.cfg.mass=2500;Object.assign(F.cfg,{sas:true,attHold:true,hdgHold:true,hoverAssist:false,mouse:false});
+    F.uiReset(kt?'cruise':'high');if(kt){F.placeAt(F.S.pos[0],F.S.pos[1],400,0,kt);F.trimNow(30);}else{F.trimNow(20);}
+    Object.assign(F.cfg,{attHold:false,hdgHold:false,pedSet:'stay'});frame(F);
+    const S0=F.S,base={lon:F.IN.lon,ped:F.IN.ped,col:F.IN.col,th:S0.eul[1]*R2D},snap=JSON.stringify;
+    /* the response is the step's flight less the same flight without it: the autopilot's trim is not quite steady at low
+       speed (4 °/s of yaw left at 30 kt), and that drift is not the response */
+    const fly1=(axis,amp,T,meas)=>{const G=loadFull();Object.assign(G.cfg,F.cfg);G.WIND.spd=0;G.WIND.turb=0;G.WIND.gust=0;
+      G.S=structuredClone(F.S);Object.assign(G.TRIM,structuredClone(F.TRIM));Object.assign(G.SAS,structuredClone(F.SAS));G.DEV.kbd.col=F.DEV.kbd.col;frame(G);
+      for(let i=0;i<Math.round(T/G.DT);i++){if(axis==='col')G.DEV.kbd.col=F.DEV.kbd.col+amp;else G.TRIM[axis]=F.TRIM[axis]+amp;frame(G);}return meas(G);};
+    const resp=(axis,amp,T,meas)=>fly1(axis,amp,T,meas)-fly1(axis,0,T,meas);
+    rows.push({kt,...base,
+      q:resp('lon',0.05,0.5,G=>G.S.om[1]*R2D),p:resp('lat',0.05,0.5,G=>G.S.om[0]*R2D),r:resp('ped',0.05,1.0,G=>G.S.om[2]*R2D),vs:resp('col',0.03,2.0,G=>G.S.vs/G.FPM)});}
+  console.log('■ S1 (2.26.0) Sweep over speed, Realistic: trim and step responses');
+  console.log('   kt  '+['lon','ped','col','th','q','p','r','vs'].map(k=>k.padStart(7)).join(''));
+  for(const r of rows)console.log('  '+String(r.kt).padStart(4)+' '+['lon','ped','col','th','q','p','r','vs'].map(k=>r[k].toFixed(k==='vs'?0:k.length>2||['lon','ped','col'].includes(k)?3:2).padStart(7)).join(''));
+  for(const k of ['lon','ped','col','th','q','p','r','vs']){const v=rows.map(r=>r[k]),d2=[];for(let i=1;i<v.length-1;i++)d2.push(Math.abs(v[i+1]-2*v[i]+v[i-1]));
+    const span=Math.max(...v)-Math.min(...v),med=[...d2].sort((a,b)=>a-b)[d2.length>>1];let worst=0,at=0;d2.forEach((x,i)=>{if(x>worst){worst=x;at=rows[i+1].kt;}});
+    check(`${k}: largest kink against its neighbours (at ${at} kt), share of the curve's span`,span>1e-9?worst/span:0,0,0.6);}
+}
 /* ---------- the campaign ---------- */
 function report(results,label){
   const all={};let flown=0,crashes=0;
@@ -36,6 +61,7 @@ function runPlan(list,dur,jobs,out){
   return Promise.all(parts.map(part=>new Promise(res=>{const c=fork(__filename,['--worker']);c.send({part,dur,out});c.on('message',m=>{res(m);c.kill();});}))).then(a=>a.flat());}
 if(args.includes('--worker')){process.on('message',({part,dur,out})=>{process.send(part.map(f=>{const r=fly({...f,dur,out});for(const v of Object.values(r.finds))v.ex=v.ex.slice(0,4);return r;}));});}
 else{
+if(args.includes('--sweep')){sweep();console.log(errors?`\n${errors} sweep check(s) failed`:'\nall sweep checks passed');process.exit(errors?1:0);}
 const out=arg('--out',path.join(__dirname,'out')),jobs=+arg('--jobs',1);
 if(args.includes('--seed')){const r=fly({seed:+arg('--seed'),mode:arg('--mode','realistic'),device:arg('--device','pad'),dur:+arg('--dur',120),out,trace:args.includes('--trace')?arg('--trace').split(':').map(Number):null});
   for(const [k,v] of Object.entries(r.finds)){console.log(`${k}: ${v.n}`);for(const e of v.ex)console.log('   '+e);}console.log(`flown ${r.flown.toFixed(0)} s`);process.exit(0);}
@@ -76,6 +102,7 @@ console.log('■ R7 Assisted levels: at speed a part pedal is a part of the side
  const a=slip(0.45),b=slip(1);check('change of sideslip in 6 s, trigger at 45 % / fully',a/b,0.1,0.6);}
 console.log('■ R8 Realistic: the SAS damper has limited authority');
 {const [F]=realistic('high');frame(F);F.S.om[1]=1.5;F.inputStep(F.DT);check('damper share of the cyclic at 86 °/s of pitch',F.IN.lon-F.TRIM.lon-F.IN.raw.lon*(F.IN.raw.dK||1),0.149,0.151);}
+sweep();
 console.log('■ R21 (2.25.0) Realistic: pedals that stay where they are left; both triggers bring them back to the datum; trim on the right stick\'s press');
 {const [F,pad]=realistic('high');for(let i=0;i<100;i++)frame(F);const d0=F.TRIM.ped,p0=F.SAS.stkPed;
  for(let i=0;i<Math.round(0.5/F.DT);i++){pad.buttons[6].value=1;frame(F);}pad.buttons[6].value=0;const p1=F.SAS.stkPed;for(let i=0;i<Math.round(2/F.DT);i++)frame(F);
