@@ -191,7 +191,7 @@ function sasApply(dt,raw){
   SAS.asOn=S.ias<35*KT?true:S.ias>40*KT?false:!!SAS.asOn;
   /* (2.25.0) and only within its own command range (16° of pitch and bank) or once it flies: entered at 52° of bank it pulled
      the bank back to 17° with the whole cyclic in one frame (found by the campaign) */
-  if(SAS.asOn&&SAS.mode!=='assist'&&(Math.abs(phi)>16*DEG||Math.abs(th)>16*DEG))SAS.asOn=false;
+  if(SAS.asOn&&SAS.mode!=='assist'&&(Math.abs(phi)>16*DEG||Math.abs(th)>16*DEG||Math.abs(S.om[0])>30*DEG||Math.abs(S.om[1])>30*DEG))SAS.asOn=false;   /* (2.25.1) nor in a roll or pitch faster than 30 °/s (entered in a 71 °/s roll with the stick at the stop: 0.06, found by the random sample) */
   const mode=raw.att?'raw':(cfg.hoverAssist&&SAS.asOn&&cfg.sas&&free)?'assist':(cfg.sas&&cfg.attHold&&free)?'att':cfg.sas?'damp':'raw';
   if(mode!==SAS.mode){
     if(mode==='att'||mode==='assist'){
@@ -324,7 +324,7 @@ function sasApply(dt,raw){
     lon=SAS.stkLon=raw.lon*(raw.dK||1)+TRIM.lon; lat=SAS.stkLat=raw.lat*(raw.dK||1)+TRIM.lat;   // no SAS: the stick is where the hand holds it, trim included
   }
   SAS.outLon=sat(lon,1);SAS.outLat=sat(lat,1);
-  if(S.onGround&&!light){SAS.intL=TRIM.lon;SAS.intR=TRIM.lat;SAS.intP=TRIM.ped;}   // no wind-up against the skids
+  if(S.onGround&&!light){const g=1.0*dt;SAS.intL=approach(SAS.intL,TRIM.lon,g);SAS.intR=approach(SAS.intR,TRIM.lat,g);SAS.intP=approach(SAS.intP,TRIM.ped,g);}   /* (2.25.1) eased to the datum (1 a second), not set: skids bouncing on and off the ground reset them every other frame and the pedal chattered 0.5 a frame (found by the random sample) */   // no wind-up against the skids
   // pedals: the trim pedal is fed forward; heading hold with an integrator when the pedals are centred
   /* Yaw: rate command, heading hold. A pedal key commands a yaw rate that
      builds up over ~0.35 s instead of kicking full pedal; releasing it
@@ -348,7 +348,7 @@ function sasApply(dt,raw){
   let antic=cfg.sas?(1-wF)*H.mix.ped*dc+wF*H.mix.pedQ*(S.eng.Qmast-TRIM.qm):0;
   /* (2.24.0) and the pedal's anticipation likewise: its integrator takes the difference (until 2.23.0 the pedal jumped 0.18 when
      V/S handed the lever back, found by the campaign) */
-  if(SAS.tcolPrev!==undefined&&(SAS.tcolPrev!==TRIM.col||SAS.tqmPrev!==TRIM.qm)&&!yawDirectLaw()){const old=cfg.sas?(1-wF)*H.mix.ped*(raw.col-SAS.tcolPrev)+wF*H.mix.pedQ*(S.eng.Qmast-SAS.tqmPrev):0;SAS.intP=clamp(SAS.intP+old-antic,-0.95,0.95);}
+  if(SAS.tcolPrev!==undefined&&(SAS.tcolPrev!==TRIM.col||SAS.tqmPrev!==TRIM.qm)&&!yawDirectLaw()){const old=cfg.sas?(1-wF)*H.mix.ped*(raw.col-SAS.tcolPrev)+wF*H.mix.pedQ*(S.eng.Qmast-SAS.tqmPrev):0;const want=SAS.intP+old-antic,got=clamp(want,-0.6,0.9);SAS.intP=got;SAS.pedBump=(SAS.pedBump||0)+want-got;}   /* (2.25.1) what the integrator's limits cannot take washes out (a collective handed back far from the datum: 0.07, found by the random sample) */
   SAS.tcolPrev=TRIM.col;SAS.tqmPrev=TRIM.qm;SAS.anticV=antic;   // pedal per unit of collective at equilibrium (H.mix, measured from the model): hover value, and in cruise the 100 kt value, where the fin takes part
   /* Torque loss (engine failure): the drive torque falls far below what
      the collective asks for; the pedal follows the torque that is really
@@ -469,9 +469,10 @@ function afcsOff(){for(const m of ['alt','vs','hdg','ias','hov'])AFCS[m]=false;A
 /* One step: targets into apStep, its outputs onto the driven controls. Called after the pilot's devices
    and the stability augmentation have written IN, before the physics. Returns the channels it drove. */
 function afcsApply(dt){
+  AFCS.prev=AFCS.last;AFCS.last=null;
   if(!afcsAny())return null;
   const fast=S.ias>(AFCS.fast?35:45)*KT;
-  if(fast!==AFCS.fast){AFCS.fast=fast;if(fast)AFCS.hov=false;else AFCS.ias=false;}   // a mode outside its speed range lets go
+  if(fast!==AFCS.fast){AFCS.fast=fast;AFCS.fastChg=true;if(fast)AFCS.hov=false;else AFCS.ias=false;}   // a mode outside its speed range lets go
   if(S.onGround&&S.ctl.col<0.15)AFCS.tAlt=S.alt;   // on the ground: no height to hold
   const ch=afcsChannels();
   AP.on=true;AP.auto=false;AP.pOnly=false;AP.freezeInt=false;AP.mode=fast?'cruise':'hover';
@@ -488,6 +489,14 @@ function afcsApply(dt){
   AFCS.qRef=AFCS.qRef===null?S.eng.Qmast:AFCS.qRef+(S.eng.Qmast-AFCS.qRef)*Math.min(1,dt/3);
   const antic=ch.col?0:fast?H.mix.pedQ*(S.eng.Qmast-AFCS.qRef):H.mix.ped*(IN.col-AFCS.colRef);
   if(ch.col)IN.col=o.col;if(ch.lon)IN.lon=o.lon;if(ch.lat)IN.lat=o.lat;if(ch.ped)IN.ped=sat(o.ped+antic,1);
+  /* (2.25.1) the modes change their laws with the speed (35 / 45 kt: HDG by bank and ball, or by the pedals): a channel they
+     keep starts the new law from what the old one put out, the difference washing out in a second (the pedal stepped 0.05) */
+  {const B=AFCS.bump||(AFCS.bump={col:0,lon:0,lat:0,ped:0}),k=Math.max(0,1-dt/1.0);
+   for(const c of ['col','lon','lat','ped']){B[c]*=k;if(!ch[c]){B[c]=0;continue;}
+     if(AFCS.fastChg&&AFCS.prev&&AFCS.prev[c]!==undefined)B[c]=AFCS.prev[c]-IN[c];
+     IN[c]=c==='col'?clamp(IN[c]+B[c],0,1):sat(IN[c]+B[c],1);}
+   AFCS.fastChg=false;}
+  AFCS.last={col:IN.col,lon:IN.lon,lat:IN.lat,ped:IN.ped};   // (2.25.1) what the modes put out, for a hand-back next frame
   for(const k of ['col','lon','lat','ped'])if(!ch[k])afcsSync(k);   // the pilot's channels: integrators on the present controls
   return ch;}
 /* Hand a control back to the pilot's stability augmentation without a bump: the attitude it holds now
@@ -495,6 +504,9 @@ function afcsApply(dt){
 /* (2.24.0) The integrators take the hand-back less the laws' rate terms, which act from the next frame on: until 2.23.0 a mode
    let go in a pitch of 10 °/s stepped the cyclic by 0.15 (found by the campaign). */
 function afcsHandback(ch){const [phi,th,psi]=S.eul,[p,q,r]=S.om,raw=IN.raw||{lon:0,lat:0},as=SAS.mode==='assist';
+  /* (2.25.1) the channel goes back from what the mode last put out: by now this frame's control holds the stability
+     augmentation's own value (HDG giving the bank back below 35 kt took that one: 0.62 of cyclic, found by the random sample) */
+  if(AFCS.prev&&AFCS.prev[ch]!==undefined)IN[ch]=AFCS.prev[ch];
   /* (2.24.0) and the stick the pilot already holds goes into the reference, as at a change of law (sasApply), so the command
      is the attitude there is: until 2.23.0 a stick moved to take a mode over stepped the cyclic by its offset (0.17) */
   let oL=0,oR=0;if(SAS.mode==='att'&&!SAS.rc){const k=raw.acK||1;oL=(15*raw.lon+13*raw.lon**3)*DEG*k;oR=(20*raw.lat+20*raw.lat**3)*DEG*k;}

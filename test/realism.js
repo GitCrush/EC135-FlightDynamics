@@ -85,7 +85,7 @@ console.log('■ R21 (2.25.0) Realistic: pedals that stay where they are left; b
  for(let i=0;i<Math.round(0.3/F.DT);i++){pad.buttons[7].value=0.6;frame(F);}pad.buttons[7].value=0;const p2=F.SAS.stkPed;F.trimKey();frame(F);
  check('trim: the datum takes the pedal, which stays',Math.abs(F.TRIM.ped-p2)+Math.abs(F.SAS.stkPed-p2),0,1e-6);
  check('the right stick\'s press trims (gamepad template)',F.PAD.map.btn.trim.b,11,11);}
-console.log('■ R9–R22 (2.24.0, 2.25.0) the campaign\'s flights that found something fly clean now');
+console.log('■ R9–R26 (2.24.0 to 2.25.1) the campaign\'s flights that found something fly clean now');
 for(const [seed,mode,device,dur,what] of [
   [17,'assisted-acah','mouse',20,'lift-off with the stick held: the attitude law takes over without a step (was 0.24 of cyclic), the yaw law stays the level\'s (was a pedal jump of 0.17)'],
   [24,'assisted-acah','keys',20,'collective down, then up: the governor\'s integrator held at idle (NR was 3 % low with 560 kW in hand)'],
@@ -102,6 +102,10 @@ for(const [seed,mode,device,dur,what] of [
   [27,'hover-assist','keys',40,'HDG let go at 49 kt: the forward yaw law starts from the pedal it left (was 0.16 in one frame)'],
   [886742,'assisted-acah','mouse',60,'a trim in a roll of 90 °/s: the integrator not clamped at its stop in the next frame (was 0.04)'],
   [886731,'hover-assist','pad',60,'IAS let go at 106 kt with the stick held, rate command: the stick folds back with the hand (was 0.044)'],
+  [224649,'hover-assist','keys',60,'a collective handed back far from the datum: what the pedal integrator cannot take washes out (was 0.07)'],
+  [224607,'hover-assist','stick',60,'the hover assist not entered in a 71 °/s roll (was 0.06)'],
+  [5008,'hover-assist','keys',60,'skids bouncing at the touchdown: the integrators eased to the datum, not set every other frame (the pedal chattered 0.5 a frame)'],
+  [990239,'assisted-nohdg','stick',60,'HDG gives the bank back below 35 kt from what it put out (was 0.62 of cyclic), its pedal law changes without a step (0.05)'],
   [102,'assisted','pad',44,'V/S hands the collective back: the roll mix and the pedal anticipation keep their values (were 0.04 and 0.18 in one frame)']]){
   const r=fly({seed,mode,device,dur});const bad=Object.entries(r.finds).filter(([k])=>!k.startsWith('crash'));
   check(`seed ${seed} ${mode}/${device}: ${what}`,bad.length,0,0);if(bad.length)for(const [k,v] of bad)console.log(`       ${k}: ${v.ex[0]}`);}

@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.25.1 — 2026-12-01 · The test series carried on
+
+A pass on the hover assist alone and more random samples over every level (each 56 flights of a minute) found, fixed:
+- **HDG giving the bank back below 35 kt** took that frame's augmentation value instead of its own last output: 0.62 of
+  cyclic in one frame. Modes now hand a channel back from what they put out, and a channel they keep across their own
+  law change at 35 / 45 kt (HDG's pedal) starts the new law from the old output.
+- **Skids bouncing at a touchdown** reset the integrators to the datum every other frame: the pedal chattered 0.5 a frame.
+  They ease to the datum now.
+- The hover assist is not entered in a roll or pitch faster than 30 °/s (with the stick at the stop: 0.06); a collective
+  handed back far from its datum no longer steps the pedal (0.07).
+- The guards learned two more things that are not faults: a control at its stop breaks its slope by itself, and near the
+  ground a tail strike is an impact. Hands off at speed a held bank is a turn.
+- Open: the attitude hold at speed let the pitch lag its command by up to 7° for over a second in a deceleration (one
+  flight); a holding quality, to be looked at.
+
 ## 2.25.0 — 2026-12-01 · Pedals that stay, the trim on the right stick
 
 - **Realistic: the pedals stay where you leave them** (setup *Pedals in Realistic*, `stay` by default). A real pedal has no

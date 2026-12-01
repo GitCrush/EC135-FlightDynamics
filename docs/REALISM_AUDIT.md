@@ -67,7 +67,15 @@ with findings.
 | 31 | `afcsHandback`, `sasApply` | (2.25.0) HDG let go at 49 kt: the pedal integrator took the hover law's terms, the forward law has others: 0.16 of pedal | **2.25.0**: whichever law takes the pedal starts from it |
 | 32 | `trimSet`, `intLight` | (2.25.0) A trim in a 90 °/s roll left the integrator at 1.04; the next frame clamped it (0.04) | **2.25.0**: not pulled in at once |
 | 33 | `afcsHandback` | (2.25.0) A mode let go under the rate command with the stick held: its rate came on top (0.044) | **2.25.0**: the stick folds back with the hand |
+| 34 | `sasApply` | (2.25.1) The collective handed back far from its datum: the pedal anticipation's difference went to the integrator, whose limit cut it (0.07) | **2.25.1**: the rest washes out |
+| 35 | `sasApply` | (2.25.1) The hover assist entered in a 71 °/s roll with the stick at the stop (0.06) | **2.25.1**: not above 30 °/s |
+| 36 | `sasApply` | (2.25.1) Skids bouncing at a touchdown reset the integrators to the datum every other frame: the pedal chattered 0.5 a frame | **2.25.1**: eased, 1 a second |
+| 37 | `afcsHandback` | (2.25.1) A mode gave a channel back from that frame's own augmentation value instead of what it had put out: HDG giving the bank back below 35 kt, 0.62 of cyclic | **2.25.1**: from the mode's last output |
+| 38 | `afcsApply` | (2.25.1) The modes change their laws at 35 / 45 kt; a channel they keep stepped (HDG's pedal, 0.05) | **2.25.1**: the new law starts from the old output |
 | 22 | `engStep` | The governor's integrator ran down to its stop while the command sat at idle (collective down, rotor fast); pulling again left NR 3 % low for seconds with 560 kW in hand | **2.24.0**: anti-windup at idle too |
+
+Open (2.25.1): the attitude hold (ACAH at speed) let the pitch lag its command by up to 7° for more than a second in a
+deceleration, hands off (seed 990223, the daily sample's GH guard). A holding quality, not a step; to be looked at.
 
 ## Accepted, with the reason
 

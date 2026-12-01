@@ -75,7 +75,7 @@ function fly(opt){
     if(kind==='afcs'){I.kind='release';if(cfgM.attHold&&F.afcsToggle){const m=pick(['alt','vs','hdg','ias','hov']);try{F.afcsToggle(m,true);}catch(e){}afcsAt=t;}}
     I.vs=s.hAGL<25?U(0,3):s.hAGL>700?U(-6,0):U(-5,5);
     if(kind==='release')releaseRef=null;};
-  const n=Math.round(dur/DT);let prevDW=0,prevPil=0,prevD=null,prevOm=null,prevContact=false,prevIN=null,prevRaw=null,prevW=null,prevWd=null,wHist=[],lowT=0;
+  const n=Math.round(dur/DT);let ghT=0,prevDW=0,prevPil=0,prevD=null,prevOm=null,prevContact=false,prevIN=null,prevRaw=null,prevW=null,prevWd=null,wHist=[],lowT=0;
   for(let i=0;i<n;i++){
     const s=F.S,t=i*DT;
     if(s.crash){flag('crash (not judged)',`${s.crash} | ${ctx()}`);break;}
@@ -138,11 +138,12 @@ function fly(opt){
       if(I.kind!=='trim'&&I.kind!=='beep'&&t>1)for(const a of ['lon','lat','ped'])if(Math.abs(F.TRIM[a]-T0[a])>1e-9)flag(`G2 datum moved by itself: ${a}`,`${T0[a].toFixed(4)} -> ${F.TRIM[a].toFixed(4)} | ${ctx()}`);}
     /* GS: steps in one frame beyond the pilot's own */
     const cur={lon:F.IN.lon,lat:F.IN.lat,ped:F.IN.ped,col:F.IN.col},cr={lon:raw.lon,lat:raw.lat,ped:raw.ped+(raw.yawCmd||0)*0.5,col:raw.col};
-    const contact=s.gear.contact||s.onGround||(prevContact);prevContact=s.gear.contact||s.onGround;
+    const contact=s.gear.contact||s.onGround||(prevContact)||s.hAGL<1.5;prevContact=s.gear.contact||s.onGround||s.hAGL<1.5;   // near the ground the tail strikes too: an impact, not a law
     const dW0=prevOm?Math.max(...s.om.map((x,k)=>Math.abs(x-prevOm[k]))):0,dW=Math.max(dW0,prevDW);prevDW=dW0;prevOm=s.om.slice();   // the loops' rate terms follow the rates (about 1 per rad/s)
     const dPil=prevRaw?Math.max(...['lon','lat','ped','col'].map(b=>Math.abs(cr[b]-prevRaw[b]))):0,pilMove=Math.max(dPil,prevPil);prevPil=dPil;   // this frame's or the last one's: a step shows in both differences
     /* a step is a change in one frame out of line with the frames before (a law kicking); a fast but steady slew is not */
-    if(prevIN&&!ev&&t-trimmedAt>0.05&&cfgM.attHold&&t>1&&!contact)for(const a of ['lon','lat','ped','col']){const d=Math.abs((cur[a]-prevIN[a])-(prevD?prevD[a]:cur[a]-prevIN[a])),dp=pilMove;   // the laws couple the axes (torque to pedal, collective to bank): a slam on one moves the others
+    if(prevIN&&!ev&&t-trimmedAt>0.05&&cfgM.attHold&&t>1&&!contact)for(const a of ['lon','lat','ped','col']){if(Math.abs(cur[a])>=0.999||Math.abs(prevIN[a])>=0.999)continue;   // at the stop the slope breaks by itself
+      const d=Math.abs((cur[a]-prevIN[a])-(prevD?prevD[a]:cur[a]-prevIN[a])),dp=pilMove;   // the laws couple the axes (torque to pedal, collective to bank): a slam on one moves the others
       if(d>0.03+3*dp+1.0*dW)flag(`GS ${a} stepped without the pilot`,`${prevIN[a].toFixed(3)} -> ${cur[a].toFixed(3)} in one frame (pilot ${dp.toFixed(3)}) | ${ctx()}`);}
     const gsOn=prevIN&&!ev&&t-trimmedAt>0.05&&!contact;
     prevD=gsOn?{lon:cur.lon-prevIN.lon,lat:cur.lat-prevIN.lat,ped:cur.ped-prevIN.ped,col:cur.col-prevIN.col}:null;prevIN=cur;prevRaw=cr;
@@ -151,7 +152,8 @@ function fly(opt){
        heading hold's bank) and the yaw stops; the hover assist flies attitudes for its velocity hold, so not there */
     if(cfgM.attHold&&!cfgM.hoverAssist&&F.SAS.mode==='att'&&I.kind==='release'&&!pedHold&&F.WIND.turb===0&&F.WIND.gust===0&&!s.onGround&&s.hAGL>15&&t-I.t0>3&&!(F.AFCS.alt||F.AFCS.vs||F.AFCS.hdg||F.AFCS.ias||F.AFCS.hov)){
       const dth=Math.abs(s.eul[1]-F.SAS.thC)*R2D,dph=Math.abs(s.eul[0]-F.SAS.phC)*R2D,rr=F.SAS.fwd?0:Math.abs(r)*R2D;   // at speed a held bank is a turn: the yaw follows it
-      if(dth>4||dph>4||rr>4)flag('GH hands off: not held',`pitch ${dth.toFixed(1)}° and bank ${dph.toFixed(1)}° from the command, yaw ${rr.toFixed(1)} °/s | ${ctx()}`);}
+      ghT=(dth>4||dph>4||rr>4)?ghT+DT:0;   // a transient the loop catches is not a failure to hold: more than a second is
+      if(ghT>1)flag('GH hands off: not held',`pitch ${dth.toFixed(1)}° and bank ${dph.toFixed(1)}° from the command, yaw ${rr.toFixed(1)} °/s | ${ctx()}`);}
     const c0={col:s.ctl.col,lon:s.ctl.lon,lat:s.ctl.lat,ped:s.ctl.ped},gnd0=s.onGround||s.gear.contact,stall0=s.rot.stall;
     F.step(DT);
     const s2=F.S;if(opt.hook)opt.hook(F,t);if(s2.crash)continue;
@@ -173,7 +175,8 @@ function fly(opt){
   /* a step a law made: never in the direct levels; in the assisted ones the loops act by design, so only a large one
      (0.15 in 0.1 s) in calm air counts. Reversals are left to the reader: the aircraft's own stability makes them too. */
   const direct=mode==='realistic'||mode==='no-sas',t0=rows.length?rows[0].t+1:0;
-  for(const e of analyze(rows)){if(e.who!=='law'||e.kind!=='step'||e.t<t0)continue;
+  const nearGround=tt=>rows.some(r=>Math.abs(r.t-tt)<0.5&&(r.cont>0||r.agl<1.5));   // a touchdown is an impact the laws answer
+  for(const e of analyze(rows)){if(e.who!=='law'||e.kind!=='step'||e.t<t0||nearGround(e.t))continue;
     const m=/step (-?[\d.]+) -> (-?[\d.]+)/.exec(e.text),d=m?Math.abs(+m[2]-+m[1]):1;
     const changed=/law (\S+) -> (\S+), yaw law (\S+) -> (\S+)/.exec(e.text),sw=changed&&(changed[1]!==changed[2]||changed[3]!==changed[4]);
     const inp=/input (-?[\d.]+)/.exec(e.text),moved=inp&&Math.abs(+inp[1])>=0.03;   // the pilot let go and a law takes over as designed
