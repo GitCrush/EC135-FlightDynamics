@@ -22,7 +22,7 @@
 const fs=require('fs'),path=require('path');
 const {loadFull}=require('../loadfull.js');
 const {analyze}=require('../loganalyze.js');
-const R2D=180/Math.PI,D2R=Math.PI/180,cl=(v,a)=>Math.max(-a,Math.min(a,v)),sat=v=>Math.max(-1,Math.min(1,v));
+const R2D=180/Math.PI,D2R=Math.PI/180,cl=(v,a)=>Math.max(-a,Math.min(a,v)),sat=v=>Math.max(-1,Math.min(1,v)),lim=(v,a,b)=>Math.max(a,Math.min(b,v));
 function rng(seed){let s=(seed>>>0)||1;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296;};}
 const MODES={
   realistic:{sas:true,attHold:false,hdgHold:false,hoverAssist:false,cycLaw:'auto'},
@@ -38,7 +38,7 @@ const INTENTS=['attitude','speed','speed','turn','turn','hover','translate','ped
 function newPad(){return {index:0,id:'Test pad (STANDARD GAMEPAD)',mapping:'standard',connected:true,timestamp:0,axes:[0,0,0,0,0,0,0,0],buttons:Array.from({length:17},()=>({value:0,pressed:false}))};}
 
 function fly(opt){
-  const {seed,mode,device,dur}=opt,rnd=rng(seed*7919+13),U=(a,b)=>a+(b-a)*rnd(),pick=a=>a[Math.floor(rnd()*a.length)];
+  const {seed,mode,device,dur}=opt,v1=opt.pilot===1,rnd=rng(seed*7919+13),U=(a,b)=>a+(b-a)*rnd(),pick=a=>a[Math.floor(rnd()*a.length)];
   const F=loadFull(),DT=F.DT,cfgM=MODES[mode];
   const calm=rnd()<0.3;
   F.WIND.spd=calm?0:U(1,12);F.WIND.dir=U(0,360);F.WIND.turb=calm?0:U(0,0.5);F.WIND.gust=calm?0:U(0,5);
@@ -60,7 +60,8 @@ function fly(opt){
   const finds={};const flag=(k,msg)=>{(finds[k]=finds[k]||{n:0,ex:[]}).n++;if(finds[k].ex.length<3)finds[k].ex.push(msg);};
   const ctx=()=>{const s=F.S;return `seed ${seed} ${mode}/${device} t ${s.t.toFixed(2)} s: ${(s.ias/F.KT).toFixed(0)} kt, ${s.hAGL.toFixed(0)} m, pitch ${(s.eul[1]*R2D).toFixed(1)}°, bank ${(s.eul[0]*R2D).toFixed(1)}°, p/q/r ${s.om.map(v=>(v*R2D).toFixed(0)).join('/')} °/s, NR ${s.NR.toFixed(1)} %, law ${F.SAS.mode}${F.SAS.rc?'/rc':''}/${F.SAS.yawLaw||'-'}, intent ${I.kind}`;};
   const rows=[];let lastRec=null;
-  const newIntent=t=>{const s=F.S,kind=pick(INTENTS);I={kind,t0:t,t1:t+U(2,9)};const v=s.ias/F.KT;
+  const ihist=[];
+  const newIntent=t=>{const s=F.S,kind=pick(INTENTS);ihist.push(`${I.kind}@${I.t0.toFixed(1)}`);if(ihist.length>4)ihist.shift();I={kind,t0:t,t1:t+U(2,9)};const v=s.ias/F.KT;
     if(kind==='attitude'){I.th=U(-12,10)*D2R;I.ph=U(-30,30)*D2R;}
     if(kind==='speed'){I.v=pick([0,20,40,60,80,100,120,135]);}
     if(kind==='turn'){I.ph=(rnd()<0.5?-1:1)*U(10,45)*D2R;I.v=Math.max(v,40);}
@@ -68,21 +69,29 @@ function fly(opt){
     if(kind==='pedalTurn'){I.r=(rnd()<0.5?-1:1)*U(10,60)*D2R;}
     if(kind==='pulse'||kind==='slam'){I.axis=pick(['lon','lat','ped','col']);I.amp=(rnd()<0.5?-1:1)*(kind==='slam'?1:U(0.2,0.8));I.w=kind==='slam'?U(0.3,1.5):U(0.1,0.6);I.doublet=rnd()<0.5;I.t1=t+I.w*(I.doublet?2:1)+U(1,3);}
     if(kind==='center'){I.t1=t+U(0.4,1.2);}
+    /* (2.26.1) a test pilot climbs to a safe height before an upset or letting go (in 2.26.0 a quarter of the flights
+       ended in the ground, most after a slam or a hands-off low down) */
+    if(!v1&&(kind==='slam'||kind==='release'||kind==='attitude')&&s.hAGL<40){I.kind='climb';I.vs=U(2,4);I.t1=t+U(4,9);return;}
+    if(!v1&&kind==='pulse'&&s.hAGL<40){I.amp=cl(I.amp,0.3);if(I.axis==='col')I.amp=Math.abs(I.amp);}
     if(kind==='beep'){I.dl=[pick([-1,0,1]),pick([-1,0,1])];I.t1=t+U(0.2,2);}
     if(kind==='collective'){I.rate=(rnd()<0.5?-1:1);I.t1=t+U(0.3,1.2);}
     /* (2.25.2) landings where there is room: near the start (the pad), else a hover; and the approach flown as one is,
        slowing to a walk before the last 15 m, then down at a third of a metre a second (2.25.1: 40 % of the flights ended
        in the ground, landings and low flight were thin) */
     if(kind==='land'){const s0=F.S;if(Math.hypot(s0.pos[0]-home[0],s0.pos[1]-home[1])>60)I.kind='hover';else I.t1=t+U(25,45);}
-    if(kind==='lowhover'){I.t1=t+U(8,20);I.h=U(2,8);}
+    if(kind==='lowhover'){const s0=F.S;if(!v1&&Math.hypot(s0.pos[0]-home[0],s0.pos[1]-home[1])>60)I.kind='hover';else{I.t1=t+U(8,20);I.h=U(2,8);}}   // (2.26.1) over the clearing: elsewhere the trees stand 15 to 25 m
     if(kind==='pedalHold'){pedHold=rnd()<0.3?0:U(-0.8,0.8);I.kind='speed';I.v=pick([0,40,80]);}
     if(kind==='afcs'){I.kind='release';if(cfgM.attHold&&F.afcsToggle){const m=pick(['alt','vs','hdg','ias','hov']);try{F.afcsToggle(m,true);}catch(e){}afcsAt=t;}}
     I.vs=s.hAGL<25?U(0,3):s.hAGL>700?U(-6,0):U(-5,5);
     if(kind==='release')releaseRef=null;};
-  const n=Math.round(dur/DT);let ghPrev=[],ghMv=0,ghT=0,prevDW=0,prevPil=0,prevD=null,prevOm=null,prevContact=false,prevIN=null,prevRaw=null,prevW=null,prevWd=null,wHist=[],lowT=0;
+  const n=Math.round(dur/DT);let ghPrev=[],ghMv=0,ghT=0,prevDW=0,prevPil=0,prevD=null,prevOm=null,prevContact=false,prevIN=null,prevRaw=null,prevW=null,prevWd=null,wHist=[],lowT=0,sepT=0;
+  let colRef=F.IN.col,gA=1,sAct=0,lastL=[0,0];
   for(let i=0;i<n;i++){
     const s=F.S,t=i*DT;
-    if(s.crash){flag('crash (not judged)',`${s.crash} | ${ctx()}`);break;}
+    if(s.crash){flag('crash (not judged)',`${s.crash} | ${ctx()} (since ${I.t0.toFixed(1)} s; before: ${ihist.join(' ')})`);break;}
+    /* (2.26.1) an upset: the pilot drops what he was doing and recovers, wings level first, then the nose */
+    if(!v1&&I.kind!=='recover'&&(Math.abs(s.eul[0])>55*D2R||Math.abs(s.eul[1])>32*D2R)){ihist.push(`${I.kind}@${I.t0.toFixed(1)}`);if(ihist.length>4)ihist.shift();I={kind:'recover',t0:t,t1:t+20,vs:2};pedHold=0;relT=-1;}
+    if(I.kind==='recover'&&Math.abs(s.eul[0])<12*D2R&&Math.abs(s.eul[1])<10*D2R&&t-I.t0>1.5)I.t1=t;
     if(t>=I.t1)newIntent(t);
     hist.push({th:s.eul[1],ph:s.eul[0],psi:s.eul[2],om:s.om.slice(),vb:s.vb.slice(),vs:s.vs,ias:s.ias,h:s.hAGL,R:F.qmat(s.q)});if(hist.length>P.delay+1)hist.shift();
     const o=hist[0];
@@ -97,15 +106,27 @@ function fly(opt){
       case 'hover':case 'pedalTurn':th=cl(0.04*vx,0.2)+3*D2R;ph=cl(-0.05*vy,0.2);break;
       case 'translate':th=cl(-0.05*(I.vx-vx),0.2)+3*D2R;ph=cl(0.06*(I.vy-vy),0.25);break;
       case 'climb':th=spd(Math.max(v,30));break;
+      case 'recover':ph=0;th=Math.abs(o.ph)>30*D2R?o.th*0.5:2*D2R;vs=Math.max(vs,0);break;
       case 'land':{const sp=Math.hypot(vx,vy);th=cl(0.05*vx,0.12)+3*D2R;ph=cl(-0.06*vy,0.15);
         vs=o.h>40?-3:o.h>15?(sp>3?0:-1.5):o.h>3?-0.6:-0.3;if(s.onGround&&t-I.t0>4)vs=t>I.t1-6?2:-0.5;break;}
-      case 'lowhover':th=cl(0.05*vx,0.12)+3*D2R;ph=cl(-0.06*vy,0.15);vs=cl(0.6*(I.h-o.h),-0.8,1.2);break;
+      case 'lowhover':th=cl(0.05*vx,0.12)+3*D2R;ph=cl(-0.06*vy,0.15);vs=v1?0.8:lim(0.6*(I.h-o.h),-0.8,1.2);break;
       case 'release':case 'trim':case 'beep':case 'collective':case 'pulse':case 'slam':case 'center':th=o.th;ph=o.ph;break;}
     /* survival: low and sinking, or low and fast nose down */
-    if(I.kind!=='land'&&I.kind!=='lowhover'&&(o.h<30&&o.vs<-2||o.h<15)){vs=Math.max(vs,3);th=cl(th,-4*D2R,8*D2R);ph=cl(ph,-0.12,0.12);}
-    if(o.h<60&&o.vs<-6){vs=6;th=cl(th,-3*D2R,10*D2R);ph=cl(ph,-0.1,0.1);colRateBoost=true;}
-    let lon=sat(P.kth*(o.th-th)+P.kq*o.om[1]),lat=sat(P.kph*(ph-o.ph)-P.kp*o.om[0]);
-    colRate=sat((colRateBoost?3:1)*P.kvs*(vs-o.vs));colRateBoost=false;
+    if(I.kind!=='land'&&I.kind!=='lowhover'&&(o.h<30&&o.vs<-2||o.h<15)){vs=Math.max(vs,3);th=v1?4*D2R:lim(th,-4*D2R,8*D2R);ph=v1?0.12:lim(ph,-0.12,0.12);}
+    /* (2.26.1) low down and away from the clearing a pilot keeps the attitudes small and does not let her sink */
+    if(!v1&&I.kind!=='land'&&I.kind!=='lowhover'&&I.kind!=='recover'&&o.h<45){th=lim(th,-6*D2R,12*D2R);ph=lim(ph,-0.35,0.35);vs=Math.max(vs,o.h<30?1:-1);}
+    if(o.h<60&&o.vs<-6){vs=6;th=v1?3*D2R:lim(th,-3*D2R,10*D2R);ph=v1?0.1:lim(ph,-0.1,0.1);colRateBoost=true;}
+    let lon=sat((v1?1:gA)*(P.kth*(o.th-th)+P.kq*o.om[1])),lat=sat((v1?1:gA)*(P.kph*(ph-o.ph)-P.kp*o.om[0]));
+    /* (2.26.1) a pilot who finds himself pumping the stick (his own delay against the aircraft: a 1 Hz roll at ±70 °/s, the
+       cyclic stop to stop, with the attitude command at 17 kt) backs off his gains, and takes them up again slowly */
+    if(!v1){const act=(Math.abs(lon-lastL[0])+Math.abs(lat-lastL[1]))/DT;lastL=[lon,lat];sAct+=(act-sAct)*DT/1.0;
+      gA=sAct>2.5?Math.max(0.3,gA*Math.exp(-DT/0.3)):Math.min(1,gA+DT/10);}
+    /* (2.26.1) the collective flown as a pilot flies it: towards a position (where it sat, plus a share for the
+       climb he wants), not pushed at a rate until the climb shows (with the lag of the climb and his own that wound up:
+       0.45 to 0.69 and back to nought from a hover) */
+    colRef+=(F.IN.col-colRef)*DT/3;
+    const colWant=lim(colRef+(colRateBoost?2:1)*0.25*P.kvs*(vs-o.vs),0,1);
+    colRate=v1?sat((colRateBoost?3:1)*P.kvs*(vs-o.vs)):sat(6*(colWant-F.IN.col));colRateBoost=false;
     const beta=Math.atan2(o.vb[1],Math.max(o.vb[0],1)),wS=Math.min(1,Math.max(0,(v-25)/30));
     ped=I.kind==='pedalTurn'?sat(P.kr*(I.r-o.om[2])):sat(-(1-wS)*P.kr*o.om[2]*(cfgM.attHold?0.3:1)-wS*P.kb*beta*(cfgM.attHold?0.2:1));
     if(pedHold)ped=pedHold;
@@ -125,7 +146,7 @@ function fly(opt){
     let pv=ped,centre=false;
     if(stay){centre=I.kind==='center';const e=ped*0.6-(F.DEV.pedSet||0);pv=centre?0:sat(4*e);if(Math.abs(e)<0.01)pv=0;}
     if(device==='pad'){pad.axes[3]=-lon;pad.axes[2]=lat;pad.axes[1]=-colRate;pad.buttons[6].value=centre?0.8:pv<0?-pv:0;pad.buttons[7].value=centre?0.8:pv>0?pv:0;}
-    else if(device==='stick'){pad.axes[0]=lat;pad.axes[1]=-lon;pad.axes[2]=ped;colPos=cl(colPos+colRate*0.35*DT,0,1);if(colPos<0)colPos=0;pad.axes[3]=1-2*colPos;}
+    else if(device==='stick'){pad.axes[0]=lat;pad.axes[1]=-lon;pad.axes[2]=ped;colPos=v1?0:lim(colPos+colRate*0.35*DT,0,1);pad.axes[3]=1-2*colPos;}
     else{
       const kb=F.DEV.kbd,hy=0.06;
       if(device==='mouse'){F.DEV.mouse.vy=-lon;F.DEV.mouse.vx=lat;}
@@ -164,14 +185,19 @@ function fly(opt){
       ghMv=Math.max(cmdMv/DT,ghMv*Math.exp(-DT/1.0));   // the command moving (easing to the trim, 2 °/s): the aircraft follows it with a lag
       ghT=(ghMv<0.5*D2R)&&(dth>4||dph>4||rr>4)?ghT+DT:0;   // a transient the loop catches is not a failure to hold: more than a second is
       if(ghT>1)flag('GH hands off: not held',`pitch ${dth.toFixed(1)}° and bank ${dph.toFixed(1)}° from the command, yaw ${rr.toFixed(1)} °/s | ${ctx()}`);}
-    const c0={col:s.ctl.col,lon:s.ctl.lon,lat:s.ctl.lat,ped:s.ctl.ped},gnd0=s.onGround||s.gear.contact,stall0=s.rot.stall;
+    const sepSum=st=>{let a=0;if(st.sep)for(const b of st.sep)for(const x of b)a+=x;return a;};
+    const c0={col:s.ctl.col,lon:s.ctl.lon,lat:s.ctl.lat,ped:s.ctl.ped},gnd0=s.onGround||s.gear.contact,stall0=s.rot.stall,sep0=sepSum(s.rot);
     F.step(DT);
     const s2=F.S;if(opt.hook)opt.hook(F,t);if(s2.crash)continue;
     if(s2.log.length&&s2.log[s2.log.length-1]!==lastRec){lastRec=s2.log[s2.log.length-1];rows.push(lastRec);}
     /* G3 */
     const w=s2.om.slice();
+    /* (2.26.1) a section separating or reattaching anywhere on a blade (also inboard, which the stall fraction leaves out) twists
+       the blade within two frames: the buffet, as accepted; left out for three frames (seed 28, 0.66 rad/s² at 90 °/s) */
+    sepT=Math.abs(sepSum(s2.rot)-sep0)>0.2?3:Math.max(0,sepT-1);
     if(prevW){const wd=w.map((x,k)=>(x-prevW[k])/DT);
-      if(prevWd&&!gnd0&&!s2.onGround&&!s2.gear.contact&&s2.hAGL>1.5&&F.WIND.turb===0&&s2.rot.stall===stall0&&!(s2.rot.stall>0.05)){   // a blade section separating is buffet (accepted, docs/REALISM_AUDIT.md)const dd=Math.max(...wd.map((x,k)=>Math.abs(x-prevWd[k])));wHist.push(dd);if(wHist.length>360)wHist.shift();
+      if(prevWd&&!gnd0&&!s2.onGround&&!s2.gear.contact&&s2.hAGL>1.5&&F.WIND.turb===0&&s2.rot.stall===stall0&&!(s2.rot.stall>0.05)&&!sepT){   /* a blade section separating is buffet (accepted, docs/REALISM_AUDIT.md) */
+        const dd=Math.max(...wd.map((x,k)=>Math.abs(x-prevWd[k])));wHist.push(dd);if(wHist.length>360)wHist.shift();
         const med=[...wHist].sort((a,b)=>a-b)[wHist.length>>1]||0;
         if(wHist.length>100&&dd>Math.max(12*med,0.5))flag('G3 step in the angular acceleration',`${dd.toFixed(2)} rad/s² between two frames (usual ${med.toFixed(3)}), controls moved ${Math.max(...['col','lon','lat','ped'].map(k=>Math.abs(s2.ctl[k]-c0[k]))).toFixed(4)} | ${ctx()}`);}
       prevWd=wd;}

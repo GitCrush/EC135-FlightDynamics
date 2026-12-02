@@ -72,6 +72,8 @@ with findings.
 | 36 | `sasApply` | (2.25.1) Skids bouncing at a touchdown reset the integrators to the datum every other frame: the pedal chattered 0.5 a frame | **2.25.1**: eased, 1 a second |
 | 37 | `afcsHandback` | (2.25.1) A mode gave a channel back from that frame's own augmentation value instead of what it had put out: HDG giving the bank back below 35 kt, 0.62 of cyclic | **2.25.1**: from the mode's last output |
 | 38 | `afcsApply` | (2.25.1) The modes change their laws at 35 / 45 kt; a channel they keep stepped (HDG's pedal, 0.05) | **2.25.1**: the new law starts from the old output |
+| 39 | `afcsApply` | (2.26.1) V/S let go of the collective at 100 kt with HDG on: the pedal's torque anticipation, which acts only while the pilot has the lever, came in at once (0.042) | **2.26.1**: from where it was, washing out in a second |
+| 40 | `rotorStep` (physics) | (2.26.1) The droop stop caught a blade dead at −6° at any rotor speed, in 60–80 °/s rolls and pitches: the thrust stepped 5–7 kN in a frame | **2.26.1**: a bearingless rotor has no stop that acts in flight; the stop holds the slow rotor's blades only (fading out between 40 and 60 % NR), elastic (R28) |
 | 22 | `engStep` | The governor's integrator ran down to its stop while the command sat at idle (collective down, rotor fast); pulling again left NR 3 % low for seconds with 560 kW in hand | **2.24.0**: anti-windup at idle too |
 
 Looked at (2.25.2): the attitude hold let the pitch lag its command by up to 11° for seconds (seed 990223) with the
@@ -82,6 +84,12 @@ collective at 30 % in a 2,000 ft/min descent at 85 kt (seed 247) the hold let th
 seconds, its integrator (0.5 per radian-second) slow to take the nose-down moment. **2.26.0**: the integrators run at 1.0 (was 0.5):
 held within a degree there; a 3 s stick step swings back 0.6° instead of 0.3° in cruise, 1.1° instead of 0.8° in the
 hover, and every handling suite passes. The GH guard judges the hold with the collective above 40 %.
+
+Found in the campaign itself (2.26.1): G3 had not run since 2.24.0 (a `//` comment swallowed the line that measured the
+angular acceleration), so the physics' regime changes went unwatched for three releases; and the robot pilot's clamps took
+one limit where two were given (low and sinking he held 4° nose up and 7° of bank; his low hover always climbed; with the
+joystick his collective never moved). With G3 back the first sample found row 40. The seed replays R9–R26 fly the pilot as
+he was (`pilot: 1`), so they keep testing what they found; findings from 2.26.1 on are replayed with the present pilot.
 
 ## Accepted, with the reason
 
@@ -99,6 +107,9 @@ hover, and every handling suite passes. The GH guard judges the hold with the co
 
 The physics modules (`10`–`60`) do not read the setup except mass, CG and temperature (checked 2.23.0): no level
 changes the aircraft. Their regime changes (vortex ring, ground effect, Fenestron stall, ground contact) are watched
-by G3 in the campaign. From 2.26.0 the sweeps over speed (S1 in `test/realism.js`, `--sweep` alone) check the trim and the step responses from
-0 to 140 kt for steps between neighbouring speeds: all smooth. Next: the same curves against the published data
-(the flight-test cards cover single points).
+by G3 in the campaign (which did not run from 2.24.0 to 2.26.0, see above). From 2.26.0 the sweeps over speed (S1 in `test/realism.js`, `--sweep` alone) check the trim and the step responses from
+0 to 140 kt for steps between neighbouring speeds: all smooth. Against published data (2.26.1): no trim curves over speed
+are public for the type (DLR's ACT/FHS identifications plot their derivatives from the hover to 120 kt, without numbers),
+so what can be held against a published figure is the certification rule: S2 flies the static longitudinal stability as
+CS 27.173/175 asks it (collective fixed, the speed changed with the cyclic) in the climb at Vy, in cruise and near Vne: the
+cyclic goes forward for every faster speed, as required. Autorotation (27.175(d)) is not flown.

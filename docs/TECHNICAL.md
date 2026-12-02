@@ -20,7 +20,7 @@ the flight-test author found it, see [Rotor sense](#rotor-sense-18).)
 
 | Part | Model |
 |---|---|
-| Main rotor | Blade element per blade, time-marching at 360 Hz (55 steps per revolution). Each blade is a rigid beam on an offset flap hinge (8.7 %, which alone gives the published hub stiffness, so no spring), flap frequency ratio 1.07. The flap equation is derived from the Euler equation of the blade with the hub rotating at body rates (Coriolis terms), so rotor damping, the control phase (~79°; the flap/pitch coupling is not in this figure) and the cross-coupling off nominal rotor speed all follow from the same loop. Lift acts along the normal of the flapped blade, so the thrust tilts with the tip-path plane. Eight elements per blade, denser towards the tip, so the tip-loss factor (B = 0.97) acts. Section model with Mach-dependent stall and drag divergence, and dynamic stall per element (separation delayed by ~10 semi-chords of travel, attached lift above the static maximum until then, reattachment 2° below the static stall angle). Rotor and gearbox polar inertia 2000 kg m². |
+| Main rotor | Blade element per blade, time-marching at 360 Hz (55 steps per revolution). Each blade is a rigid beam on an offset flap hinge (8.7 %, which alone gives the published hub stiffness, so no spring), flap frequency ratio 1.07. A droop stop holds the blades of the stopped and the slow rotor at −6° (an elastic contact, fading out between 40 and 60 % NR); in flight the blades flap freely, as a bearingless rotor's do (2.26.1; until then a rigid stop at −6° acted at every rotor speed). The flap equation is derived from the Euler equation of the blade with the hub rotating at body rates (Coriolis terms), so rotor damping, the control phase (~79°; the flap/pitch coupling is not in this figure) and the cross-coupling off nominal rotor speed all follow from the same loop. Lift acts along the normal of the flapped blade, so the thrust tilts with the tip-path plane. Eight elements per blade, denser towards the tip, so the tip-loss factor (B = 0.97) acts. Section model with Mach-dependent stall and drag divergence, and dynamic stall per element (separation delayed by ~10 semi-chords of travel, attached lift above the static maximum until then, reattachment 2° below the static stall angle). Rotor and gearbox polar inertia 2000 kg m². |
 | Inflow | Pitt-Peters dynamic inflow: uniform state with apparent mass, Glauert skew gradient, moment-driven gradient states (more downwash on the lifting side). Vortex-ring region from the Leishman empirical curve, scaled to join the model's own hover inflow, with seeded low-frequency roughness (periods of ~1.5–6 s, 15–30 % of thrust peak to peak) that peaks in the ring and power settling in the developed ring; Cheeseman-Bennett ground effect. |
 | Fenestron | Ducted-fan momentum theory with the axial flow through the duct (fan carries about half the static thrust, the shroud the rest; the duct's ram drag gives most of the hover yaw damping; augmentation fades in forward flight), three blade elements with stall, inflow lag, reverse thrust without the lip share. Pedal gearing −25° (right stop) to +40° (left stop), 12° at centre. |
 | Engines | Two turbines as power lags with acceleration limits, FADEC PI governor (ζ ≈ 0.4) with load feedforward referred to nominal NR, ratings from the torque ratios of the EASA type certificate (AEO take-off 5 min, MCP; OEI 30 s, 2 min, MCP) with their time limits, turbine lapse with altitude and temperature, freewheel, FLI. The airframe reacts the main-rotor mast torque only; the rotor speed couples with yaw acceleration. Start sequence and shutdown; fuel burn comes off the mass. |
@@ -88,8 +88,11 @@ see). `test/realism.js` (from 2.23.0) flies what nobody scripted: random
 flights in every level with every device, a robot pilot stringing random
 intentions together, guards every frame and every flight's log read as a
 pilot's log is (`test/loganalyze.js`); CI flies a fixed campaign on every
-push and a fresh random sample every day. The findings and what became of
-them: `docs/REALISM_AUDIT.md`.
+push and a fresh random sample every day. Besides, it sweeps the speed
+(S1: trim and step responses from 0 to 140 kt, looking for kinks) and flies
+the static longitudinal stability as the certification rule asks it (S2,
+CS 27.173: collective fixed, the cyclic forward for a faster speed). The
+findings and what became of them: `docs/REALISM_AUDIT.md`.
 
 ## Sources and calibration
 

@@ -339,7 +339,7 @@ body.viewmode #stage{cursor:grab}
         <div class="mhead"><b id="menuTitle">Fly</b><span class="pz" id="menuPz">Paused</span><button id="menuClose" title="Esc">Close <kbd>Esc</kbd></button></div>
         <div id="menuBody"></div>
       </div>
-      <span class="ver">EC135 Flight Dynamics 2.26.0</span>
+      <span class="ver">EC135 Flight Dynamics 2.26.1</span>
     </div>
   </div>
   <div id="padCfg" role="dialog" aria-label="Controller mapping">
@@ -475,7 +475,7 @@ const wrapPi=a=>{a=(a+Math.PI)%(2*Math.PI);if(a<0)a+=2*Math.PI;return a-Math.PI;
 /* Deterministic PRNG (mulberry32): the harness needs identical turbulence
    between runs. */
 function makeRng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
-const APP_VERSION='2.26.0';   // (2.12.6) set by build.py from package.json
+const APP_VERSION='2.26.1';   // (2.12.6) set by build.py from package.json
 
 /* ═══════════════ ATMOSPHERE, WIND, TERRAIN ═══════════════ */
 /* ISA with a temperature offset (hot-and-high is a helicopter's main
@@ -1075,15 +1075,23 @@ function rotorStep(rt,st,dt,vb,om,omd,wb,rho,aSound,hAGL,th0,thLon,thLat,Qdrive)
        let the blade flap down, the flap velocity raised the angle further and the outer
        sections reached 30-45°.) */
     st.thEl[k]+=(Mpitch/(rt.Kth*Math.max(Om*Om,1)/(rt.Om0*rt.Om0))-st.thEl[k])*Math.min(1,dt/0.006);
-    const Mflap=Maero-rt.Kb*b-rt.eR*rt.Sb*Om*Om*sb-gI*rt.Ib*cb-0.04*Math.sqrt(rt.Kb*rt.Ib)*st.betad[k];
+    /* (2.26.1) The droop stop holds the blades of the stopped and the slow rotor only: below -6° a contact that grows with the
+       cube of its depth (25 Hz at -7.7°), its damping a share of that (Hunt-Crossley: none at the first touch), fading out
+       between 40 and 60 % NR. A bearingless rotor has no stop that acts in flight (the flexbeam carries the blade; an
+       articulated rotor's stops are thrown out by flyweights). Until 2.26.0 a rigid stop at -6° acted at every speed: in rolls
+       and pitches of 60 to 80 °/s a blade stopped dead there, its flap rate gone in one frame, and the thrust stepped by 5 to
+       7 kN in a frame (found by the random sample once its angular-acceleration check flew again). At rest the blades sit on
+       it at -6.0°. */
+    const dS=Math.max(0,-0.10-b),Mstop=dS>0?Math.max(0,2.1e9*dS*dS*dS*(1-0.5*st.betad[k]))*(1-sm(0.4*rt.Om0,0.6*rt.Om0,Om)):0;
+    const Mflap=Maero-rt.Kb*b-rt.eR*rt.Sb*Om*Om*sb-gI*rt.Ib*cb-0.04*Math.sqrt(rt.Kb*rt.Ib)*st.betad[k]+Mstop;
     const bdd=Mflap/rt.Ib+w3*w1-s*vdot(ohd,th)+s*Om*vdot(oh,rh);
     st.betad[k]+=bdd*dt;
     st.betad[k]=sat(st.betad[k],8);                         // numerical safety only
-    st.beta[k]=clamp(st.beta[k]+st.betad[k]*dt,-0.10,0.40);   // droop stop -6°, flap stop +23°
-    if(st.beta[k]<=-0.10&&st.betad[k]<0)st.betad[k]=0;
+    st.beta[k]=clamp(st.beta[k]+st.betad[k]*dt,-0.20,0.40);   // numerical safety only (-11.5°, +23°): not reached in flight
+    if(st.beta[k]<=-0.20&&st.betad[k]<0)st.betad[k]=0;
     // transmitted hub loads: aero moment minus the part released by the hinge, plus spring and offset
     const mHinge=Maero;                                     // aero moment about the flap axis
-    const kOff=rt.Kb*b+rt.eR*rt.Sb*Om*Om*sb;
+    const kOff=rt.Kb*b+rt.eR*rt.Sb*Om*Om*sb-Mstop;   // the stop's moment on the blade comes back on the hub
     vaddTo(F,Fk);
     vaddTo(Ma,Mk);
     Mh[0]+=Mk[0]-mHinge*e2[0]+kOff*e2[0];
@@ -2287,7 +2295,7 @@ function afcsSet(m,on){
     if(m==='vs'){AFCS.alt=false;AFCS.tVs=Math.round(S.vs/FPM/100)*100*FPM;}
     if(m==='hdg')AFCS.tHdg=S.eul[2]+S.om[2]*1.0;
     if(m==='ias')AFCS.tIas=Math.round(S.ias/KT);
-    if(!afcsAny()){apBumpless(AP);AFCS.held={col:false,lon:false,lat:false,ped:false};AFCS.colRef=null;AFCS.qRef=null;}
+    if(!afcsAny()){apBumpless(AP);AFCS.held={col:false,lon:false,lat:false,ped:false};AFCS.colRef=null;AFCS.qRef=null;AFCS.colWas=undefined;}
   }
   AFCS[m]=on;return true;}
 function afcsOff(){for(const m of ['alt','vs','hdg','ias','hov'])AFCS[m]=false;AFCS.held={col:false,lon:false,lat:false,ped:false};AP.kci=undefined;}
@@ -2317,6 +2325,10 @@ function afcsApply(dt){
   /* (2.25.1) the modes change their laws with the speed (35 / 45 kt: HDG by bank and ball, or by the pedals): a channel they
      keep starts the new law from what the old one put out, the difference washing out in a second (the pedal stepped 0.05) */
   {const B=AFCS.bump||(AFCS.bump={col:0,lon:0,lat:0,ped:0}),k=Math.max(0,1-dt/1.0);
+   /* (2.26.1) and the pedal's torque anticipation, which acts only while the pilot has the collective: when V/S or ALT hands the
+      lever back (or takes it) it comes in from where it was, not at once (0.042 of pedal at 100 kt, found by the random sample) */
+   if(AFCS.colWas!==undefined&&AFCS.colWas!==!!ch.col&&ch.ped)B.ped+=(AFCS.anticWas||0)-antic;
+   AFCS.colWas=!!ch.col;AFCS.anticWas=antic;
    for(const c of ['col','lon','lat','ped']){B[c]*=k;if(!ch[c]){B[c]=0;continue;}
      if(AFCS.fastChg&&AFCS.prev&&AFCS.prev[c]!==undefined)B[c]=AFCS.prev[c]-IN[c];
      IN[c]=c==='col'?clamp(IN[c]+B[c],0,1):sat(IN[c]+B[c],1);}
@@ -2388,7 +2400,7 @@ const wrapPi=a=>{a=(a+Math.PI)%(2*Math.PI);if(a<0)a+=2*Math.PI;return a-Math.PI;
 /* Deterministic PRNG (mulberry32): the harness needs identical turbulence
    between runs. */
 function makeRng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
-const APP_VERSION='2.26.0';   // (2.12.6) set by build.py from package.json
+const APP_VERSION='2.26.1';   // (2.12.6) set by build.py from package.json
 
 /* ═══════════════ ATMOSPHERE, WIND, TERRAIN ═══════════════ */
 /* ISA with a temperature offset (hot-and-high is a helicopter's main
@@ -2988,15 +3000,23 @@ function rotorStep(rt,st,dt,vb,om,omd,wb,rho,aSound,hAGL,th0,thLon,thLat,Qdrive)
        let the blade flap down, the flap velocity raised the angle further and the outer
        sections reached 30-45°.) */
     st.thEl[k]+=(Mpitch/(rt.Kth*Math.max(Om*Om,1)/(rt.Om0*rt.Om0))-st.thEl[k])*Math.min(1,dt/0.006);
-    const Mflap=Maero-rt.Kb*b-rt.eR*rt.Sb*Om*Om*sb-gI*rt.Ib*cb-0.04*Math.sqrt(rt.Kb*rt.Ib)*st.betad[k];
+    /* (2.26.1) The droop stop holds the blades of the stopped and the slow rotor only: below -6° a contact that grows with the
+       cube of its depth (25 Hz at -7.7°), its damping a share of that (Hunt-Crossley: none at the first touch), fading out
+       between 40 and 60 % NR. A bearingless rotor has no stop that acts in flight (the flexbeam carries the blade; an
+       articulated rotor's stops are thrown out by flyweights). Until 2.26.0 a rigid stop at -6° acted at every speed: in rolls
+       and pitches of 60 to 80 °/s a blade stopped dead there, its flap rate gone in one frame, and the thrust stepped by 5 to
+       7 kN in a frame (found by the random sample once its angular-acceleration check flew again). At rest the blades sit on
+       it at -6.0°. */
+    const dS=Math.max(0,-0.10-b),Mstop=dS>0?Math.max(0,2.1e9*dS*dS*dS*(1-0.5*st.betad[k]))*(1-sm(0.4*rt.Om0,0.6*rt.Om0,Om)):0;
+    const Mflap=Maero-rt.Kb*b-rt.eR*rt.Sb*Om*Om*sb-gI*rt.Ib*cb-0.04*Math.sqrt(rt.Kb*rt.Ib)*st.betad[k]+Mstop;
     const bdd=Mflap/rt.Ib+w3*w1-s*vdot(ohd,th)+s*Om*vdot(oh,rh);
     st.betad[k]+=bdd*dt;
     st.betad[k]=sat(st.betad[k],8);                         // numerical safety only
-    st.beta[k]=clamp(st.beta[k]+st.betad[k]*dt,-0.10,0.40);   // droop stop -6°, flap stop +23°
-    if(st.beta[k]<=-0.10&&st.betad[k]<0)st.betad[k]=0;
+    st.beta[k]=clamp(st.beta[k]+st.betad[k]*dt,-0.20,0.40);   // numerical safety only (-11.5°, +23°): not reached in flight
+    if(st.beta[k]<=-0.20&&st.betad[k]<0)st.betad[k]=0;
     // transmitted hub loads: aero moment minus the part released by the hinge, plus spring and offset
     const mHinge=Maero;                                     // aero moment about the flap axis
-    const kOff=rt.Kb*b+rt.eR*rt.Sb*Om*Om*sb;
+    const kOff=rt.Kb*b+rt.eR*rt.Sb*Om*Om*sb-Mstop;   // the stop's moment on the blade comes back on the hub
     vaddTo(F,Fk);
     vaddTo(Ma,Mk);
     Mh[0]+=Mk[0]-mHinge*e2[0]+kOff*e2[0];
@@ -4200,7 +4220,7 @@ function afcsSet(m,on){
     if(m==='vs'){AFCS.alt=false;AFCS.tVs=Math.round(S.vs/FPM/100)*100*FPM;}
     if(m==='hdg')AFCS.tHdg=S.eul[2]+S.om[2]*1.0;
     if(m==='ias')AFCS.tIas=Math.round(S.ias/KT);
-    if(!afcsAny()){apBumpless(AP);AFCS.held={col:false,lon:false,lat:false,ped:false};AFCS.colRef=null;AFCS.qRef=null;}
+    if(!afcsAny()){apBumpless(AP);AFCS.held={col:false,lon:false,lat:false,ped:false};AFCS.colRef=null;AFCS.qRef=null;AFCS.colWas=undefined;}
   }
   AFCS[m]=on;return true;}
 function afcsOff(){for(const m of ['alt','vs','hdg','ias','hov'])AFCS[m]=false;AFCS.held={col:false,lon:false,lat:false,ped:false};AP.kci=undefined;}
@@ -4230,6 +4250,10 @@ function afcsApply(dt){
   /* (2.25.1) the modes change their laws with the speed (35 / 45 kt: HDG by bank and ball, or by the pedals): a channel they
      keep starts the new law from what the old one put out, the difference washing out in a second (the pedal stepped 0.05) */
   {const B=AFCS.bump||(AFCS.bump={col:0,lon:0,lat:0,ped:0}),k=Math.max(0,1-dt/1.0);
+   /* (2.26.1) and the pedal's torque anticipation, which acts only while the pilot has the collective: when V/S or ALT hands the
+      lever back (or takes it) it comes in from where it was, not at once (0.042 of pedal at 100 kt, found by the random sample) */
+   if(AFCS.colWas!==undefined&&AFCS.colWas!==!!ch.col&&ch.ped)B.ped+=(AFCS.anticWas||0)-antic;
+   AFCS.colWas=!!ch.col;AFCS.anticWas=antic;
    for(const c of ['col','lon','lat','ped']){B[c]*=k;if(!ch[c]){B[c]=0;continue;}
      if(AFCS.fastChg&&AFCS.prev&&AFCS.prev[c]!==undefined)B[c]=AFCS.prev[c]-IN[c];
      IN[c]=c==='col'?clamp(IN[c]+B[c],0,1):sat(IN[c]+B[c],1);}

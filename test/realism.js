@@ -48,6 +48,24 @@ function sweep(){
     const span=Math.max(...v)-Math.min(...v),med=[...d2].sort((a,b)=>a-b)[d2.length>>1];let worst=0,at=0;d2.forEach((x,i)=>{if(x>worst){worst=x;at=rows[i+1].kt;}});
     check(`${k}: largest kink against its neighbours (at ${at} kt), share of the curve's span`,span>1e-9?worst/span:0,0,0.6);}
 }
+/* (2.26.1) S2: static longitudinal stability as the certification rule asks it (CS 27.173 / FAR 27.173, flown as 27.175: the
+   collective fixed at its trim, the speed changed with the cyclic): the cyclic must go forward for a faster speed and back for
+   a slower one. The speed is held by the autopilot's IAS mode (the collective stays the pilot's, fixed), from a trim at 1500 m;
+   climb at Vy with the lever raised 0.15, cruise at 100 kt, and near Vne. */
+function longStab(){
+  const hold=(F0,kt,col,T)=>{const F=loadFull();Object.assign(F.cfg,F0.cfg);F.WIND.spd=0;F.WIND.turb=0;F.WIND.gust=0;
+    F.S=structuredClone(F0.S);Object.assign(F.TRIM,structuredClone(F0.TRIM));Object.assign(F.SAS,structuredClone(F0.SAS));F.DEV.kbd.col=col;frame(F);
+    F.afcsToggle('ias',true);F.afcsToggle('hdg',true);F.AFCS.tIas=kt;let lon=0,v=0,n=0;
+    for(let i=0;i<Math.round(T/F.DT);i++){F.DEV.kbd.col=col;frame(F);if(i*F.DT>T-10){lon+=F.IN.lon;v+=F.S.ias/F.KT;n++;}}
+    return {lon:lon/n,v:v/n,held:!!F.AFCS.ias&&!F.AFCS.alt&&!F.AFCS.vs};};
+  console.log('■ S2 (2.26.1) static longitudinal stability, collective fixed (CS 27.173): cyclic against speed');
+  for(const [name,vt,dc,sp] of [['climb at Vy, lever +0.15',65,0.15,[50,65,80]],['cruise',100,0,[80,100,120]],['near Vne',140,0,[125,140,150]]]){
+    const F=loadFull();F.WIND.spd=0;F.WIND.turb=0;F.WIND.gust=0;F.cfg.mass=2500;Object.assign(F.cfg,{sas:true,attHold:true,hdgHold:true,hoverAssist:false,mouse:false});
+    F.uiReset('cruise');F.placeAt(F.S.pos[0],F.S.pos[1],1500,0,vt);F.trimNow(30);frame(F);const col=F.DEV.kbd.col+dc;
+    const r=sp.map(kt=>({kt,...hold(F,kt,col,70)}));
+    console.log(`   ${name}: `+r.map(x=>`${x.v.toFixed(0)} kt ${x.lon.toFixed(3)}`).join(', ')+' (cyclic, forward positive)');
+    for(let i=1;i<r.length;i++)check(`${name}: ${r[i-1].kt} to ${r[i].kt} kt, cyclic forward per knot`,r[i].held&&r[i-1].held&&Math.abs(r[i].v-r[i].kt)<1?(r[i].lon-r[i-1].lon)/(r[i].kt-r[i-1].kt):-1,0.0015,0.02);}
+}
 /* ---------- the campaign ---------- */
 function report(results,label){
   const all={};let flown=0,crashes=0;
@@ -61,7 +79,7 @@ function runPlan(list,dur,jobs,out){
   return Promise.all(parts.map(part=>new Promise(res=>{const c=fork(__filename,['--worker']);c.send({part,dur,out});c.on('message',m=>{res(m);c.kill();});}))).then(a=>a.flat());}
 if(args.includes('--worker')){process.on('message',({part,dur,out})=>{process.send(part.map(f=>{const r=fly({...f,dur,out});for(const v of Object.values(r.finds))v.ex=v.ex.slice(0,4);return r;}));});}
 else{
-if(args.includes('--sweep')){sweep();console.log(errors?`\n${errors} sweep check(s) failed`:'\nall sweep checks passed');process.exit(errors?1:0);}
+if(args.includes('--sweep')){sweep();longStab();console.log(errors?`\n${errors} sweep check(s) failed`:'\nall sweep checks passed');process.exit(errors?1:0);}
 const out=arg('--out',path.join(__dirname,'out')),jobs=+arg('--jobs',1);
 if(args.includes('--seed')){const r=fly({seed:+arg('--seed'),mode:arg('--mode','realistic'),device:arg('--device','pad'),dur:+arg('--dur',120),out,trace:args.includes('--trace')?arg('--trace').split(':').map(Number):null});
   for(const [k,v] of Object.entries(r.finds)){console.log(`${k}: ${v.n}`);for(const e of v.ex)console.log('   '+e);}console.log(`flown ${r.flown.toFixed(0)} s`);process.exit(0);}
@@ -102,7 +120,7 @@ console.log('■ R7 Assisted levels: at speed a part pedal is a part of the side
  const a=slip(0.45),b=slip(1);check('change of sideslip in 6 s, trigger at 45 % / fully',a/b,0.1,0.6);}
 console.log('■ R8 Realistic: the SAS damper has limited authority');
 {const [F]=realistic('high');frame(F);F.S.om[1]=1.5;F.inputStep(F.DT);check('damper share of the cyclic at 86 °/s of pitch',F.IN.lon-F.TRIM.lon-F.IN.raw.lon*(F.IN.raw.dK||1),0.149,0.151);}
-sweep();
+sweep();longStab();
 console.log('■ R21 (2.25.0) Realistic: pedals that stay where they are left; both triggers bring them back to the datum; trim on the right stick\'s press');
 {const [F,pad]=realistic('high');for(let i=0;i<100;i++)frame(F);const d0=F.TRIM.ped,p0=F.SAS.stkPed;
  for(let i=0;i<Math.round(0.5/F.DT);i++){pad.buttons[6].value=1;frame(F);}pad.buttons[6].value=0;const p1=F.SAS.stkPed;for(let i=0;i<Math.round(2/F.DT);i++)frame(F);
@@ -112,7 +130,13 @@ console.log('■ R21 (2.25.0) Realistic: pedals that stay where they are left; b
  for(let i=0;i<Math.round(0.3/F.DT);i++){pad.buttons[7].value=0.6;frame(F);}pad.buttons[7].value=0;const p2=F.SAS.stkPed;F.trimKey();frame(F);
  check('trim: the datum takes the pedal, which stays',Math.abs(F.TRIM.ped-p2)+Math.abs(F.SAS.stkPed-p2),0,1e-6);
  check('the right stick\'s press trims (gamepad template)',F.PAD.map.btn.trim.b,11,11);}
-console.log('■ R9–R26 (2.24.0 to 2.25.1) the campaign\'s flights that found something fly clean now');
+console.log('■ R28 (2.26.1) the droop stop holds the slow rotor\'s blades and does not catch them in flight');
+{const F=loadFull();F.WIND.spd=0;F.WIND.turb=0;F.uiReset('high');for(let i=0;i<360;i++)F.step(F.DT);
+ const st=F.S.rot;st.beta[0]=-0.06;st.betad[0]=-8;const T=[];for(let i=0;i<40;i++){F.step(F.DT);T.push(st.T);}
+ let m=0;for(let i=1;i<T.length-1;i++)m=Math.max(m,Math.abs(T[i+1]-2*T[i]+T[i-1]));
+ check('100 % NR, a blade flapping down past -6° at 8 rad/s: the largest change of the thrust\'s slope between frames (N; 8,600 with the rigid stop)',m,0,3000);
+ const G=loadFull();G.uiReset('cold');for(let i=0;i<360*3;i++)G.step(G.DT);check('the rotor stopped: the blades\' droop (°)',G.S.rot.beta[0]*R2D,-6.5,-5.5);}
+console.log('■ R9–R26 (2.24.0 to 2.25.1) the campaign\'s flights that found something fly clean now (flown by the robot pilot as he was then)');
 for(const [seed,mode,device,dur,what] of [
   [17,'assisted-acah','mouse',20,'lift-off with the stick held: the attitude law takes over without a step (was 0.24 of cyclic), the yaw law stays the level\'s (was a pedal jump of 0.17)'],
   [24,'assisted-acah','keys',20,'collective down, then up: the governor\'s integrator held at idle (NR was 3 % low with 560 kW in hand)'],
@@ -134,6 +158,11 @@ for(const [seed,mode,device,dur,what] of [
   [5008,'hover-assist','keys',60,'skids bouncing at the touchdown: the integrators eased to the datum, not set every other frame (the pedal chattered 0.5 a frame)'],
   [990239,'assisted-nohdg','stick',60,'HDG gives the bank back below 35 kt from what it put out (was 0.62 of cyclic), its pedal law changes without a step (0.05)'],
   [102,'assisted','pad',44,'V/S hands the collective back: the roll mix and the pedal anticipation keep their values (were 0.04 and 0.18 in one frame)']]){
+  const r=fly({seed,mode,device,dur,pilot:1});const bad=Object.entries(r.finds).filter(([k])=>!k.startsWith('crash'));
+  check(`seed ${seed} ${mode}/${device}: ${what}`,bad.length,0,0);if(bad.length)for(const [k,v] of bad)console.log(`       ${k}: ${v.ex[0]}`);}
+console.log('■ R27– (2.26.1) and those since, flown by the present robot pilot');
+for(const [seed,mode,device,dur,what] of [
+  [547629,'assisted-nohdg','pad',60,'V/S lets go of the collective at 100 kt with HDG on: the pedal\'s torque anticipation comes in from where it was (was 0.042 in one frame)']]){
   const r=fly({seed,mode,device,dur});const bad=Object.entries(r.finds).filter(([k])=>!k.startsWith('crash'));
   check(`seed ${seed} ${mode}/${device}: ${what}`,bad.length,0,0);if(bad.length)for(const [k,v] of bad)console.log(`       ${k}: ${v.ex[0]}`);}
 

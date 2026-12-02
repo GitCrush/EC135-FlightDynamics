@@ -184,15 +184,23 @@ function rotorStep(rt,st,dt,vb,om,omd,wb,rho,aSound,hAGL,th0,thLon,thLat,Qdrive)
        let the blade flap down, the flap velocity raised the angle further and the outer
        sections reached 30-45°.) */
     st.thEl[k]+=(Mpitch/(rt.Kth*Math.max(Om*Om,1)/(rt.Om0*rt.Om0))-st.thEl[k])*Math.min(1,dt/0.006);
-    const Mflap=Maero-rt.Kb*b-rt.eR*rt.Sb*Om*Om*sb-gI*rt.Ib*cb-0.04*Math.sqrt(rt.Kb*rt.Ib)*st.betad[k];
+    /* (2.26.1) The droop stop holds the blades of the stopped and the slow rotor only: below -6° a contact that grows with the
+       cube of its depth (25 Hz at -7.7°), its damping a share of that (Hunt-Crossley: none at the first touch), fading out
+       between 40 and 60 % NR. A bearingless rotor has no stop that acts in flight (the flexbeam carries the blade; an
+       articulated rotor's stops are thrown out by flyweights). Until 2.26.0 a rigid stop at -6° acted at every speed: in rolls
+       and pitches of 60 to 80 °/s a blade stopped dead there, its flap rate gone in one frame, and the thrust stepped by 5 to
+       7 kN in a frame (found by the random sample once its angular-acceleration check flew again). At rest the blades sit on
+       it at -6.0°. */
+    const dS=Math.max(0,-0.10-b),Mstop=dS>0?Math.max(0,2.1e9*dS*dS*dS*(1-0.5*st.betad[k]))*(1-sm(0.4*rt.Om0,0.6*rt.Om0,Om)):0;
+    const Mflap=Maero-rt.Kb*b-rt.eR*rt.Sb*Om*Om*sb-gI*rt.Ib*cb-0.04*Math.sqrt(rt.Kb*rt.Ib)*st.betad[k]+Mstop;
     const bdd=Mflap/rt.Ib+w3*w1-s*vdot(ohd,th)+s*Om*vdot(oh,rh);
     st.betad[k]+=bdd*dt;
     st.betad[k]=sat(st.betad[k],8);                         // numerical safety only
-    st.beta[k]=clamp(st.beta[k]+st.betad[k]*dt,-0.10,0.40);   // droop stop -6°, flap stop +23°
-    if(st.beta[k]<=-0.10&&st.betad[k]<0)st.betad[k]=0;
+    st.beta[k]=clamp(st.beta[k]+st.betad[k]*dt,-0.20,0.40);   // numerical safety only (-11.5°, +23°): not reached in flight
+    if(st.beta[k]<=-0.20&&st.betad[k]<0)st.betad[k]=0;
     // transmitted hub loads: aero moment minus the part released by the hinge, plus spring and offset
     const mHinge=Maero;                                     // aero moment about the flap axis
-    const kOff=rt.Kb*b+rt.eR*rt.Sb*Om*Om*sb;
+    const kOff=rt.Kb*b+rt.eR*rt.Sb*Om*Om*sb-Mstop;   // the stop's moment on the blade comes back on the hub
     vaddTo(F,Fk);
     vaddTo(Ma,Mk);
     Mh[0]+=Mk[0]-mHinge*e2[0]+kOff*e2[0];

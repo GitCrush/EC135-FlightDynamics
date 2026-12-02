@@ -88,6 +88,8 @@ Measured with the test suites at 2500 kg, ISA, calm air, on release 2.3 (the pit
 | Engine failure in the hover, pedals still | nose yaws left at ~105 °/s | torque reaction gone (flight manual: "yawing motion nose left") |
 | Full pedal from the hover, SAS off | left: 107 °/s after 1 s, 173 °/s after 3 s; right: 109 / 195 °/s | no published data found |
 | Cold start to 100 % NR / rotor stop | 62 s / 141 s | about a minute to start; no published run-down time found |
+| Static longitudinal stability, collective fixed, 2500 kg, 1500 m (2.26.1, S2 in `test/realism.js`) | cyclic forward per knot: climb at Vy 0.006, cruise around 100 kt 0.004–0.005, near Vne 0.004–0.005 (of the travel) | **RULE** CS 27.173: a positive slope, the cyclic forward for a faster speed |
+| Trim over speed, 0 and 30–140 kt (2.26.0, S1) | cyclic, pedal, collective and pitch smooth, no kinks | no published trim curves for the type found; DLR's ACT/FHS identifications plot their derivatives from the hover to 120 kt without numbers |
 
 Release 1.8 came out of an independent review of the model: a reviewer who had not written it checked the code against textbooks, the type certificate and the published data, then re-checked the fixes. It found and 1.8 fixes defects in the rotor (lift direction, the sign of an inflow gradient, tip loss), the yaw reaction, the engine ratings and the vortex ring; the re-check also caught the test labels overstating the validation, which the table above now states honestly. A mutation test checks that the suites notice a broken model. Details in [`TECHNICAL.md`](TECHNICAL.md#validation-18).
 

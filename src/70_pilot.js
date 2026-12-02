@@ -466,7 +466,7 @@ function afcsSet(m,on){
     if(m==='vs'){AFCS.alt=false;AFCS.tVs=Math.round(S.vs/FPM/100)*100*FPM;}
     if(m==='hdg')AFCS.tHdg=S.eul[2]+S.om[2]*1.0;
     if(m==='ias')AFCS.tIas=Math.round(S.ias/KT);
-    if(!afcsAny()){apBumpless(AP);AFCS.held={col:false,lon:false,lat:false,ped:false};AFCS.colRef=null;AFCS.qRef=null;}
+    if(!afcsAny()){apBumpless(AP);AFCS.held={col:false,lon:false,lat:false,ped:false};AFCS.colRef=null;AFCS.qRef=null;AFCS.colWas=undefined;}
   }
   AFCS[m]=on;return true;}
 function afcsOff(){for(const m of ['alt','vs','hdg','ias','hov'])AFCS[m]=false;AFCS.held={col:false,lon:false,lat:false,ped:false};AP.kci=undefined;}
@@ -496,6 +496,10 @@ function afcsApply(dt){
   /* (2.25.1) the modes change their laws with the speed (35 / 45 kt: HDG by bank and ball, or by the pedals): a channel they
      keep starts the new law from what the old one put out, the difference washing out in a second (the pedal stepped 0.05) */
   {const B=AFCS.bump||(AFCS.bump={col:0,lon:0,lat:0,ped:0}),k=Math.max(0,1-dt/1.0);
+   /* (2.26.1) and the pedal's torque anticipation, which acts only while the pilot has the collective: when V/S or ALT hands the
+      lever back (or takes it) it comes in from where it was, not at once (0.042 of pedal at 100 kt, found by the random sample) */
+   if(AFCS.colWas!==undefined&&AFCS.colWas!==!!ch.col&&ch.ped)B.ped+=(AFCS.anticWas||0)-antic;
+   AFCS.colWas=!!ch.col;AFCS.anticWas=antic;
    for(const c of ['col','lon','lat','ped']){B[c]*=k;if(!ch[c]){B[c]=0;continue;}
      if(AFCS.fastChg&&AFCS.prev&&AFCS.prev[c]!==undefined)B[c]=AFCS.prev[c]-IN[c];
      IN[c]=c==='col'?clamp(IN[c]+B[c],0,1):sat(IN[c]+B[c],1);}

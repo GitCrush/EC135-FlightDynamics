@@ -1,5 +1,29 @@
 # Changelog
 
+## 2.26.1 — 2026-12-02 · The test pilot repaired, and what he found then
+
+- **The campaign's own checks, repaired.** (And G3 now leaves out the buffet of a section separating inboard too, which
+  the stall fraction did not count.) The check for a step in the angular acceleration (G3) had not run since 2.24.0:
+  a comment had swallowed the line that measured it. And the robot pilot clamped with a helper that takes one limit, given
+  two: his rule for low and sinking held 4° nose up and 7° of bank whatever he wanted, his low hover always climbed, and
+  with the joystick he never moved the collective at all. All three fixed; the flights that found something before fly
+  again with the pilot as he was then, so they still test what they found.
+- **The robot pilot flies more like a pilot:** the collective towards a position (where it sat plus a share for the climb
+  he wants) instead of pushed until the climb shows, which wound up from a hover to 7 m/s up and then to the bottom; he
+  climbs to 40 m before a slam, an upset or letting go; he recovers from an upset (wings level, then the nose); he keeps
+  small attitudes low down away from the pad, hovers low only over the clearing, and backs off his gains when he finds
+  himself pumping the stick. Flights ending in the ground: about 3 to 12 in 100 (was 25 to 40).
+- **Found, fixed — the droop stop (physics, every level):** a blade flapping down to −6° stopped dead at any rotor speed,
+  its flap rate gone in one frame; in rolls and pitches of 60 to 80 °/s the thrust stepped by 5 to 7 kN in a frame. The
+  EC135's rotor is bearingless: the flexbeam carries the blade, and no stop acts in flight. The stop now holds the blades
+  of the stopped and the slow rotor only, fading out between 40 and 60 % NR, and as an elastic contact (its moment on the
+  hub) instead of a rigid catch. In flight a blade flaps freely below −6° in the hardest manoeuvres (to −8° in a roll of
+  80 °/s at 95 kt). At rest the blades droop 6.0° (was 5.7°). A stiffening from −4.3° was tried first and dropped: it
+  reached into hard manoeuvring and was felt there.
+- **Found, fixed — V/S or ALT handing the collective back with HDG on:** the pedal's torque anticipation, which acts only
+  while the pilot has the lever, came in at once (0.042 of pedal at 100 kt). It comes in from where it was now.
+- Published data for the speed curves: none for the type (see docs/MODEL.md); the sweeps check the curves for smoothness.
+
 ## 2.26.0 — 2026-12-01 · A firmer attitude hold, and sweeps over speed
 
 - **The assisted levels' attitude hold is firmer:** its integrators run twice as fast (1.0 per radian-second). In a steep
