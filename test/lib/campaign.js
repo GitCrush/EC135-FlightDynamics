@@ -137,7 +137,12 @@ function fly(opt){
     if(I.kind==='collective')colRate=I.rate;
     /* events */
     let ev=false;
-    if(I.kind==='trim'&&!I.done){F.trimKey();I.done=true;relT=t+0.35;trimmedAt=t;ev=true;}
+    /* (2.26.3) with keys that push the pedals, every other trim is the pedals' alone: both keys held 0.35 s (deterministic, the
+       random sequence stays as it was) */
+    const pressDev=!v1&&(mode==='realistic'||mode==='no-sas')&&F.cfg.pedSet==='auto'&&(device==='keys'||device==='mouse');
+    const pedTrimNow=pressDev&&I.kind==='trim'&&Math.floor(I.t0)%2===1&&t-I.t0<0.35;
+    if(pedTrimNow)ev=true;
+    if(I.kind==='trim'&&!I.done&&!(pressDev&&Math.floor(I.t0)%2===1)){F.trimKey();I.done=true;relT=t+0.35;trimmedAt=t;ev=true;}
     if(I.kind==='beep'){F.trimBeep(I.dl,DT);ev=true;}
     if(t-afcsAt<DT*1.5)ev=true;
     /* devices */
@@ -154,7 +159,8 @@ function fly(opt){
       if(device==='mouse'){F.DEV.mouse.vy=-lon;F.DEV.mouse.vx=lat;}
       else{if(lon>kb.lon+hy)keys.ArrowUp=true;else if(lon<kb.lon-hy)keys.ArrowDown=true;if(lat>kb.lat+hy)keys.ArrowRight=true;else if(lat<kb.lat-hy)keys.ArrowLeft=true;}
       if(colRate>0.25)keys.KeyW=true;else if(colRate<-0.25)keys.KeyS=true;
-      if(centre){keys.KeyA=true;keys.KeyD=true;}else if(stay){if(pv>0.2)keys.KeyD=true;else if(pv<-0.2)keys.KeyA=true;}
+      if(pedTrimNow){keys.KeyA=true;keys.KeyD=true;}
+      else if(centre&&!press){keys.KeyA=true;keys.KeyD=true;}else if(centre){}else if(stay){if(pv>0.2)keys.KeyD=true;else if(pv<-0.2)keys.KeyA=true;}
       else if(press){const d=F.DEV.pedDig||0;if(ped>0.1&&d<ped)keys.KeyD=true;else if(ped<-0.1&&d>ped)keys.KeyA=true;}   // holds the key until the pedal is as far as he wants it
       else if(ped>0.3)keys.KeyD=true;else if(ped<-0.3)keys.KeyA=true;}
     const T0={lon:F.TRIM.lon,lat:F.TRIM.lat,ped:F.TRIM.ped};

@@ -130,7 +130,7 @@ console.log('■ R21 (2.25.0) Realistic, analog triggers: pedals that stay where
  for(let i=0;i<Math.round(0.3/F.DT);i++){pad.buttons[7].value=0.6;frame(F);}pad.buttons[7].value=0;const p2=F.SAS.stkPed;F.trimKey();frame(F);
  check('trim: the datum takes the pedal, which stays',Math.abs(F.TRIM.ped-p2)+Math.abs(F.SAS.stkPed-p2),0,1e-6);
  check('the right stick\'s press trims (gamepad template)',F.PAD.map.btn.trim.b,11,11);}
-console.log('■ R29 (2.26.2) Realistic, buttons (digital triggers, keys): the pedal goes over while pressed, a tap a little, and comes back when let go');
+console.log('■ R29 (2.26.2) Realistic, buttons (digital triggers, keys): the pedal goes over while pressed, a tap a little, and comes back when let go; (2.26.3) both together trim it');
 {const [F,pad]=realistic('hover');const run=(T,fn)=>{for(let i=0;i<Math.round(T/F.DT);i++){fn&&fn();frame(F);}};run(0.5);const d0=F.TRIM.ped;
  check('the default is by the device (auto)',F.cfg.pedSet==='auto'?1:0,1,1);
  let pk=0;pad.buttons[6].value=1;run(0.15);pad.buttons[6].value=0;run(0.5,()=>{pk=Math.min(pk,F.SAS.stkPed-d0);});
@@ -141,6 +141,15 @@ console.log('■ R29 (2.26.2) Realistic, buttons (digital triggers, keys): the p
  pad.buttons[7].value=1;run(0.6);const p=F.SAS.stkPed;F.trimKey();frame(F);run(0.3);pad.buttons[7].value=0;run(1);
  check('trim while held, then let go: the datum took the pedal, which stays there',Math.abs(F.TRIM.ped-p)+Math.abs(F.SAS.stkPed-p),0,0.002);
  const d1=F.TRIM.ped;let mx=0;F.DEV.keys.KeyA=true;run(0.5);F.DEV.keys.KeyA=false;run(0.6,()=>{});check('A for 0.5 s and let go: back at the datum',Math.abs(F.SAS.stkPed-d1),0,0.005);
+ /* (2.26.3) both together trim the pedals alone */
+ {const dA=F.TRIM.ped,c0=F.TRIM.lon;pad.buttons[6].value=1;run(0.6);const p=F.SAS.stkPed;pad.buttons[7].value=1;run(0.3);
+  check('(2.26.3) left held, then right too for 0.3 s: the datum took the pedal (difference)',Math.abs(F.TRIM.ped-p),0,0.002);check('… it had moved',dA-F.TRIM.ped,0.2,0.6);
+  check('… the cyclic\'s datum untouched',Math.abs(F.TRIM.lon-c0),0,1e-9);pad.buttons[6].value=0;run(0.2);check('… one let go: still ignored, the pedal stays',Math.abs(F.SAS.stkPed-p),0,0.002);
+  pad.buttons[7].value=0;run(0.5);check('… both let go: the pedal stays at the new datum',Math.abs(F.SAS.stkPed-p),0,0.002);
+  const dB=F.TRIM.ped;pad.buttons[6].value=1;run(0.5);pad.buttons[7].value=1;run(0.1);pad.buttons[7].value=0;run(0.3);pad.buttons[6].value=0;run(0.5);
+  check('rolling from one to the other (both for 0.1 s) is not a trim',Math.abs(F.TRIM.ped-dB),0,1e-9);
+  F.DEV.keys.KeyD=true;run(0.5);const pk=F.SAS.stkPed;F.DEV.keys.KeyA=true;run(0.3);F.DEV.keys.KeyA=F.DEV.keys.KeyD=false;run(0.5);
+  check('the keys: D held, then A too: the datum took the pedal, which stays',Math.abs(F.TRIM.ped-pk)+Math.abs(F.SAS.stkPed-pk),0,0.004);}
  const [G,pd]=realistic('hover');let r0=null,rm=0;for(let i=0;i<360;i++)frame(G);r0=G.S.om[2];pd.buttons[6].value=1;for(let i=0;i<Math.round(0.2/G.DT);i++){frame(G);rm=Math.max(rm,Math.abs(G.S.om[2]-r0));}
  pd.buttons[6].value=0;for(let i=0;i<Math.round(3/G.DT);i++){frame(G);rm=Math.max(rm,Math.abs(G.S.om[2]-r0));}
  check('the hover, a tap of 0.2 s: the largest yaw rate (°/s)',rm*R2D,2,10);check('… 3 s later the yaw has stopped by itself (°/s)',Math.abs(G.S.om[2]-r0)*R2D,0,1);}

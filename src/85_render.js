@@ -1117,7 +1117,10 @@ function drawCockpit(){
   const gl=R3.gl,R=qmat(S.q);if(!R3.m.cockpit)return;
   const keep=R3.vp;R3.vp=cockpitVP();
   const M=m4model(R,S.pos),pr=R3.pr.cpt||R3.pr.lit;for(const m of R3.m.cockpit)drawMesh(pr,m,M);
-  for(const [m,sg] of R3.m.pedals)drawMesh(pr,m,m4model(R,vadd(S.pos,mrot(R,[0.06*S.ctl.ped*sg,0,0]))));   // the pedals follow the pilot's feet
+  /* (2.26.3) the pedals show the feet's push from the datum: trimmed, both stand level at the bottom of the view. Drawn at their
+     true place, the torque's left pedal in the hover stood forward and the right one back, lower in the picture and cut more by
+     its bottom edge (the true position: the HUD's pedal bar) */
+  for(const [m,sg] of R3.m.pedals)drawMesh(pr,m,m4model(R,vadd(S.pos,mrot(R,[0.06*clamp(S.ctl.ped-TRIM.ped,-1,1)*sg,0,0]))));
   if(R3.panelCv){if(!P3.k||R3.time-P3.T>=0.75/(VIEW.side?4:gfxLite()?15:30)||R3.time<P3.T){panel3dDraw();P3.T=R3.time;}drawTexMesh(R3.m.panel,R3.panelTex,M);}
   if(R3.m.console)drawTexMesh(R3.m.console,R3.consoleTex,M);
   R3.vp=keep;

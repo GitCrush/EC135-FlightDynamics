@@ -28,7 +28,7 @@ const DEV={keys:{},mouse:{x:0,y:0,on:false,down:false,armed:false,vx:0,vy:0},pad
    pointer captured, the same movement steers the head and the stick is
    frozen; without a capture the look takes its own lock and releases it. */
 /* (2.16.8) Trim (T or a left click): the commanded attitude becomes the centre; the HUD says so for a moment */
-function trimKey(){trimSet();if(typeof HUD!=='undefined')HUD.trimT=performance.now()/1000;
+function trimKey(){trimSet();if(typeof HUD!=='undefined'){HUD.trimT=performance.now()/1000;HUD.trimPed=false;}
   /* (2.22.1) A spring stick cannot stay where the trim put the cyclic: held deflected through the trim, it would add its deflection
      a second time, and let go, take it away again. As the force trim of the real cyclic holds the stick where it was: from the trim
      on the controller's cyclic is ignored (and its lag emptied) until the stick is back at its centre, then it flies from there. */
@@ -183,6 +183,8 @@ function padPedOut(ped,pedT,direct){const st=Math.sign(ped)*Math.pow(Math.abs(pe
 function padTrig(m){const u=padSrc(m);if(m&&u>0.1&&u<0.9)(PAD.trigAn||(PAD.trigAn={}))[m.d]=true;return u<0.04?0:(u-0.04)/0.96;}   // a small dead band: a trigger at rest is not quite 0
 /* (2.26.2) an analog trigger shows itself by passing through the middle of its travel; a digital one (the Switch Pro controller's ZL
    and ZR, a button mapped to the pedals) is only ever 0 or 1 */
+function pedTrim(){if(SAS.stkPed!==undefined)TRIM.ped=clamp(SAS.stkPed,-1,1);DEV.pedDig=0;DEV.pedHT=0;DEV.pedSide=0;DEV.pedBT=0;PAD.trimHoldP=true;
+  if(typeof HUD!=='undefined'){HUD.trimT=performance.now()/1000;HUD.trimPed=true;}}
 function padTrigAnalog(){const M=PAD.map,a=PAD.trigAn||{};return !!((M.pedR&&a[M.pedR.d])||(M.pedL&&a[M.pedL.d]));}
 function padAxis(m,stick){
   if(!m)return null;const p=padDev(m);if(!p)return null;let v=p.axes[m.a];if(v===undefined||v===null)return null;
@@ -446,7 +448,7 @@ function inputStep(dt){
   engSeqStep();   // (2.16) Shift+E's sequence, one step when the engines are ready
   // ---- pedals: an offset from the trim pedal; 'heading' = key is a yaw-rate demand, the SAS holds the heading when released
   let pedKey=(k.KeyD?1:0)-(k.KeyA?1:0)+(cfg.mouseButtons==='pedals'&&DEV.mouse.armed?((DEV.mouse.r?1:0)-(DEV.mouse.l?1:0)):0);
-  const pedBothKeys=!!(k.KeyA&&k.KeyD);
+  const pedBothKeys=!!(k.KeyA&&k.KeyD)||!!(cfg.mouseButtons==='pedals'&&DEV.mouse.armed&&DEV.mouse.l&&DEV.mouse.r);
   raw.yawCmd=0;raw.pK=1;
   /* (2.23.0) Without the attitude hold (Realistic) the yaw law is direct: every pedal device gives a pedal position (the yaw-rate
      demand of the assisted levels does not exist there), and a spring pedal (stick, triggers) held through the trim is ignored
@@ -474,12 +476,19 @@ function inputStep(dt){
     DEV.pedDigital=dig;}
   if(!pedDirect)DEV.pedMode=undefined;
   const pm=pedDirect&&!pedStick?(DEV.pedMode||(cfg.pedSet==='spring'?'spring':cfg.pedSet==='stay'?'stay':'press')):null;
+  /* (2.26.3) Both together trim the pedals, and only them: hold the one the aircraft needs until the yaw stops, add the other,
+     and the datum takes the pedal where it is (no thumb off the cyclic, no cyclic trimmed with it). Held both for a fifth of a
+     second, so that rolling from one to the other is not a trim: meanwhile the pedal stays where it is. The buttons are then
+     ignored until both are let go. */
   if(pm==='press'){
     if(DEV.pedDig===undefined){DEV.pedDig=0;DEV.pedHT=0;DEV.pedSide=0;}
-    const both=gBoth>0.3||pedBothKeys,u=both?0:trigOn?gPedT:axOn?gPed:pedKey,sg=Math.abs(u)>0.3?Math.sign(u):0;
-    if(sg){if(sg!==DEV.pedSide){DEV.pedSide=sg;DEV.pedHT=0;}DEV.pedHT+=dt;}else{DEV.pedSide=0;DEV.pedHT=0;}
-    const tgt=sg?sg*Math.min(1,0.1+0.5*DEV.pedHT):0;
-    DEV.pedDig+=(tgt-DEV.pedDig)*Math.min(1,dt/0.08);   // a foot, not a switch: a twelfth of a second to follow
+    const both=!PAD.trimHoldP&&(gBoth>0.3||pedBothKeys);
+    if(both){DEV.pedBT=(DEV.pedBT||0)+dt;if(DEV.pedBT>=0.2)pedTrim();}
+    else{DEV.pedBT=0;
+      const u=trigOn?gPedT:axOn?gPed:pedKey,sg=Math.abs(u)>0.3?Math.sign(u):0;
+      if(sg){if(sg!==DEV.pedSide){DEV.pedSide=sg;DEV.pedHT=0;}DEV.pedHT+=dt;}else{DEV.pedSide=0;DEV.pedHT=0;}
+      const tgt=sg?sg*Math.min(1,0.1+0.5*DEV.pedHT):0;
+      DEV.pedDig+=(tgt-DEV.pedDig)*Math.min(1,dt/0.08);}   // a foot, not a switch: a twelfth of a second to follow
     raw.ped=DEV.pedDig;raw.pK=1;}
   else if(pm==='stay'){
     if(DEV.pedSet===undefined)DEV.pedSet=0;

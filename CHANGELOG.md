@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.26.3 — 2026-12-03 · Both triggers trim the pedals, the pedals level
+
+- **Realistic, pedals by buttons:** hold the pedal the aircraft needs until the yaw stops, add the other trigger (or the
+  other key): held together for a fifth of a second, the datum takes the pedal where it is, and only the pedal (the
+  thumb stays on the cyclic, whose datum is not touched); both are ignored until let go, the HUD says *Pedals trimmed*.
+  Rolling quickly from one to the other is not a trim: meanwhile the pedal stays where it is. The trim button still trims
+  the pedal with the cyclic. (Suggested by the pilot; with buttons the triggers together had nothing to do, the pedal
+  coming back by itself.) R29.
+- **3D cockpit: the pedals level (reported).** In the hover the torque's left pedal stood forward and the right one back
+  towards the pilot, lower in the picture and cut more by the bottom of the view. The pedals now show the push from the
+  datum: trimmed, both stand level at the bottom edge, and a press moves them as before. (The true pedal position, with
+  the datum's mark: the HUD's pedal bar.)
+
 ## 2.26.2 — 2026-12-03 · Buttons are not pedals
 
 - **Realistic, pedals by buttons (reported):** with digital triggers (all or nothing, as the Switch Pro controller's ZL and

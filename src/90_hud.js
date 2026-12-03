@@ -255,7 +255,7 @@ function hudDraw(dt){
      counts again once back at the centre (80_input.js trimKey), until then this line asks for it */
   {const tt=performance.now()/1000-(HUD.trimT||-9),hd=typeof PAD!=='undefined'&&(PAD.trimHold&&PAD.trimHeld||PAD.trimHoldP)&&PAD.pads.some(p=>p&&p.connected);
    if(!REPLAY.on&&(hd||(tt>=0&&tt<1.2&&!(cfg.mouse&&DEV.mouse.armed)))){const y=hudSlotB(16);x.save();x.globalAlpha=hd?1:Math.min(1,(1.2-tt)/0.4);x.textAlign='center';x.font='bold 13px B612,"Arial Narrow",sans-serif';x.fillStyle=HUD_COL.ok;
-    x.fillText(hd?'Trimmed \u2013 let the stick and pedals come back, they fly on from there':'Trimmed',W/2,y+12);x.restore();}}
+    x.fillText(HUD.trimPed?(hd?'Pedals trimmed \u2013 let the triggers go':'Pedals trimmed'):hd?'Trimmed \u2013 let the stick and pedals come back, they fly on from there':'Trimmed',W/2,y+12);x.restore();}}
   if(UI.apDemo&&!REPLAY.on){const y=hudSlotB(18);x.textAlign='center';x.font='bold 15px B612,"Arial Narrow",sans-serif';x.fillStyle=HUD_COL.ice;x.fillText('AUTOPILOT FLYING – V hands the controls back',W/2,y+14);}
   if(cockpit&&APR.hint&&APR.hintT<8&&!REPLAY.on){   // (2.12.4) the approach view's hint, above the panel
     const a=Math.min(1,APR.hintT/0.3)*Math.min(1,(8-APR.hintT)/1),t=APR.hint==='apr'?(cfg.aprChin?'Approach view: look down through the chin windows':'Approach view: the gaze lower, towards the landing spot'):'Back to the normal view for the take-off';
