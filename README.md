@@ -56,10 +56,10 @@ The simulator is the single file [`index.html`](index.html): no libraries, no as
 | | Mouse (captured) | Keyboard | Gamepad |
 |---|---|---|---|
 | Cyclic (stick) | movement | arrow keys | right stick |
-| Collective | wheel | `W` / `S` | left stick up / down |
-| Pedals | | `A` / `D` | triggers (right minus left) |
-| Trim | left click | `T` | right stick press (R3) |
-| Look around | hold right button | hold `C` | press the left stick, then the left stick looks |
+| Collective | wheel | `W` / `S` | triggers: right up, left down |
+| Pedals | | `A` / `D` | left stick left / right |
+| Trim | left click | `T` | right stick press (R3); the pedals alone: left stick press (L3) |
+| Look around | hold right button | hold `C` | (assign a button on the mapping screen) |
 | Glance out of a door | | hold `Q` / `E` | `LB` / `RB` |
 
 `V` autopilot demonstration · `J` autopilot menu · `K` coach · `P` predicted path · `M` click to fly · `L` replay · `1` `2` `3` `4` views · `Space` pause · `R` repeat · `?` all keys

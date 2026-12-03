@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.27.0 — 2026-12-03 · The gamepad: the pedals on the left stick, the collective on the triggers
+
+- **A new gamepad layout (the pilot's proposal):** with digital triggers (all or nothing) the pedals could be pushed but not
+  graded, and the aircraft could not be held. Now the **left stick across is the pedals**: its deflection is the pedal's
+  push from the datum, analog, fully left the left pedal on its stop, and the stick springs back to the datum. **Pressing
+  the left stick (L3) trims the pedals**: the datum takes the pedal where it is, the stick is ignored until it is back at the
+  centre, the cyclic's datum untouched (the HUD says *Pedals trimmed*). **The triggers are the collective**: right up, left
+  down; digital ones as the `W` / `S` keys (a tap a quarter of a percent, held 0.6 s finely, then faster, metered at the
+  power limit), analog ones by the squeeze (squared, 10 %/s full). The left stick up and down does nothing (a thumb pushing
+  the pedals across does not move the collective). R3 still trims everything. Look around has no button by default (`LB` /
+  `RB` glance; assign one on the mapping screen).
+- A gamepad mapping as its template made it takes the new layout once; one changed on the mapping screen keeps its own
+  (*Load template* gives the new one). The mapping screen and the step-by-step setup know the collective triggers and the
+  pedal trim; pedal triggers can still be assigned.
+- In the assisted levels the left stick is a yaw-rate demand, as the triggers were. R30.
+
 ## 2.26.3 — 2026-12-03 · Both triggers trim the pedals, the pedals level
 
 - **Realistic, pedals by buttons:** hold the pedal the aircraft needs until the yaw stops, add the other trigger (or the

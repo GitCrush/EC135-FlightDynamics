@@ -49,7 +49,12 @@ function fly(opt){
   if(start==='ground'){for(let i=0;i<Math.round(8/DT);i++){F.DEV.kbd.col=Math.max(0.05,F.DEV.kbd.col-0.3*DT);F.inputStep(DT);F.afcsStep(DT);F.step(DT);if(F.S.onGround&&F.S.vs>-0.1&&i*DT>4)break;}}
   Object.assign(F.cfg,cfgM);
   const pad=newPad();
-  if(device==='pad'){F.padPreset('gamepad');F.pads[0]=pad;const M=F.PAD.map;F.PAD.trigAn={};for(const m of [M.pedL,M.pedR])if(m)F.PAD.trigAn[m.d]=true;}   // (2.26.2) the robot's triggers are analog
+  /* (2.27.0) the gamepad's layout: the pedals on the left stick, the collective on the triggers; the flights flown before
+     (pilot 1, or layout 'trig') keep the triggers as the pedals and the left stick up and down as the collective */
+  const trigLayout=device==='pad'&&(v1||opt.layout==='trig');
+  if(device==='pad'){F.padPreset('gamepad');F.pads[0]=pad;const M=F.PAD.map;
+    if(trigLayout)Object.assign(M,{pedL:{d:0,b:6},pedR:{d:0,b:7},colU:null,colD:null,ped:null,col:{d:0,a:1,inv:true,mode:'rate'}});
+    F.PAD.trigAn={};for(const m of [M.pedL,M.pedR,M.colU,M.colD])if(m)F.PAD.trigAn[m.d]=true;}   // (2.26.2) the robot's triggers are analog
   if(device==='stick'){F.padPreset('joystick');F.DEV.padMap='joystick';F.pads[0]=pad;pad.axes[3]=1-2*F.DEV.kbd.col;}
   if(device==='mouse'){F.DEV.mouse.armed=true;F.DEV.cycDev='mouse';}
   const keys=F.DEV.keys;
@@ -148,11 +153,12 @@ function fly(opt){
     /* devices */
     for(const k of ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyS','KeyA','KeyD'])keys[k]=false;
     /* (2.26.2) with 'auto' only the analog triggers stay; the keys (and the mouse device's keys) push while pressed */
-    const stay=(mode==='realistic'||mode==='no-sas')&&(F.cfg.pedSet==='stay'?(device==='pad'||device==='keys'||device==='mouse'):F.cfg.pedSet==='auto'&&device==='pad');
+    const stay=(mode==='realistic'||mode==='no-sas')&&(F.cfg.pedSet==='stay'?(device==='pad'||device==='keys'||device==='mouse'):F.cfg.pedSet==='auto'&&device==='pad'&&trigLayout);
     const press=!v1&&(mode==='realistic'||mode==='no-sas')&&!stay&&(device==='keys'||device==='mouse');
     let pv=ped,centre=false;
     if(stay){centre=I.kind==='center';const e=ped*0.6-(F.DEV.pedSet||0);pv=centre?0:sat(4*e);if(Math.abs(e)<0.01)pv=0;}
-    if(device==='pad'){pad.axes[3]=-lon;pad.axes[2]=lat;pad.axes[1]=-colRate;pad.buttons[6].value=centre?0.8:pv<0?-pv:0;pad.buttons[7].value=centre?0.8:pv>0?pv:0;}
+    if(device==='pad'&&trigLayout){pad.axes[3]=-lon;pad.axes[2]=lat;pad.axes[1]=-colRate;pad.buttons[6].value=centre?0.8:pv<0?-pv:0;pad.buttons[7].value=centre?0.8:pv>0?pv:0;}
+    else if(device==='pad'){pad.axes[3]=-lon;pad.axes[2]=lat;pad.axes[0]=sat(ped);pad.buttons[7].value=colRate>0?Math.min(1,colRate):0;pad.buttons[6].value=colRate<0?Math.min(1,-colRate):0;}   // (2.27.0) the pedals a position on the left stick, the collective on the triggers
     else if(device==='stick'){pad.axes[0]=lat;pad.axes[1]=-lon;pad.axes[2]=ped;colPos=v1?0:lim(colPos+colRate*0.35*DT,0,1);pad.axes[3]=1-2*colPos;}
     else{
       const kb=F.DEV.kbd,hy=0.06;

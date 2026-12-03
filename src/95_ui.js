@@ -77,7 +77,7 @@ const PROFILES={
   intermediate:{cfg:{sas:true,attHold:true,hdgHold:true,hoverAssist:false,cycLaw:'auto',predict:true,fpm:true,rotorDisc:true},coach:'off'},
   realistic:{cfg:{sas:true,attHold:false,hdgHold:false,hoverAssist:false,cycLaw:'auto',predict:false,fpm:false,rotorDisc:false},coach:'off'}};
 const PROFILE_NOTE={beginner:'Sets the aids, the coach and the displays (the wind is set under Weather & aircraft). Beginner: all aids on, the coach shows the corrections, the predicted path.',intermediate:'All aids on, no coach, the predicted path.',
-  realistic:'Rate damping only, as on the EC135\'s basic SAS: the stick is the cyclic, the pedals are the Fenestron (always the pedal position here). Hold the attitude you want, trim (T, the right stick\'s press), let go; beep trim for the cyclic\'s fine part. Buttons and digital triggers push the pedals while pressed; add the other one to trim the pedal where it is. Analog triggers leave them where they are. Collective changes need pedal. No heading hold, coach, predictor or rotor map.',custom:'Changed by hand; pick a profile to start from one again.'};
+  realistic:'Rate damping only, as on the EC135\'s basic SAS: the stick is the cyclic, the pedals are the Fenestron (always the pedal position here). Hold the attitude you want, trim (T, the right stick\'s press), let go; beep trim for the cyclic\'s fine part. The left stick across is the pedals (pressed, it trims the pedal where it is), the triggers the collective. Keys A / D push the pedals while pressed (both: trim). Collective changes need pedal. No heading hold, coach, predictor or rotor map.',custom:'Changed by hand; pick a profile to start from one again.'};
 /* (2.14) Weather presets for the wind block (the direction stays) */
 const WEATHER={calm:{spd:0,turb:0,gust:0},breeze:{spd:8,turb:0.5,gust:3},gusty:{spd:14,turb:1.0,gust:8},strong:{spd:22,turb:1.75,gust:12}};
 function coachMode(){return !COACH.on?'off':COACH.voice?'voice':'cues';}
@@ -344,8 +344,9 @@ const PAD_FN=[['lat','Cyclic lateral','to the right'],['lon','Cyclic fore/aft','
    setup, a code to copy the mapping out and to paste it back. It pauses the simulation and keeps the buttons' actions off while open.
    Opened from Menu › Controls (Controller mapping…) or with #controller after the file's name. */
 const PC={open:false,busy:null,built:false,msg:'',fromMenu:false,lastT:0,th:{},trigDigital:false};
-const PC_AX=[['lat','ax','Cyclic left / right','move it to the RIGHT'],['lon','ax','Cyclic forward / back','push it FORWARD (away from you)'],['col','ax','Collective','push it UP (away from you)'],
-  ['pedL','tr','Left pedal','squeeze it fully'],['pedR','tr','Right pedal','squeeze it fully'],['ped','ax','Pedals on one axis (optional)','move it to the RIGHT'],['lookX','ax','Look around: left / right','move it to the RIGHT'],['lookY','ax','Look around: up / down','push it UP (away from you)']];
+const PC_AX=[['lat','ax','Cyclic left / right','move it to the RIGHT'],['lon','ax','Cyclic forward / back','push it FORWARD (away from you)'],['col','ax','Collective on an axis','push it UP (away from you)'],
+  ['colU','tr','Collective up (trigger or button)','squeeze it fully'],['colD','tr','Collective down (trigger or button)','squeeze it fully'],
+  ['ped','ax','Pedals on one axis','move it to the RIGHT'],['pedL','tr','Left pedal (trigger, optional)','squeeze it fully'],['pedR','tr','Right pedal (trigger, optional)','squeeze it fully'],['lookX','ax','Look around: left / right','move it to the RIGHT'],['lookY','ax','Look around: up / down','push it UP (away from you)']];
 function pcEl(id){return document.getElementById(id);}
 function pcMapOf(key){const [k,f]=key.split(':');return k==='bt'?(PAD.map.btn||{})[f]:PAD.map[f];}
 function pcSrcKey(m){if(!m)return null;const g=padDev(m),d=g?g.index:m.d;if(m.b!==undefined)return 'b'+d+':'+m.b;if(m.dir)return 'h'+d+':'+m.a+(m.dir>0?'+':'-');return 'a'+d+':'+m.a;}
@@ -371,7 +372,7 @@ function pcBuild(){const map=pcEl('pcMap');map.replaceChildren();const rows=pcRo
   // the options that change what the aircraft gets
   const opt=pcEl('pcOpt');opt.replaceChildren();
   for(const [k,label,vals,names] of [['padCurve','Stick curve',['linear','mild','strong'],{linear:'linear',mild:'mild',strong:'strong'}],['padCyc','Cyclic response',['gentle','normal','sharp'],{gentle:'gentle',normal:'normal (default)',sharp:'sharp'}],['padColSpd','Collective speed',['slow','normal','fast'],null],
-    ['pedSet','Pedals in Realistic',['auto','stay','spring'],{auto:'by the device: buttons push while pressed (both: trim the pedals), analog triggers stay',stay:'stay where left (both triggers: back to the trim)',spring:'spring back (hold them)'}],['padPed','Pedals give',['rate','direct'],{rate:'a yaw rate, heading held (with attitude hold)',direct:'the pedal position'}],['padLook','Look button',['both','hold'],{both:'click on / off, or hold',hold:'while held'}]]){
+    ['pedSet','Pedals in Realistic',['auto','stay','spring'],{auto:'by the device: a thumb stick and buttons push from the datum, analog triggers stay',stay:'stay where left (both triggers: back to the trim)',spring:'spring back (hold them)'}],['padPed','Pedals give',['rate','direct'],{rate:'a yaw rate, heading held (with attitude hold)',direct:'the pedal position'}],['padLook','Look button',['both','hold'],{both:'click on / off, or hold',hold:'while held'}]]){
     const l=document.createElement('label');l.textContent=label+' ';const s=document.createElement('select');s.id='pcO_'+k;
     for(const v of vals){const o=document.createElement('option');o.value=v;o.textContent=names?names[v]:v;s.appendChild(o);}
     s.onchange=()=>{cfgSet(k,s.value);s.blur();};l.appendChild(s);opt.appendChild(l);}
@@ -422,7 +423,9 @@ function pcUpdate(force){const now=performance.now();if(!force&&now-PC.lastT<33)
       if(r.kind==='tr'){i.style.left='0';i.style.width=(v*100).toFixed(0)+'%';}else{const l=50+Math.min(0,v)*50;i.style.left=l+'%';i.style.width=(Math.abs(v)*50).toFixed(1)+'%';}}}
   // what the aircraft gets
   const G=pads.length?padSample():{lat:0,lon:0,ped:0,pedT:0,cv:null},o=padPedOut(G.ped,G.pedT),M=PAD.map;
-  let col='—';if(M.col&&G.cv!==null){if(M.col.mode==='position')col=`lever ${(clamp((G.cv+1)/2,0,1)*100).toFixed(0)} %`;else{const kk=cfg.padColSpd==='slow'?0.2:cfg.padColSpd==='fast'?0.6:0.36,r=Math.sign(G.cv)*G.cv*G.cv*kk*(G.cv<0?0.4:0.28)*100;col=Math.abs(r)<0.05?'held':`${r>0?'up':'down'} ${Math.abs(r).toFixed(1)} %/s`;}}
+  let col='—';if(G.colT){const an=padTrigAnalog(M.colU,M.colD);col=an?`${G.colT>0?'up':'down'} ${(G.colT*G.colT*(cfg.padColSpd==='slow'?0.2:cfg.padColSpd==='fast'?0.6:0.36)*(G.colT<0?0.4:0.28)*100).toFixed(1)} %/s`:`${G.colT>0?'up':'down'} (as W / S)`;}
+  else if((M.colU||M.colD)&&!M.col)col='held';
+  if(M.col&&G.cv!==null){if(M.col.mode==='position')col=`lever ${(clamp((G.cv+1)/2,0,1)*100).toFixed(0)} %`;else{const kk=cfg.padColSpd==='slow'?0.2:cfg.padColSpd==='fast'?0.6:0.36,r=Math.sign(G.cv)*G.cv*G.cv*kk*(G.cv<0?0.4:0.28)*100;col=Math.abs(r)<0.05?'held':`${r>0?'up':'down'} ${Math.abs(r).toFixed(1)} %/s`;}}
   const ped=o.rate!==undefined?(Math.abs(o.rate)<0.1?'heading held':`turning ${o.rate>0?'right':'left'} ${Math.abs(o.rate).toFixed(1)} °/s`):`pedal ${(o.pos*100).toFixed(0)} %`;
   const L=DEV.look,look=L.on&&L.pad?(L.padToggled?'on (clicked: click again to end)':'on while held'):(padBtnOn('glanceL')?'glance left':padBtnOn('glanceR')?'glance right':'off');
   const f2=v=>(v>=0?'+':'−')+Math.abs(v).toFixed(2);
@@ -454,6 +457,7 @@ function pcDraw(G,o){const cv=pcEl('pcCv');if(!cv)return;const x=cv.getContext('
   // collective (its rate as an arrow, or the lever)
   const kx=400,top=cy-R,h=2*R,M=PAD.map;x.strokeStyle=grid;x.strokeRect(kx-18,top,36,h);x.fillStyle=mute;x.fillText('COLL',kx,top-10);
   if(M.col&&G.cv!==null){x.fillStyle=amb;if(M.col.mode==='position'){const v=clamp((G.cv+1)/2,0,1);x.fillRect(kx-15,top+h-h*v,30,h*v);}else{const v=G.cv;x.fillRect(kx-15,cy-Math.max(0,v)*R,30,Math.abs(v)*R);}}
+  if(G.colT){x.fillStyle=amb;const v=clamp(G.colT,-1,1);x.fillRect(kx-15,cy-Math.max(0,v)*R,30,Math.abs(v)*R);}   // (2.27.0) the triggers' collective
   // pedals
   const py=cy+R-6,pw=270,px=600;x.strokeStyle=grid;x.strokeRect(px-pw/2,py-16,pw,32);x.beginPath();x.moveTo(px,py-22);x.lineTo(px,py+22);x.stroke();x.fillStyle=mute;x.fillText('PEDALS',px,py-30);
   const pv=o.rate!==undefined?o.rate/(cfg.pedRate||25):o.pos;x.fillStyle=ok;x.fillRect(px+Math.min(0,pv)*pw/2,py-13,Math.abs(pv)*pw/2,26);
@@ -493,7 +497,7 @@ function padPanelUpdate(){
     :!pads.length?('No device found. Connect it (cable or dongle) and press any button once.')
     :PAD.wiz?(`Step ${PAD.wiz.i+1} of ${PAD.wiz.steps.length}: ${PAD.wiz.pending?'let go, then: ':''}${PAD.wiz.steps[PAD.wiz.i][2]} …`)
     :PAD.learn?(`Now move the ${PAD_FN.find(x=>x[0]===PAD.learn.f)[1].toLowerCase()} firmly ${PAD_FN.find(x=>x[0]===PAD.learn.f)[2]} …`)
-    :PAD.learnT?(`Now squeeze the trigger for the ${PAD.learnT.f==='pedR'?'right':'left'} pedal …`)
+    :PAD.learnT?(`Now squeeze the trigger for ${({pedR:'the right pedal',pedL:'the left pedal',colU:'collective up',colD:'collective down'})[PAD.learnT.f]||PAD.learnT.f} …`)
     :PAD.learnB?(`Now press the button for “${PAD_BTN.find(x=>x[0]===PAD.learnB.f)[1]}” …`)
     :pads.map(p=>`${p.index}: ${p.id.slice(0,38)} (${p.mapping||'raw'})`).join(' · ');
   const cv=el('padCanvas');if(cv)cv.style.display=pads.length?'block':'none';if(cv&&pads.length){const x=cv.getContext('2d');x.fillStyle='#0f1722';x.fillRect(0,0,cv.width,cv.height);x.font='10px Arial Narrow,sans-serif';let y=4;
@@ -508,7 +512,7 @@ function padPanelUpdate(){
   for(const f of ['pedR','pedL']){const m=PAD.map[f],t=el('padMap_'+f);if(t)t.textContent=!m?'–':m.b!==undefined?`dev ${m.d} · button ${m.b} (analogue)`:`dev ${m.d} · axis ${m.a}`+(m.rest<-0.5?' (rests at -1)':'');
     const b=el('padLearn_'+f);if(b)b.textContent=PAD.learnT&&PAD.learnT.f===f?'…':'Learn';}
   {const wb=el('padWiz');if(wb)wb.textContent=PAD.wiz?'Stop setting up':'Set up step by step';const lv=el('padLive');
-   if(lv){const M=PAD.map,f2=v=>(v>=0?'+':'')+v.toFixed(2),la=padAxis(M.lat,true)||0,lo=padAxis(M.lon,true)||0,co=padAxis(M.col,!M.col||M.col.mode!=='position')||0,pe=clamp((padAxis(M.ped,true)||0)+padTrig(M.pedR)-padTrig(M.pedL),-1,1);
+   if(lv){const M=PAD.map,f2=v=>(v>=0?'+':'')+v.toFixed(2),la=padAxis(M.lat,true)||0,lo=padAxis(M.lon,true)||0,co=(padAxis(M.col,!M.col||M.col.mode!=='position')||0)+((M.colU||M.colD)?padTrig(M.colU)-padTrig(M.colD):0),pe=clamp((padAxis(M.ped,true)||0)+padTrig(M.pedR)-padTrig(M.pedL),-1,1);
      lv.textContent=pads.length?`stick ${f2(la)} ${f2(lo)} · coll ${f2(co)} · ped ${f2(pe)}`:'';}}   // what the aircraft gets (before the curve)
   for(const [f] of PAD_BTN){const m=PAD.map.btn&&PAD.map.btn[f],t=el('padBtn_'+f);if(t)t.textContent=m?(m.b!==undefined?`dev ${m.d} · button ${m.b}`:`dev ${m.d} · axis ${m.a} ${m.dir>0?'+':'−'}`)+(PAD.bst&&PAD.bst[f]?' ●':''):'–';
     const b=el('padBtnLearn_'+f);if(b)b.textContent=PAD.learnB&&PAD.learnB.f===f?'…':'Learn';}

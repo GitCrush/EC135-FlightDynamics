@@ -18,9 +18,12 @@ function check(name,val,lo,hi,unit=''){const ok=val>=lo&&val<=hi;if(!ok)errors++
 const R2D=180/Math.PI,cl=(v,a)=>Math.max(-a,Math.min(a,v)),sat=v=>Math.max(-1,Math.min(1,v));
 function rng(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296;};}
 function newPad(){return {index:0,id:'Xbox (STANDARD GAMEPAD)',mapping:'standard',connected:true,timestamp:0,axes:[0,0,0,0],buttons:Array.from({length:17},()=>({value:0,pressed:false}))};}
-function realistic(kind,wind){const F=loadFull();F.WIND.spd=wind?wind.spd:0;F.WIND.dir=wind?wind.dir:0;F.WIND.turb=0;F.WIND.gust=0;F.cfg.mass=2500;
+/* (2.27.0) the gamepad's layout before 2.27: the triggers the pedals, the left stick up and down the collective (the regressions
+   R1–R29 were written for it; it can still be set on the mapping screen) */
+function trigPedals(F){Object.assign(F.PAD.map,{pedL:{d:0,b:6},pedR:{d:0,b:7},colU:null,colD:null,ped:null,col:{d:0,a:1,inv:true,mode:'rate'}});}
+function realistic(kind,wind,layout){const F=loadFull();F.WIND.spd=wind?wind.spd:0;F.WIND.dir=wind?wind.dir:0;F.WIND.turb=0;F.WIND.gust=0;F.cfg.mass=2500;
   Object.assign(F.cfg,{sas:true,attHold:true,hdgHold:true,hoverAssist:false,mouse:false,kbdCol:'metered',kbdPed:'heading',pedRate:25});F.uiReset(kind);
-  Object.assign(F.cfg,{attHold:false,hdgHold:false,cycLaw:'auto',predict:false});F.padPreset('gamepad');const pad=newPad();F.pads[0]=pad;return [F,pad];}
+  Object.assign(F.cfg,{attHold:false,hdgHold:false,cycLaw:'auto',predict:false});F.padPreset('gamepad');if(layout!=='new')trigPedals(F);const pad=newPad();F.pads[0]=pad;return [F,pad];}
 function frame(F){F.inputStep(F.DT);F.afcsStep(F.DT);F.step(F.DT);}
 
 /* ---------- (2.26.0) sweeps over speed: steps between neighbouring speeds a single flight does not cross ----------
@@ -116,7 +119,7 @@ console.log('■ R6 Assisted levels: slowing through 35 kt in a turn, the yaw la
  check('the forward-flight law handed over',sw===null?0:1,1,1);check('largest pedal change in one frame',step,0,0.03);}
 console.log('■ R7 Assisted levels: at speed a part pedal is a part of the sideslip (2.22.1: any pedal 8°)');
 {const slip=k=>{const F=loadFull();F.WIND.spd=0;F.WIND.turb=0;F.cfg.mass=2500;Object.assign(F.cfg,{sas:true,attHold:true,hdgHold:true,hoverAssist:false,mouse:false,kbdPed:'heading'});F.uiReset('cruise');
-   F.padPreset('gamepad');const pad=newPad();F.pads[0]=pad;frame(F);const b0=Math.atan2(F.S.vb[1],F.S.vb[0]);for(let i=0;i<Math.round(6/F.DT);i++){pad.buttons[7].value=k;frame(F);}return (Math.atan2(F.S.vb[1],F.S.vb[0])-b0)*R2D;};
+   F.padPreset('gamepad');trigPedals(F);const pad=newPad();F.pads[0]=pad;frame(F);const b0=Math.atan2(F.S.vb[1],F.S.vb[0]);for(let i=0;i<Math.round(6/F.DT);i++){pad.buttons[7].value=k;frame(F);}return (Math.atan2(F.S.vb[1],F.S.vb[0])-b0)*R2D;};
  const a=slip(0.45),b=slip(1);check('change of sideslip in 6 s, trigger at 45 % / fully',a/b,0.1,0.6);}
 console.log('■ R8 Realistic: the SAS damper has limited authority');
 {const [F]=realistic('high');frame(F);F.S.om[1]=1.5;F.inputStep(F.DT);check('damper share of the cyclic at 86 °/s of pitch',F.IN.lon-F.TRIM.lon-F.IN.raw.lon*(F.IN.raw.dK||1),0.149,0.151);}
@@ -153,6 +156,22 @@ console.log('■ R29 (2.26.2) Realistic, buttons (digital triggers, keys): the p
  const [G,pd]=realistic('hover');let r0=null,rm=0;for(let i=0;i<360;i++)frame(G);r0=G.S.om[2];pd.buttons[6].value=1;for(let i=0;i<Math.round(0.2/G.DT);i++){frame(G);rm=Math.max(rm,Math.abs(G.S.om[2]-r0));}
  pd.buttons[6].value=0;for(let i=0;i<Math.round(3/G.DT);i++){frame(G);rm=Math.max(rm,Math.abs(G.S.om[2]-r0));}
  check('the hover, a tap of 0.2 s: the largest yaw rate (°/s)',rm*R2D,2,10);check('… 3 s later the yaw has stopped by itself (°/s)',Math.abs(G.S.om[2]-r0)*R2D,0,1);}
+console.log('■ R30 (2.27.0) The gamepad: the pedals on the left stick across, the collective on the triggers, the left stick\'s press trims the pedals');
+{const [F,pad]=realistic('hover',null,'new');const run=(T,fn)=>{for(let i=0;i<Math.round(T/F.DT);i++){fn&&fn();F.padButtonsStep(F.DT);frame(F);}};run(0.5);const d0=F.TRIM.ped,M=F.PAD.map;
+ check('the template: pedals on axis 0, collective up on ZR / RT (7), down on ZL / LT (6), pedal trim on L3 (10), trim on R3 (11)',M.ped&&M.ped.a===0&&M.colU.b===7&&M.colD.b===6&&M.btn.pedTrim.b===10&&M.btn.trim.b===11&&!M.col&&!M.pedL?1:0,1,1);
+ run(0.4,()=>{pad.axes[0]=-1;});check('left stick fully left: the left pedal on its stop',F.SAS.stkPed,-1.01,-0.999);
+ run(0.4,()=>{pad.axes[0]=-0.5;});check('half left: the push from the datum (the curve 1.25)',d0-F.SAS.stkPed,0.35,0.5);
+ run(0.4,()=>{pad.axes[0]=0;});check('let go: back at the datum',Math.abs(F.SAS.stkPed-d0),0,0.005);
+ run(0.4,()=>{pad.axes[0]=-0.4;});const p=F.SAS.stkPed,c0=F.TRIM.lon;run(0.1,()=>{pad.buttons[10].value=1;pad.buttons[10].pressed=true;});pad.buttons[10].value=0;pad.buttons[10].pressed=false;run(0.3);
+ check('held, the left stick pressed: the datum took the pedal',Math.abs(F.TRIM.ped-p),0,0.003);check('… the cyclic\'s datum untouched',Math.abs(F.TRIM.lon-c0),0,1e-9);
+ run(0.6,()=>{pad.axes[0]=-0.4*Math.max(0,1-F.S.t);});run(0.5,()=>{pad.axes[0]=0;});check('… the stick back to the centre: the pedal stays',Math.abs(F.SAS.stkPed-p),0,0.004);
+ const runK=(T,on)=>{const G=realistic('hover',null,'new');const [H,pd]=G;let c0=null;for(let i=0;i<180;i++)frame(H);c0=H.DEV.kbd.col;for(let i=0;i<Math.round(T/H.DT);i++){on(H,pd);frame(H);}return H.DEV.kbd.col-c0;};
+ const up1=runK(1,(H,pd)=>{pd.buttons[7].value=1;}),w1=runK(1,H=>{H.DEV.keys.KeyW=true;});
+ check('ZR (digital) held a second: the collective up as W does (difference)',Math.abs(up1-w1),0,0.001);check('… by (of the lever)',up1,0.02,0.05);
+ const tap=runK(0.1,(H,pd)=>{pd.buttons[7].value=1;});check('a tap of 0.1 s: a quarter of a percent',tap,0.001,0.004);
+ const dn=runK(1,(H,pd)=>{pd.buttons[6].value=1;});check('ZL held a second: down',dn,-0.05,-0.005);
+ const an=runK(1,(H,pd)=>{H.PAD.trigAn={0:true};pd.buttons[7].value=0.5;});check('an analog trigger half squeezed a second: up, by the squeeze (squared, 10 %/s full)',an,0.015,0.035);
+ const ly=runK(1,(H,pd)=>{pd.axes[1]=-1;});check('the left stick up: nothing (the collective is on the triggers)',Math.abs(ly),0,1e-9);}
 console.log('■ R28 (2.26.1) the droop stop holds the slow rotor\'s blades and does not catch them in flight');
 {const F=loadFull();F.WIND.spd=0;F.WIND.turb=0;F.uiReset('high');for(let i=0;i<360;i++)F.step(F.DT);
  const st=F.S.rot;st.beta[0]=-0.06;st.betad[0]=-8;const T=[];for(let i=0;i<40;i++){F.step(F.DT);T.push(st.T);}
@@ -186,7 +205,7 @@ for(const [seed,mode,device,dur,what] of [
 console.log('■ R27– (2.26.1) and those since, flown by the present robot pilot');
 for(const [seed,mode,device,dur,what] of [
   [547629,'assisted-nohdg','pad',60,'V/S lets go of the collective at 100 kt with HDG on: the pedal\'s torque anticipation comes in from where it was (was 0.042 in one frame)']]){
-  const r=fly({seed,mode,device,dur});const bad=Object.entries(r.finds).filter(([k])=>!k.startsWith('crash'));
+  const r=fly({seed,mode,device,dur,layout:'trig'});const bad=Object.entries(r.finds).filter(([k])=>!k.startsWith('crash'));
   check(`seed ${seed} ${mode}/${device}: ${what}`,bad.length,0,0);if(bad.length)for(const [k,v] of bad)console.log(`       ${k}: ${v.ex[0]}`);}
 
 }
