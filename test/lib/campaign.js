@@ -49,7 +49,7 @@ function fly(opt){
   if(start==='ground'){for(let i=0;i<Math.round(8/DT);i++){F.DEV.kbd.col=Math.max(0.05,F.DEV.kbd.col-0.3*DT);F.inputStep(DT);F.afcsStep(DT);F.step(DT);if(F.S.onGround&&F.S.vs>-0.1&&i*DT>4)break;}}
   Object.assign(F.cfg,cfgM);
   const pad=newPad();
-  if(device==='pad'){F.padPreset('gamepad');F.pads[0]=pad;}
+  if(device==='pad'){F.padPreset('gamepad');F.pads[0]=pad;const M=F.PAD.map;F.PAD.trigAn={};for(const m of [M.pedL,M.pedR])if(m)F.PAD.trigAn[m.d]=true;}   // (2.26.2) the robot's triggers are analog
   if(device==='stick'){F.padPreset('joystick');F.DEV.padMap='joystick';F.pads[0]=pad;pad.axes[3]=1-2*F.DEV.kbd.col;}
   if(device==='mouse'){F.DEV.mouse.armed=true;F.DEV.cycDev='mouse';}
   const keys=F.DEV.keys;
@@ -142,7 +142,9 @@ function fly(opt){
     if(t-afcsAt<DT*1.5)ev=true;
     /* devices */
     for(const k of ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyS','KeyA','KeyD'])keys[k]=false;
-    const stay=(mode==='realistic'||mode==='no-sas')&&F.cfg.pedSet!=='spring'&&(device==='pad'||device==='keys'||device==='mouse');
+    /* (2.26.2) with 'auto' only the analog triggers stay; the keys (and the mouse device's keys) push while pressed */
+    const stay=(mode==='realistic'||mode==='no-sas')&&(F.cfg.pedSet==='stay'?(device==='pad'||device==='keys'||device==='mouse'):F.cfg.pedSet==='auto'&&device==='pad');
+    const press=!v1&&(mode==='realistic'||mode==='no-sas')&&!stay&&(device==='keys'||device==='mouse');
     let pv=ped,centre=false;
     if(stay){centre=I.kind==='center';const e=ped*0.6-(F.DEV.pedSet||0);pv=centre?0:sat(4*e);if(Math.abs(e)<0.01)pv=0;}
     if(device==='pad'){pad.axes[3]=-lon;pad.axes[2]=lat;pad.axes[1]=-colRate;pad.buttons[6].value=centre?0.8:pv<0?-pv:0;pad.buttons[7].value=centre?0.8:pv>0?pv:0;}
@@ -152,7 +154,9 @@ function fly(opt){
       if(device==='mouse'){F.DEV.mouse.vy=-lon;F.DEV.mouse.vx=lat;}
       else{if(lon>kb.lon+hy)keys.ArrowUp=true;else if(lon<kb.lon-hy)keys.ArrowDown=true;if(lat>kb.lat+hy)keys.ArrowRight=true;else if(lat<kb.lat-hy)keys.ArrowLeft=true;}
       if(colRate>0.25)keys.KeyW=true;else if(colRate<-0.25)keys.KeyS=true;
-      if(centre){keys.KeyA=true;keys.KeyD=true;}else if(stay){if(pv>0.2)keys.KeyD=true;else if(pv<-0.2)keys.KeyA=true;}else if(ped>0.3)keys.KeyD=true;else if(ped<-0.3)keys.KeyA=true;}
+      if(centre){keys.KeyA=true;keys.KeyD=true;}else if(stay){if(pv>0.2)keys.KeyD=true;else if(pv<-0.2)keys.KeyA=true;}
+      else if(press){const d=F.DEV.pedDig||0;if(ped>0.1&&d<ped)keys.KeyD=true;else if(ped<-0.1&&d>ped)keys.KeyA=true;}   // holds the key until the pedal is as far as he wants it
+      else if(ped>0.3)keys.KeyD=true;else if(ped<-0.3)keys.KeyA=true;}
     const T0={lon:F.TRIM.lon,lat:F.TRIM.lat,ped:F.TRIM.ped};
     F.inputStep(DT);F.tutorStep(DT);F.afcsStep(DT);
     const raw=F.IN.raw,dK=raw.dK||1,[p,q,r]=s.om;

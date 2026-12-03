@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.26.2 — 2026-12-03 · Buttons are not pedals
+
+- **Realistic, pedals by buttons (reported):** with digital triggers (all or nothing, as the Switch Pro controller's ZL and
+  ZR) the pedals that stay (2.25.0) moved at the full rate, the whole travel in half a second, and every correction went
+  over to the other side: the yaw answered the integral of the button and could not be flown. A button now pushes the
+  pedal over from the datum while it is pressed and lets it come back when released, as a foot: a tap about a tenth of the
+  travel (in the hover 2 to 6 °/s of yaw, which dies away by itself), a second 0.6, two seconds to the stop. The trim takes
+  the pedal where it is, the held button ignored until it is let go. Analog triggers and a thumb stick's axis keep the
+  pedal that stays. *Pedals in Realistic* has a new default, *auto* (by the device; an analog trigger shows itself by
+  passing through the middle of its travel); a setting saved as *stay*, the old default, becomes *auto* once. *Stay* by
+  choice moves the pedal slowly with buttons (0.15 of the travel a second, 0.6 when held). R29.
+
 ## 2.26.1 — 2026-12-02 · The test pilot repaired, and what he found then
 
 - **The campaign's own checks, repaired.** (And G3 now leaves out the buffet of a section separating inboard too, which

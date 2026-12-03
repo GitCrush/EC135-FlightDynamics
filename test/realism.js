@@ -103,7 +103,7 @@ console.log('■ R3 Realistic, springing pedals: trim with a trigger held takes 
  const held=F.SAS.stkPed,d0=F.TRIM.ped;F.trimKey();frame(F);check('datum = the held pedal',F.TRIM.ped-held,-1e-9,1e-9);check('… moved by the trigger',d0-F.TRIM.ped,0.05,1);
  check('trigger still squeezed: ignored',F.PAD.trimHoldP?1:0,1,1);pad.buttons[6].value=0;frame(F);frame(F);check('let go: counts again',F.PAD.trimHoldP?1:0,0,0);}
 console.log('■ R4 Realistic, springing pedals: a trigger squeezed fully reaches the pedal stop wherever the datum is (found by the campaign)');
-{const [F,pad]=realistic('high');F.cfg.pedSet='spring';for(let i=0;i<100;i++)frame(F);F.TRIM.ped=0.7;pad.buttons[6].value=1;frame(F);check('left trigger full, datum right: pedal',F.SAS.stkPed,-1,-0.999);
+{const [F,pad]=realistic('high');F.cfg.pedSet='spring';F.PAD.trigAn={0:true};for(let i=0;i<100;i++)frame(F);F.TRIM.ped=0.7;pad.buttons[6].value=1;frame(F);check('left trigger full, datum right: pedal',F.SAS.stkPed,-1,-0.999);
  pad.buttons[6].value=0;pad.buttons[7].value=1;F.TRIM.ped=-0.7;frame(F);check('right trigger full, datum left: pedal',F.SAS.stkPed,0.999,1);}
 console.log('■ R5 Fenestron at a fast yaw against its thrust: no chatter (found by the campaign: 22 Hz, 0 to 150 N)');
 {const [F,pad]=realistic('high');let rmax=0,jump=0,prev=null;
@@ -121,8 +121,8 @@ console.log('■ R7 Assisted levels: at speed a part pedal is a part of the side
 console.log('■ R8 Realistic: the SAS damper has limited authority');
 {const [F]=realistic('high');frame(F);F.S.om[1]=1.5;F.inputStep(F.DT);check('damper share of the cyclic at 86 °/s of pitch',F.IN.lon-F.TRIM.lon-F.IN.raw.lon*(F.IN.raw.dK||1),0.149,0.151);}
 sweep();longStab();
-console.log('■ R21 (2.25.0) Realistic: pedals that stay where they are left; both triggers bring them back to the datum; trim on the right stick\'s press');
-{const [F,pad]=realistic('high');for(let i=0;i<100;i++)frame(F);const d0=F.TRIM.ped,p0=F.SAS.stkPed;
+console.log('■ R21 (2.25.0) Realistic, analog triggers: pedals that stay where they are left; both triggers bring them back to the datum; trim on the right stick\'s press');
+{const [F,pad]=realistic('high');F.PAD.trigAn={0:true};for(let i=0;i<100;i++)frame(F);const d0=F.TRIM.ped,p0=F.SAS.stkPed;
  for(let i=0;i<Math.round(0.5/F.DT);i++){pad.buttons[6].value=1;frame(F);}pad.buttons[6].value=0;const p1=F.SAS.stkPed;for(let i=0;i<Math.round(2/F.DT);i++)frame(F);
  check('left trigger fully for 0.5 s: the pedal at the left stop (1 travel a second)',p1,-1,-0.999);check('… let go: it stays (2 s later)',Math.abs(F.SAS.stkPed-p1),0,1e-9);
  for(let i=0;i<Math.round(1/F.DT);i++){pad.buttons[6].value=0.8;pad.buttons[7].value=0.8;frame(F);}pad.buttons[6].value=pad.buttons[7].value=0;frame(F);
@@ -130,6 +130,20 @@ console.log('■ R21 (2.25.0) Realistic: pedals that stay where they are left; b
  for(let i=0;i<Math.round(0.3/F.DT);i++){pad.buttons[7].value=0.6;frame(F);}pad.buttons[7].value=0;const p2=F.SAS.stkPed;F.trimKey();frame(F);
  check('trim: the datum takes the pedal, which stays',Math.abs(F.TRIM.ped-p2)+Math.abs(F.SAS.stkPed-p2),0,1e-6);
  check('the right stick\'s press trims (gamepad template)',F.PAD.map.btn.trim.b,11,11);}
+console.log('■ R29 (2.26.2) Realistic, buttons (digital triggers, keys): the pedal goes over while pressed, a tap a little, and comes back when let go');
+{const [F,pad]=realistic('hover');const run=(T,fn)=>{for(let i=0;i<Math.round(T/F.DT);i++){fn&&fn();frame(F);}};run(0.5);const d0=F.TRIM.ped;
+ check('the default is by the device (auto)',F.cfg.pedSet==='auto'?1:0,1,1);
+ let pk=0;pad.buttons[6].value=1;run(0.15);pad.buttons[6].value=0;run(0.5,()=>{pk=Math.min(pk,F.SAS.stkPed-d0);});
+ check('left trigger (0 or 1 only) tapped 0.15 s: the pedal goes over by (of the travel; 2.25.0 stay: 0.3 and it stayed)',-pk,0.08,0.18);
+ check('… and is back at the datum half a second later',Math.abs(F.SAS.stkPed-d0),0,0.005);
+ pad.buttons[6].value=1;run(1);check('held a second: 0.6 of the travel',d0-F.SAS.stkPed,0.5,0.65);
+ run(1);check('held two: at the stop',F.SAS.stkPed,-1.01,-0.999);pad.buttons[6].value=0;run(0.5);check('let go: back at the datum',Math.abs(F.SAS.stkPed-d0),0,0.005);
+ pad.buttons[7].value=1;run(0.6);const p=F.SAS.stkPed;F.trimKey();frame(F);run(0.3);pad.buttons[7].value=0;run(1);
+ check('trim while held, then let go: the datum took the pedal, which stays there',Math.abs(F.TRIM.ped-p)+Math.abs(F.SAS.stkPed-p),0,0.002);
+ const d1=F.TRIM.ped;let mx=0;F.DEV.keys.KeyA=true;run(0.5);F.DEV.keys.KeyA=false;run(0.6,()=>{});check('A for 0.5 s and let go: back at the datum',Math.abs(F.SAS.stkPed-d1),0,0.005);
+ const [G,pd]=realistic('hover');let r0=null,rm=0;for(let i=0;i<360;i++)frame(G);r0=G.S.om[2];pd.buttons[6].value=1;for(let i=0;i<Math.round(0.2/G.DT);i++){frame(G);rm=Math.max(rm,Math.abs(G.S.om[2]-r0));}
+ pd.buttons[6].value=0;for(let i=0;i<Math.round(3/G.DT);i++){frame(G);rm=Math.max(rm,Math.abs(G.S.om[2]-r0));}
+ check('the hover, a tap of 0.2 s: the largest yaw rate (°/s)',rm*R2D,2,10);check('… 3 s later the yaw has stopped by itself (°/s)',Math.abs(G.S.om[2]-r0)*R2D,0,1);}
 console.log('■ R28 (2.26.1) the droop stop holds the slow rotor\'s blades and does not catch them in flight');
 {const F=loadFull();F.WIND.spd=0;F.WIND.turb=0;F.uiReset('high');for(let i=0;i<360;i++)F.step(F.DT);
  const st=F.S.rot;st.beta[0]=-0.06;st.betad[0]=-8;const T=[];for(let i=0;i<40;i++){F.step(F.DT);T.push(st.T);}

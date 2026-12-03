@@ -77,7 +77,7 @@ const PROFILES={
   intermediate:{cfg:{sas:true,attHold:true,hdgHold:true,hoverAssist:false,cycLaw:'auto',predict:true,fpm:true,rotorDisc:true},coach:'off'},
   realistic:{cfg:{sas:true,attHold:false,hdgHold:false,hoverAssist:false,cycLaw:'auto',predict:false,fpm:false,rotorDisc:false},coach:'off'}};
 const PROFILE_NOTE={beginner:'Sets the aids, the coach and the displays (the wind is set under Weather & aircraft). Beginner: all aids on, the coach shows the corrections, the predicted path.',intermediate:'All aids on, no coach, the predicted path.',
-  realistic:'Rate damping only, as on the EC135\'s basic SAS: the stick is the cyclic, the pedals are the Fenestron (always the pedal position here). Hold the attitude you want, trim (T, the right stick\'s press), let go; beep trim for the cyclic\'s fine part. The pedals stay where you leave them (both triggers: back to the trim). Collective changes need pedal. No heading hold, coach, predictor or rotor map.',custom:'Changed by hand; pick a profile to start from one again.'};
+  realistic:'Rate damping only, as on the EC135\'s basic SAS: the stick is the cyclic, the pedals are the Fenestron (always the pedal position here). Hold the attitude you want, trim (T, the right stick\'s press), let go; beep trim for the cyclic\'s fine part. Buttons and digital triggers push the pedals while pressed (trim keeps them there), analog triggers leave them where they are. Collective changes need pedal. No heading hold, coach, predictor or rotor map.',custom:'Changed by hand; pick a profile to start from one again.'};
 /* (2.14) Weather presets for the wind block (the direction stays) */
 const WEATHER={calm:{spd:0,turb:0,gust:0},breeze:{spd:8,turb:0.5,gust:3},gusty:{spd:14,turb:1.0,gust:8},strong:{spd:22,turb:1.75,gust:12}};
 function coachMode(){return !COACH.on?'off':COACH.voice?'voice':'cues';}
@@ -102,7 +102,7 @@ function profileCheck(){   // a setting changed by hand: the profile and the wea
    their own), and read before the setup is built. */
 const PERSIST=['pedSet','mass','cgx','dT','sas','attHold','hdgHold','hoverAssist','cycLaw','kbdCol','kbdPed','pedRate','mouse','mouseButtons','mouseTravel','mouseCurve',
   'view','fov','fov3d','panel3d','cloud','tod','vis','frame','htYaw','htPitch','aprChin','hud','rotorDisc','fpm','predict','predictT','sound','volume','profile','weather'];
-function settingsSnap(){const Wn=windNow(),o={v:6,cfg:{},wind:{dir:WIND.dir,spd:Wn.spd,turb:Wn.turb,gust:Wn.gust},coach:UI.started?coachMode():UI.coachMode};for(const k of PERSIST)if(cfg[k]!==undefined)o.cfg[k]=cfg[k];return o;}
+function settingsSnap(){const Wn=windNow(),o={v:7,cfg:{},wind:{dir:WIND.dir,spd:Wn.spd,turb:Wn.turb,gust:Wn.gust},coach:UI.started?coachMode():UI.coachMode};for(const k of PERSIST)if(cfg[k]!==undefined)o.cfg[k]=cfg[k];return o;}
 function settingsSave(){if(TUTOR.on||PT.on||REPLAY.on)return;profileCheck();try{const j=JSON.stringify(settingsSnap());if(j!==UI.savedJ){localStorage.setItem('ec135fd.settings',j);UI.savedJ=j;}}catch(e){}}
 function settingsLoad(){let o=null;try{o=JSON.parse(localStorage.getItem('ec135fd.settings')||'null');}catch(e){}
   if(!o||!o.cfg){profileApply('beginner');UI.coachMode='cues';return false;}   // the first start: Beginner, every aid and the coach (the setup's Level takes them away)
@@ -111,6 +111,7 @@ function settingsLoad(){let o=null;try{o=JSON.parse(localStorage.getItem('ec135f
   if((o.v||1)<2)cfg.weather='calm';
   if((o.v||1)<4&&o.cfg.mouseCal)cfg.mouseTravel=1600;
   if((o.v||1)<5&&o.cfg.cycLaw==='rcah')cfg.cycLaw='auto';
+  if((o.v||1)<7&&o.cfg.pedSet==='stay')cfg.pedSet='auto';   // (2.26.2) 'stay' was the default (2.25.0): with digital triggers it could not be flown
   if((o.v||1)<6)cfg.aprChin=true;   // (2.17.2) off was the default from 2.13 for the frame rate; the windows are drawn in the view's pass now   // (2.16.8) the rate command was the default until now: 'auto' gives the mouse the attitude command with trim   // (2.16.5) a travel set by the pad fitting (2.14 to 2.16.4) goes back to the default
   UI.coachMode=['off','cues','voice'].includes(o.coach)?o.coach:'cues';UI.savedJ=JSON.stringify(o);return true;}
 function settingsReset(){try{localStorage.removeItem('ec135fd.settings');localStorage.removeItem('ec135fd.gfx');}catch(e){}location.reload();}
@@ -370,7 +371,7 @@ function pcBuild(){const map=pcEl('pcMap');map.replaceChildren();const rows=pcRo
   // the options that change what the aircraft gets
   const opt=pcEl('pcOpt');opt.replaceChildren();
   for(const [k,label,vals,names] of [['padCurve','Stick curve',['linear','mild','strong'],{linear:'linear',mild:'mild',strong:'strong'}],['padCyc','Cyclic response',['gentle','normal','sharp'],{gentle:'gentle',normal:'normal (default)',sharp:'sharp'}],['padColSpd','Collective speed',['slow','normal','fast'],null],
-    ['pedSet','Pedals in Realistic',['stay','spring'],{stay:'stay where left (both triggers: back to the trim)',spring:'spring back (hold them)'}],['padPed','Pedals give',['rate','direct'],{rate:'a yaw rate, heading held (with attitude hold)',direct:'the pedal position'}],['padLook','Look button',['both','hold'],{both:'click on / off, or hold',hold:'while held'}]]){
+    ['pedSet','Pedals in Realistic',['auto','stay','spring'],{auto:'by the device: buttons push while pressed, analog triggers stay',stay:'stay where left (both triggers: back to the trim)',spring:'spring back (hold them)'}],['padPed','Pedals give',['rate','direct'],{rate:'a yaw rate, heading held (with attitude hold)',direct:'the pedal position'}],['padLook','Look button',['both','hold'],{both:'click on / off, or hold',hold:'while held'}]]){
     const l=document.createElement('label');l.textContent=label+' ';const s=document.createElement('select');s.id='pcO_'+k;
     for(const v of vals){const o=document.createElement('option');o.value=v;o.textContent=names?names[v]:v;s.appendChild(o);}
     s.onchange=()=>{cfgSet(k,s.value);s.blur();};l.appendChild(s);opt.appendChild(l);}

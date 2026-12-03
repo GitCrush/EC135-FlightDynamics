@@ -4,7 +4,7 @@ const cfg={
   mass:2500, cgx:0.0, dT:0, qnh:1013,             // aircraft & atmosphere
   sas:true, attHold:true, hdgHold:true, hoverAssist:false, assistK:1, cycLaw:'auto',   // stability augmentation (training aids); assistK blends hover assist with the raw stick; cycLaw: above 45 kt rate command (2.13.1) or attitude command
   kbdCol:'metered', kbdPed:'heading', pedRate:25,            // keyboard pilot models; yaw rate per pedal key, °/s
-  mouse:true, mouseMode:'stick', mouseTravel:1600, mouseCurve:'linear', mouseButtons:'look', pedSet:'stay', padDead:0.06, padCurve:'mild', padCyc:'normal', padColSpd:'normal', padPed:'rate', padLook:'both',   // px of mouse movement for full stick (real stick: 80 mm lateral, 108 mm longitudinal per side)
+  mouse:true, mouseMode:'stick', mouseTravel:1600, mouseCurve:'linear', mouseButtons:'look', pedSet:'auto', padDead:0.06, padCurve:'mild', padCyc:'normal', padColSpd:'normal', padPed:'rate', padLook:'both',   // px of mouse movement for full stick (real stick: 80 mm lateral, 108 mm longitudinal per side)
   view:'cockpit', hud:true, rotorDisc:true, fpm:true, predict:true,predictT:'auto', sound:true,volume:70, cloud:0.4,tod:11,vis:12,apr:'off',
   engFail:'none',
   profile:'beginner', weather:'calm',   // (2.14) the setup's profile and weather preset ('custom' once a setting differs)

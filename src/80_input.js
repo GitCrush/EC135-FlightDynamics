@@ -32,7 +32,7 @@ function trimKey(){trimSet();if(typeof HUD!=='undefined')HUD.trimT=performance.n
   /* (2.22.1) A spring stick cannot stay where the trim put the cyclic: held deflected through the trim, it would add its deflection
      a second time, and let go, take it away again. As the force trim of the real cyclic holds the stick where it was: from the trim
      on the controller's cyclic is ignored (and its lag emptied) until the stick is back at its centre, then it flies from there. */
-  if(typeof PAD!=='undefined'){PAD.trimHold=true;PAD.cf={lat:0,lon:0};if(yawDirectLaw()&&cfg.pedSet==='spring')PAD.trimHoldP=true;}}
+  if(typeof PAD!=='undefined'){PAD.trimHold=true;PAD.cf={lat:0,lon:0};if(yawDirectLaw()&&(cfg.pedSet==='spring'||DEV.pedMode==='press'))PAD.trimHoldP=true;}}
 function lookStart(){if(DEV.look.on)return;DEV.look.on=true;
   if(!DEV.mouse.armed){const st=DEV.look.stage;if(st&&st.requestPointerLock){try{const r=st.requestPointerLock();if(r&&r.catch)r.catch(()=>{});}catch(e){}}DEV.look.ownLock=true;}}
 function lookStop(){if(!DEV.look.on)return;DEV.look.on=false;
@@ -180,7 +180,10 @@ function padPedOut(ped,pedT,direct){const st=Math.sign(ped)*Math.pow(Math.abs(pe
      sasApply's pedReach takes the last of the travel to the stop, wherever the datum is */
   if(direct)return Math.abs(pedT)>Math.abs(ped)?{pos:clamp(tr,-1,1),k:0.5}:{pos:clamp(ped,-1,1),k:1};
   return cfg.padPed==='direct'||padKind()==='stick'?{pos:clamp(ped+tr*0.5,-1,1)}:{rate:clamp(st+tr,-1,1)*(cfg.pedRate||25)};}
-function padTrig(m){const u=padSrc(m);return u<0.04?0:(u-0.04)/0.96;}   // a small dead band: a trigger at rest is not quite 0
+function padTrig(m){const u=padSrc(m);if(m&&u>0.1&&u<0.9)(PAD.trigAn||(PAD.trigAn={}))[m.d]=true;return u<0.04?0:(u-0.04)/0.96;}   // a small dead band: a trigger at rest is not quite 0
+/* (2.26.2) an analog trigger shows itself by passing through the middle of its travel; a digital one (the Switch Pro controller's ZL
+   and ZR, a button mapped to the pedals) is only ever 0 or 1 */
+function padTrigAnalog(){const M=PAD.map,a=PAD.trigAn||{};return !!((M.pedR&&a[M.pedR.d])||(M.pedL&&a[M.pedL.d]));}
 function padAxis(m,stick){
   if(!m)return null;const p=padDev(m);if(!p)return null;let v=p.axes[m.a];if(v===undefined||v===null)return null;
   if(m.inv)v=-v;
@@ -442,25 +445,52 @@ function inputStep(dt){
   raw.col=DEV.kbd.col;
   engSeqStep();   // (2.16) Shift+E's sequence, one step when the engines are ready
   // ---- pedals: an offset from the trim pedal; 'heading' = key is a yaw-rate demand, the SAS holds the heading when released
-  const pedKey=(k.KeyD?1:0)-(k.KeyA?1:0)+(cfg.mouseButtons==='pedals'&&DEV.mouse.armed?((DEV.mouse.r?1:0)-(DEV.mouse.l?1:0)):0);
+  let pedKey=(k.KeyD?1:0)-(k.KeyA?1:0)+(cfg.mouseButtons==='pedals'&&DEV.mouse.armed?((DEV.mouse.r?1:0)-(DEV.mouse.l?1:0)):0);
+  const pedBothKeys=!!(k.KeyA&&k.KeyD);
   raw.yawCmd=0;raw.pK=1;
   /* (2.23.0) Without the attitude hold (Realistic) the yaw law is direct: every pedal device gives a pedal position (the yaw-rate
      demand of the assisted levels does not exist there), and a spring pedal (stick, triggers) held through the trim is ignored
      until it is back at rest, as the cyclic (trimKey). */
   const pedDirect=yawDirectLaw();
-  if(PAD.trimHoldP){if(Math.abs(gPed)<0.05&&Math.abs(gPedT)<0.05&&gBoth<0.05)PAD.trimHoldP=false;else{gPed=0;gPedT=0;gBoth=0;}}
+  if(PAD.trimHoldP){if(Math.abs(gPed)<0.05&&Math.abs(gPedT)<0.05&&gBoth<0.05&&!pedKey&&!pedBothKeys)PAD.trimHoldP=false;else{gPed=0;gPedT=0;gBoth=0;pedKey=0;}}
   /* (2.25.0) Pedals that stay where they are left (Realistic, setup 'Pedals in Realistic', the default): a real pedal has no
      spring, the foot leaves it where the torque wants it. A spring device (triggers, a thumb stick's axis, the A/D keys) moves
      the pedal while it is pressed, the further the faster (a touch 0.1 of the travel a second, fully the whole travel in a
      second), and leaves it there; both triggers (or A and D) together bring it back to the datum. A joystick's twist stays a
      position, as rudder pedals are. Until 2.24.0 the triggers sprang back: the torque's pedal had to be held all the time. */
+  /* (2.26.2) Buttons are not pedals. A digital trigger or key is all or nothing: as a pedal that stays (2.25.0) it moved the pedal
+     at the full rate, the whole travel in half a second, and every correction overshot to the other side; the yaw then answered
+     the integral of the button, and could not be flown. What a button can give is a foot pushing while it is pressed: the pedal
+     goes over from the datum as long as the button is held, a tap a tenth of the travel, a second 0.6, then to the stop, and
+     comes back to the datum when it is let go. The datum is the trim's: the trim button takes the pedal where it is, and the
+     held button is ignored until it is let go (as the cyclic). 'auto' (the default) chooses by what the device is: buttons, keys
+     and digital triggers press, analog triggers and a thumb stick's axis set a pedal that stays. */
   raw.pAbs=false;
-  if(pedDirect&&cfg.pedSet!=='spring'&&!(padActive&&padKind()==='stick')){
+  const trigOn=padActive&&Math.abs(gPedT)>0,axOn=padActive&&Math.abs(gPed)>0,pedStick=padActive&&padKind()==='stick';
+  if(pedDirect&&!pedStick&&(trigOn||axOn||pedKey||pedBothKeys||gBoth>0.3)){
+    const dig=trigOn||gBoth>0.3?!padTrigAnalog():axOn?false:true;
+    const m=cfg.pedSet==='stay'?'stay':cfg.pedSet==='spring'?(dig?'press':'spring'):(dig?'press':'stay');
+    if(m!==DEV.pedMode){if(m==='press')DEV.pedDig=DEV.pedMode==='stay'?(DEV.pedSet||0):0;if(m==='stay')DEV.pedSet=DEV.pedMode==='press'?(DEV.pedDig||0):(DEV.pedSet||0);DEV.pedMode=m;}
+    DEV.pedDigital=dig;}
+  if(!pedDirect)DEV.pedMode=undefined;
+  const pm=pedDirect&&!pedStick?(DEV.pedMode||(cfg.pedSet==='spring'?'spring':cfg.pedSet==='stay'?'stay':'press')):null;
+  if(pm==='press'){
+    if(DEV.pedDig===undefined){DEV.pedDig=0;DEV.pedHT=0;DEV.pedSide=0;}
+    const both=gBoth>0.3||pedBothKeys,u=both?0:trigOn?gPedT:axOn?gPed:pedKey,sg=Math.abs(u)>0.3?Math.sign(u):0;
+    if(sg){if(sg!==DEV.pedSide){DEV.pedSide=sg;DEV.pedHT=0;}DEV.pedHT+=dt;}else{DEV.pedSide=0;DEV.pedHT=0;}
+    const tgt=sg?sg*Math.min(1,0.1+0.5*DEV.pedHT):0;
+    DEV.pedDig+=(tgt-DEV.pedDig)*Math.min(1,dt/0.08);   // a foot, not a switch: a twelfth of a second to follow
+    raw.ped=DEV.pedDig;raw.pK=1;}
+  else if(pm==='stay'){
     if(DEV.pedSet===undefined)DEV.pedSet=0;
-    const both=gBoth>0.3||(k.KeyA&&k.KeyD);
+    const both=gBoth>0.3||pedBothKeys;
     const u=both?0:padActive&&(Math.abs(gPedT)>0||Math.abs(gPed)>0)?(Math.abs(gPedT)>Math.abs(gPed)?gPedT:gPed):pedKey;
     if(both)DEV.pedSet=approach(DEV.pedSet,0,3*dt);
-    else if(u){const v=Math.sign(u)*(0.1+1.9*Math.pow(Math.abs(u),2));DEV.pedSet=clamp(DEV.pedSet+v*dt,-1-TRIM.ped,1-TRIM.ped);}
+    /* (2.26.2) a digital source set to stay (by choice): a beep, 0.15 of the travel a second, rising to 0.6 if held */
+    else if(u){if(DEV.pedDigital){DEV.pedHT=(DEV.pedHT||0)+dt;}else DEV.pedHT=0;
+      const v=DEV.pedDigital?Math.sign(u)*(0.15+0.45*Math.min(1,DEV.pedHT/1.5)):Math.sign(u)*(0.1+1.9*Math.pow(Math.abs(u),2));
+      DEV.pedSet=clamp(DEV.pedSet+v*dt,-1-TRIM.ped,1-TRIM.ped);}
+    else DEV.pedHT=0;
     raw.ped=DEV.pedSet;raw.pAbs=true;raw.pK=1;}
   else if(padActive&&(Math.abs(gPed)>0||Math.abs(gPedT)>0)){const o=padPedOut(gPed,gPedT,pedDirect);raw.pK=o.k||1;if(o.pos!==undefined)raw.ped=o.pos;else{raw.ped=0;raw.yawCmd=o.rate*DEG;}}   // (2.18.5) a spring stick: a yaw-rate demand, the heading held when let go (half way about 9°/s); 'direct': the pedal position. (2.18.6) the triggers added
   /* (2.18.4) The triggers spring back and travel a centimetre: as pedal positions (2.18.3) a light squeeze was a large pedal and

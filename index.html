@@ -339,7 +339,7 @@ body.viewmode #stage{cursor:grab}
         <div class="mhead"><b id="menuTitle">Fly</b><span class="pz" id="menuPz">Paused</span><button id="menuClose" title="Esc">Close <kbd>Esc</kbd></button></div>
         <div id="menuBody"></div>
       </div>
-      <span class="ver">EC135 Flight Dynamics 2.26.1</span>
+      <span class="ver">EC135 Flight Dynamics 2.26.2</span>
     </div>
   </div>
   <div id="padCfg" role="dialog" aria-label="Controller mapping">
@@ -475,7 +475,7 @@ const wrapPi=a=>{a=(a+Math.PI)%(2*Math.PI);if(a<0)a+=2*Math.PI;return a-Math.PI;
 /* Deterministic PRNG (mulberry32): the harness needs identical turbulence
    between runs. */
 function makeRng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
-const APP_VERSION='2.26.1';   // (2.12.6) set by build.py from package.json
+const APP_VERSION='2.26.2';   // (2.12.6) set by build.py from package.json
 
 /* ═══════════════ ATMOSPHERE, WIND, TERRAIN ═══════════════ */
 /* ISA with a temperature offset (hot-and-high is a helicopter's main
@@ -1551,7 +1551,7 @@ const cfg={
   mass:2500, cgx:0.0, dT:0, qnh:1013,             // aircraft & atmosphere
   sas:true, attHold:true, hdgHold:true, hoverAssist:false, assistK:1, cycLaw:'auto',   // stability augmentation (training aids); assistK blends hover assist with the raw stick; cycLaw: above 45 kt rate command (2.13.1) or attitude command
   kbdCol:'metered', kbdPed:'heading', pedRate:25,            // keyboard pilot models; yaw rate per pedal key, °/s
-  mouse:true, mouseMode:'stick', mouseTravel:1600, mouseCurve:'linear', mouseButtons:'look', pedSet:'stay', padDead:0.06, padCurve:'mild', padCyc:'normal', padColSpd:'normal', padPed:'rate', padLook:'both',   // px of mouse movement for full stick (real stick: 80 mm lateral, 108 mm longitudinal per side)
+  mouse:true, mouseMode:'stick', mouseTravel:1600, mouseCurve:'linear', mouseButtons:'look', pedSet:'auto', padDead:0.06, padCurve:'mild', padCyc:'normal', padColSpd:'normal', padPed:'rate', padLook:'both',   // px of mouse movement for full stick (real stick: 80 mm lateral, 108 mm longitudinal per side)
   view:'cockpit', hud:true, rotorDisc:true, fpm:true, predict:true,predictT:'auto', sound:true,volume:70, cloud:0.4,tod:11,vis:12,apr:'off',
   engFail:'none',
   profile:'beginner', weather:'calm',   // (2.14) the setup's profile and weather preset ('custom' once a setting differs)
@@ -1959,7 +1959,7 @@ function trimSet(){
      share in it: that share is added again from the next frame on, and in a pitch of 10 °/s was 6 % of cyclic in the trim */
   TRIM.th=SAS.mode==='att'&&SAS.thC!==undefined?SAS.thC:S.eul[1];TRIM.phi=SAS.mode==='att'&&SAS.phC!==undefined?SAS.phC-H.mix.roll*DEG*clamp(IN.raw.col-TRIM.col,-0.4,0.4):S.eul[0];TRIM.col=IN.raw.col;TRIM.qm=S.eng.Qmast;const dir=(SAS.mode==='damp'||SAS.mode==='raw')&&SAS.stkLon!==undefined;TRIM.lon=dir?clamp(SAS.stkLon,-1,1):SAS.outLon;TRIM.lat=dir?clamp(SAS.stkLat,-1,1):SAS.outLat;if(yawDirectLaw()&&SAS.stkPed!==undefined)TRIM.ped=clamp(SAS.stkPed,-1,1);   // (2.23.0) and the pedals' (direct yaw)
   SAS.refTh=TRIM.th;SAS.refPhi=TRIM.phi;SAS.thC=TRIM.th;SAS.phC=TRIM.phi;SAS.intL=SAS.outLon-0.85*S.om[1];SAS.intR=SAS.outLat+0.7*S.om[0];
-  if(typeof DEV!=='undefined'){DEV.kbd.lon=DEV.kbd.lat=0;DEV.mouse.vx=DEV.mouse.vy=0;if(yawDirectLaw()){DEV.kbd.ped=0;DEV.pedSet=0;}}   // (2.25.0) a pedal that stays: the datum takes it, the offset starts again from 0
+  if(typeof DEV!=='undefined'){DEV.kbd.lon=DEV.kbd.lat=0;DEV.mouse.vx=DEV.mouse.vy=0;if(yawDirectLaw()){DEV.kbd.ped=0;DEV.pedSet=0;DEV.pedDig=0;DEV.pedHT=0;}}   // (2.25.0) a pedal that stays: the datum takes it, the offset starts again from 0
 }
 /* Clear the trim (key Y): back to the hover trim, eased in by the reference rate limit. */
 function trimClear(){const h=TRIM.hover||{th:3.6*DEG,phi:4.2*DEG,lon:-0.385,lat:0.01};TRIM.th=h.th;TRIM.phi=h.phi;TRIM.lon=h.lon;TRIM.lat=h.lat;SAS.toTrim=!!SAS.rc;
@@ -2400,7 +2400,7 @@ const wrapPi=a=>{a=(a+Math.PI)%(2*Math.PI);if(a<0)a+=2*Math.PI;return a-Math.PI;
 /* Deterministic PRNG (mulberry32): the harness needs identical turbulence
    between runs. */
 function makeRng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
-const APP_VERSION='2.26.1';   // (2.12.6) set by build.py from package.json
+const APP_VERSION='2.26.2';   // (2.12.6) set by build.py from package.json
 
 /* ═══════════════ ATMOSPHERE, WIND, TERRAIN ═══════════════ */
 /* ISA with a temperature offset (hot-and-high is a helicopter's main
@@ -3476,7 +3476,7 @@ const cfg={
   mass:2500, cgx:0.0, dT:0, qnh:1013,             // aircraft & atmosphere
   sas:true, attHold:true, hdgHold:true, hoverAssist:false, assistK:1, cycLaw:'auto',   // stability augmentation (training aids); assistK blends hover assist with the raw stick; cycLaw: above 45 kt rate command (2.13.1) or attitude command
   kbdCol:'metered', kbdPed:'heading', pedRate:25,            // keyboard pilot models; yaw rate per pedal key, °/s
-  mouse:true, mouseMode:'stick', mouseTravel:1600, mouseCurve:'linear', mouseButtons:'look', pedSet:'stay', padDead:0.06, padCurve:'mild', padCyc:'normal', padColSpd:'normal', padPed:'rate', padLook:'both',   // px of mouse movement for full stick (real stick: 80 mm lateral, 108 mm longitudinal per side)
+  mouse:true, mouseMode:'stick', mouseTravel:1600, mouseCurve:'linear', mouseButtons:'look', pedSet:'auto', padDead:0.06, padCurve:'mild', padCyc:'normal', padColSpd:'normal', padPed:'rate', padLook:'both',   // px of mouse movement for full stick (real stick: 80 mm lateral, 108 mm longitudinal per side)
   view:'cockpit', hud:true, rotorDisc:true, fpm:true, predict:true,predictT:'auto', sound:true,volume:70, cloud:0.4,tod:11,vis:12,apr:'off',
   engFail:'none',
   profile:'beginner', weather:'calm',   // (2.14) the setup's profile and weather preset ('custom' once a setting differs)
@@ -3884,7 +3884,7 @@ function trimSet(){
      share in it: that share is added again from the next frame on, and in a pitch of 10 °/s was 6 % of cyclic in the trim */
   TRIM.th=SAS.mode==='att'&&SAS.thC!==undefined?SAS.thC:S.eul[1];TRIM.phi=SAS.mode==='att'&&SAS.phC!==undefined?SAS.phC-H.mix.roll*DEG*clamp(IN.raw.col-TRIM.col,-0.4,0.4):S.eul[0];TRIM.col=IN.raw.col;TRIM.qm=S.eng.Qmast;const dir=(SAS.mode==='damp'||SAS.mode==='raw')&&SAS.stkLon!==undefined;TRIM.lon=dir?clamp(SAS.stkLon,-1,1):SAS.outLon;TRIM.lat=dir?clamp(SAS.stkLat,-1,1):SAS.outLat;if(yawDirectLaw()&&SAS.stkPed!==undefined)TRIM.ped=clamp(SAS.stkPed,-1,1);   // (2.23.0) and the pedals' (direct yaw)
   SAS.refTh=TRIM.th;SAS.refPhi=TRIM.phi;SAS.thC=TRIM.th;SAS.phC=TRIM.phi;SAS.intL=SAS.outLon-0.85*S.om[1];SAS.intR=SAS.outLat+0.7*S.om[0];
-  if(typeof DEV!=='undefined'){DEV.kbd.lon=DEV.kbd.lat=0;DEV.mouse.vx=DEV.mouse.vy=0;if(yawDirectLaw()){DEV.kbd.ped=0;DEV.pedSet=0;}}   // (2.25.0) a pedal that stays: the datum takes it, the offset starts again from 0
+  if(typeof DEV!=='undefined'){DEV.kbd.lon=DEV.kbd.lat=0;DEV.mouse.vx=DEV.mouse.vy=0;if(yawDirectLaw()){DEV.kbd.ped=0;DEV.pedSet=0;DEV.pedDig=0;DEV.pedHT=0;}}   // (2.25.0) a pedal that stays: the datum takes it, the offset starts again from 0
 }
 /* Clear the trim (key Y): back to the hover trim, eased in by the reference rate limit. */
 function trimClear(){const h=TRIM.hover||{th:3.6*DEG,phi:4.2*DEG,lon:-0.385,lat:0.01};TRIM.th=h.th;TRIM.phi=h.phi;TRIM.lon=h.lon;TRIM.lat=h.lat;SAS.toTrim=!!SAS.rc;
@@ -4316,7 +4316,7 @@ function trimKey(){trimSet();if(typeof HUD!=='undefined')HUD.trimT=performance.n
   /* (2.22.1) A spring stick cannot stay where the trim put the cyclic: held deflected through the trim, it would add its deflection
      a second time, and let go, take it away again. As the force trim of the real cyclic holds the stick where it was: from the trim
      on the controller's cyclic is ignored (and its lag emptied) until the stick is back at its centre, then it flies from there. */
-  if(typeof PAD!=='undefined'){PAD.trimHold=true;PAD.cf={lat:0,lon:0};if(yawDirectLaw()&&cfg.pedSet==='spring')PAD.trimHoldP=true;}}
+  if(typeof PAD!=='undefined'){PAD.trimHold=true;PAD.cf={lat:0,lon:0};if(yawDirectLaw()&&(cfg.pedSet==='spring'||DEV.pedMode==='press'))PAD.trimHoldP=true;}}
 function lookStart(){if(DEV.look.on)return;DEV.look.on=true;
   if(!DEV.mouse.armed){const st=DEV.look.stage;if(st&&st.requestPointerLock){try{const r=st.requestPointerLock();if(r&&r.catch)r.catch(()=>{});}catch(e){}}DEV.look.ownLock=true;}}
 function lookStop(){if(!DEV.look.on)return;DEV.look.on=false;
@@ -4464,7 +4464,10 @@ function padPedOut(ped,pedT,direct){const st=Math.sign(ped)*Math.pow(Math.abs(pe
      sasApply's pedReach takes the last of the travel to the stop, wherever the datum is */
   if(direct)return Math.abs(pedT)>Math.abs(ped)?{pos:clamp(tr,-1,1),k:0.5}:{pos:clamp(ped,-1,1),k:1};
   return cfg.padPed==='direct'||padKind()==='stick'?{pos:clamp(ped+tr*0.5,-1,1)}:{rate:clamp(st+tr,-1,1)*(cfg.pedRate||25)};}
-function padTrig(m){const u=padSrc(m);return u<0.04?0:(u-0.04)/0.96;}   // a small dead band: a trigger at rest is not quite 0
+function padTrig(m){const u=padSrc(m);if(m&&u>0.1&&u<0.9)(PAD.trigAn||(PAD.trigAn={}))[m.d]=true;return u<0.04?0:(u-0.04)/0.96;}   // a small dead band: a trigger at rest is not quite 0
+/* (2.26.2) an analog trigger shows itself by passing through the middle of its travel; a digital one (the Switch Pro controller's ZL
+   and ZR, a button mapped to the pedals) is only ever 0 or 1 */
+function padTrigAnalog(){const M=PAD.map,a=PAD.trigAn||{};return !!((M.pedR&&a[M.pedR.d])||(M.pedL&&a[M.pedL.d]));}
 function padAxis(m,stick){
   if(!m)return null;const p=padDev(m);if(!p)return null;let v=p.axes[m.a];if(v===undefined||v===null)return null;
   if(m.inv)v=-v;
@@ -4726,25 +4729,52 @@ function inputStep(dt){
   raw.col=DEV.kbd.col;
   engSeqStep();   // (2.16) Shift+E's sequence, one step when the engines are ready
   // ---- pedals: an offset from the trim pedal; 'heading' = key is a yaw-rate demand, the SAS holds the heading when released
-  const pedKey=(k.KeyD?1:0)-(k.KeyA?1:0)+(cfg.mouseButtons==='pedals'&&DEV.mouse.armed?((DEV.mouse.r?1:0)-(DEV.mouse.l?1:0)):0);
+  let pedKey=(k.KeyD?1:0)-(k.KeyA?1:0)+(cfg.mouseButtons==='pedals'&&DEV.mouse.armed?((DEV.mouse.r?1:0)-(DEV.mouse.l?1:0)):0);
+  const pedBothKeys=!!(k.KeyA&&k.KeyD);
   raw.yawCmd=0;raw.pK=1;
   /* (2.23.0) Without the attitude hold (Realistic) the yaw law is direct: every pedal device gives a pedal position (the yaw-rate
      demand of the assisted levels does not exist there), and a spring pedal (stick, triggers) held through the trim is ignored
      until it is back at rest, as the cyclic (trimKey). */
   const pedDirect=yawDirectLaw();
-  if(PAD.trimHoldP){if(Math.abs(gPed)<0.05&&Math.abs(gPedT)<0.05&&gBoth<0.05)PAD.trimHoldP=false;else{gPed=0;gPedT=0;gBoth=0;}}
+  if(PAD.trimHoldP){if(Math.abs(gPed)<0.05&&Math.abs(gPedT)<0.05&&gBoth<0.05&&!pedKey&&!pedBothKeys)PAD.trimHoldP=false;else{gPed=0;gPedT=0;gBoth=0;pedKey=0;}}
   /* (2.25.0) Pedals that stay where they are left (Realistic, setup 'Pedals in Realistic', the default): a real pedal has no
      spring, the foot leaves it where the torque wants it. A spring device (triggers, a thumb stick's axis, the A/D keys) moves
      the pedal while it is pressed, the further the faster (a touch 0.1 of the travel a second, fully the whole travel in a
      second), and leaves it there; both triggers (or A and D) together bring it back to the datum. A joystick's twist stays a
      position, as rudder pedals are. Until 2.24.0 the triggers sprang back: the torque's pedal had to be held all the time. */
+  /* (2.26.2) Buttons are not pedals. A digital trigger or key is all or nothing: as a pedal that stays (2.25.0) it moved the pedal
+     at the full rate, the whole travel in half a second, and every correction overshot to the other side; the yaw then answered
+     the integral of the button, and could not be flown. What a button can give is a foot pushing while it is pressed: the pedal
+     goes over from the datum as long as the button is held, a tap a tenth of the travel, a second 0.6, then to the stop, and
+     comes back to the datum when it is let go. The datum is the trim's: the trim button takes the pedal where it is, and the
+     held button is ignored until it is let go (as the cyclic). 'auto' (the default) chooses by what the device is: buttons, keys
+     and digital triggers press, analog triggers and a thumb stick's axis set a pedal that stays. */
   raw.pAbs=false;
-  if(pedDirect&&cfg.pedSet!=='spring'&&!(padActive&&padKind()==='stick')){
+  const trigOn=padActive&&Math.abs(gPedT)>0,axOn=padActive&&Math.abs(gPed)>0,pedStick=padActive&&padKind()==='stick';
+  if(pedDirect&&!pedStick&&(trigOn||axOn||pedKey||pedBothKeys||gBoth>0.3)){
+    const dig=trigOn||gBoth>0.3?!padTrigAnalog():axOn?false:true;
+    const m=cfg.pedSet==='stay'?'stay':cfg.pedSet==='spring'?(dig?'press':'spring'):(dig?'press':'stay');
+    if(m!==DEV.pedMode){if(m==='press')DEV.pedDig=DEV.pedMode==='stay'?(DEV.pedSet||0):0;if(m==='stay')DEV.pedSet=DEV.pedMode==='press'?(DEV.pedDig||0):(DEV.pedSet||0);DEV.pedMode=m;}
+    DEV.pedDigital=dig;}
+  if(!pedDirect)DEV.pedMode=undefined;
+  const pm=pedDirect&&!pedStick?(DEV.pedMode||(cfg.pedSet==='spring'?'spring':cfg.pedSet==='stay'?'stay':'press')):null;
+  if(pm==='press'){
+    if(DEV.pedDig===undefined){DEV.pedDig=0;DEV.pedHT=0;DEV.pedSide=0;}
+    const both=gBoth>0.3||pedBothKeys,u=both?0:trigOn?gPedT:axOn?gPed:pedKey,sg=Math.abs(u)>0.3?Math.sign(u):0;
+    if(sg){if(sg!==DEV.pedSide){DEV.pedSide=sg;DEV.pedHT=0;}DEV.pedHT+=dt;}else{DEV.pedSide=0;DEV.pedHT=0;}
+    const tgt=sg?sg*Math.min(1,0.1+0.5*DEV.pedHT):0;
+    DEV.pedDig+=(tgt-DEV.pedDig)*Math.min(1,dt/0.08);   // a foot, not a switch: a twelfth of a second to follow
+    raw.ped=DEV.pedDig;raw.pK=1;}
+  else if(pm==='stay'){
     if(DEV.pedSet===undefined)DEV.pedSet=0;
-    const both=gBoth>0.3||(k.KeyA&&k.KeyD);
+    const both=gBoth>0.3||pedBothKeys;
     const u=both?0:padActive&&(Math.abs(gPedT)>0||Math.abs(gPed)>0)?(Math.abs(gPedT)>Math.abs(gPed)?gPedT:gPed):pedKey;
     if(both)DEV.pedSet=approach(DEV.pedSet,0,3*dt);
-    else if(u){const v=Math.sign(u)*(0.1+1.9*Math.pow(Math.abs(u),2));DEV.pedSet=clamp(DEV.pedSet+v*dt,-1-TRIM.ped,1-TRIM.ped);}
+    /* (2.26.2) a digital source set to stay (by choice): a beep, 0.15 of the travel a second, rising to 0.6 if held */
+    else if(u){if(DEV.pedDigital){DEV.pedHT=(DEV.pedHT||0)+dt;}else DEV.pedHT=0;
+      const v=DEV.pedDigital?Math.sign(u)*(0.15+0.45*Math.min(1,DEV.pedHT/1.5)):Math.sign(u)*(0.1+1.9*Math.pow(Math.abs(u),2));
+      DEV.pedSet=clamp(DEV.pedSet+v*dt,-1-TRIM.ped,1-TRIM.ped);}
+    else DEV.pedHT=0;
     raw.ped=DEV.pedSet;raw.pAbs=true;raw.pK=1;}
   else if(padActive&&(Math.abs(gPed)>0||Math.abs(gPedT)>0)){const o=padPedOut(gPed,gPedT,pedDirect);raw.pK=o.k||1;if(o.pos!==undefined)raw.ped=o.pos;else{raw.ped=0;raw.yawCmd=o.rate*DEG;}}   // (2.18.5) a spring stick: a yaw-rate demand, the heading held when let go (half way about 9°/s); 'direct': the pedal position. (2.18.6) the triggers added
   /* (2.18.4) The triggers spring back and travel a centimetre: as pedal positions (2.18.3) a light squeeze was a large pedal and
@@ -8235,7 +8265,7 @@ const PROFILES={
   intermediate:{cfg:{sas:true,attHold:true,hdgHold:true,hoverAssist:false,cycLaw:'auto',predict:true,fpm:true,rotorDisc:true},coach:'off'},
   realistic:{cfg:{sas:true,attHold:false,hdgHold:false,hoverAssist:false,cycLaw:'auto',predict:false,fpm:false,rotorDisc:false},coach:'off'}};
 const PROFILE_NOTE={beginner:'Sets the aids, the coach and the displays (the wind is set under Weather & aircraft). Beginner: all aids on, the coach shows the corrections, the predicted path.',intermediate:'All aids on, no coach, the predicted path.',
-  realistic:'Rate damping only, as on the EC135\'s basic SAS: the stick is the cyclic, the pedals are the Fenestron (always the pedal position here). Hold the attitude you want, trim (T, the right stick\'s press), let go; beep trim for the cyclic\'s fine part. The pedals stay where you leave them (both triggers: back to the trim). Collective changes need pedal. No heading hold, coach, predictor or rotor map.',custom:'Changed by hand; pick a profile to start from one again.'};
+  realistic:'Rate damping only, as on the EC135\'s basic SAS: the stick is the cyclic, the pedals are the Fenestron (always the pedal position here). Hold the attitude you want, trim (T, the right stick\'s press), let go; beep trim for the cyclic\'s fine part. Buttons and digital triggers push the pedals while pressed (trim keeps them there), analog triggers leave them where they are. Collective changes need pedal. No heading hold, coach, predictor or rotor map.',custom:'Changed by hand; pick a profile to start from one again.'};
 /* (2.14) Weather presets for the wind block (the direction stays) */
 const WEATHER={calm:{spd:0,turb:0,gust:0},breeze:{spd:8,turb:0.5,gust:3},gusty:{spd:14,turb:1.0,gust:8},strong:{spd:22,turb:1.75,gust:12}};
 function coachMode(){return !COACH.on?'off':COACH.voice?'voice':'cues';}
@@ -8260,7 +8290,7 @@ function profileCheck(){   // a setting changed by hand: the profile and the wea
    their own), and read before the setup is built. */
 const PERSIST=['pedSet','mass','cgx','dT','sas','attHold','hdgHold','hoverAssist','cycLaw','kbdCol','kbdPed','pedRate','mouse','mouseButtons','mouseTravel','mouseCurve',
   'view','fov','fov3d','panel3d','cloud','tod','vis','frame','htYaw','htPitch','aprChin','hud','rotorDisc','fpm','predict','predictT','sound','volume','profile','weather'];
-function settingsSnap(){const Wn=windNow(),o={v:6,cfg:{},wind:{dir:WIND.dir,spd:Wn.spd,turb:Wn.turb,gust:Wn.gust},coach:UI.started?coachMode():UI.coachMode};for(const k of PERSIST)if(cfg[k]!==undefined)o.cfg[k]=cfg[k];return o;}
+function settingsSnap(){const Wn=windNow(),o={v:7,cfg:{},wind:{dir:WIND.dir,spd:Wn.spd,turb:Wn.turb,gust:Wn.gust},coach:UI.started?coachMode():UI.coachMode};for(const k of PERSIST)if(cfg[k]!==undefined)o.cfg[k]=cfg[k];return o;}
 function settingsSave(){if(TUTOR.on||PT.on||REPLAY.on)return;profileCheck();try{const j=JSON.stringify(settingsSnap());if(j!==UI.savedJ){localStorage.setItem('ec135fd.settings',j);UI.savedJ=j;}}catch(e){}}
 function settingsLoad(){let o=null;try{o=JSON.parse(localStorage.getItem('ec135fd.settings')||'null');}catch(e){}
   if(!o||!o.cfg){profileApply('beginner');UI.coachMode='cues';return false;}   // the first start: Beginner, every aid and the coach (the setup's Level takes them away)
@@ -8269,6 +8299,7 @@ function settingsLoad(){let o=null;try{o=JSON.parse(localStorage.getItem('ec135f
   if((o.v||1)<2)cfg.weather='calm';
   if((o.v||1)<4&&o.cfg.mouseCal)cfg.mouseTravel=1600;
   if((o.v||1)<5&&o.cfg.cycLaw==='rcah')cfg.cycLaw='auto';
+  if((o.v||1)<7&&o.cfg.pedSet==='stay')cfg.pedSet='auto';   // (2.26.2) 'stay' was the default (2.25.0): with digital triggers it could not be flown
   if((o.v||1)<6)cfg.aprChin=true;   // (2.17.2) off was the default from 2.13 for the frame rate; the windows are drawn in the view's pass now   // (2.16.8) the rate command was the default until now: 'auto' gives the mouse the attitude command with trim   // (2.16.5) a travel set by the pad fitting (2.14 to 2.16.4) goes back to the default
   UI.coachMode=['off','cues','voice'].includes(o.coach)?o.coach:'cues';UI.savedJ=JSON.stringify(o);return true;}
 function settingsReset(){try{localStorage.removeItem('ec135fd.settings');localStorage.removeItem('ec135fd.gfx');}catch(e){}location.reload();}
@@ -8528,7 +8559,7 @@ function pcBuild(){const map=pcEl('pcMap');map.replaceChildren();const rows=pcRo
   // the options that change what the aircraft gets
   const opt=pcEl('pcOpt');opt.replaceChildren();
   for(const [k,label,vals,names] of [['padCurve','Stick curve',['linear','mild','strong'],{linear:'linear',mild:'mild',strong:'strong'}],['padCyc','Cyclic response',['gentle','normal','sharp'],{gentle:'gentle',normal:'normal (default)',sharp:'sharp'}],['padColSpd','Collective speed',['slow','normal','fast'],null],
-    ['pedSet','Pedals in Realistic',['stay','spring'],{stay:'stay where left (both triggers: back to the trim)',spring:'spring back (hold them)'}],['padPed','Pedals give',['rate','direct'],{rate:'a yaw rate, heading held (with attitude hold)',direct:'the pedal position'}],['padLook','Look button',['both','hold'],{both:'click on / off, or hold',hold:'while held'}]]){
+    ['pedSet','Pedals in Realistic',['auto','stay','spring'],{auto:'by the device: buttons push while pressed, analog triggers stay',stay:'stay where left (both triggers: back to the trim)',spring:'spring back (hold them)'}],['padPed','Pedals give',['rate','direct'],{rate:'a yaw rate, heading held (with attitude hold)',direct:'the pedal position'}],['padLook','Look button',['both','hold'],{both:'click on / off, or hold',hold:'while held'}]]){
     const l=document.createElement('label');l.textContent=label+' ';const s=document.createElement('select');s.id='pcO_'+k;
     for(const v of vals){const o=document.createElement('option');o.value=v;o.textContent=names?names[v]:v;s.appendChild(o);}
     s.onchange=()=>{cfgSet(k,s.value);s.blur();};l.appendChild(s);opt.appendChild(l);}
