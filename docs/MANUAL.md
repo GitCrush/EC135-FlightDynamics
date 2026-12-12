@@ -25,9 +25,11 @@ The settings stay in the browser. *Reset all settings* starts over.
 
 | Level | Aids | Coach | Displays |
 |---|---|---|---|
-| *Beginner* | all | cues | all |
+| *Beginner* | all | arrows | all |
 | *Intermediate* | all | off | all |
-| *Realistic* | rate damping only | off | no predicted path, flight path marker or rotor map |
+| *Realistic* | rate damping only | off | the EC135's cockpit: in the cockpit view the panel's instruments, of the HUD only the airspeed, the altitude and the vertical speed, the panel as the type's baseline has it (see below) |
+
+**Realistic's cockpit** is the EC135 P2+'s as the type's baseline defines it: of the HUD only the airspeed, the altitude (radar altitude below 250 ft) and the vertical speed, since the panel's instruments are small on a screen (the messages and the autopilot's modes stay too); in the middle the CPDS, the CAD (the engines' cautions in two columns, the system's between them, the fuel quantity) beside the VEMD (the FLI, and for each engine torque, N1 and TOT) under the warning unit (FIRE 1 / 2, ROTOR RPM, ENG 1 / 2 OUT, LOW FUEL); ahead of you the 3" flight instruments (airspeed, attitude, altitude, radar altitude, HSI, vertical speed); right of them the 2" triple tachometer (the long needle the rotor, 1 and 2 the engines' power turbines: green 97–104 %, red lines at 85 and 106 %) and the 2" clock. The two parts can be set apart under *Display*: *Cockpit: the instruments only* and *The panel as in the EC135*.
 
 Set it in the menu's *Aids* tab. The air is calm unless you choose a wind under *Weather & aircraft*.
 
@@ -52,8 +54,9 @@ Set it in the menu's *Aids* tab. The air is calm unless you choose a wind under 
 | `V` | autopilot demonstration |
 | `U` `I` `O` | autopilot ALT, HOV or IAS, HDG |
 | `J` | autopilot menu |
+| `M` (tap) | the hover point here (the cues show it) |
 | `M` (hold) | click to fly (wheel: height, right-click: clear) |
-| `K` | coach: off, cues, cues + voice |
+| `K` | coach: off, arrows, cues |
 | `F` | flight path marker |
 | `P` | predicted path |
 | `1` `2` `3` | cockpit, chase, tower view |
@@ -93,7 +96,8 @@ Real controls are analog, so a gamepad or joystick is the bigger step. The mappi
 - **Templates:** gamepad in the standard layout (Xbox, PlayStation, GameSir …) and the forms Firefox and Linux report it in; joystick (stick, twist grip as pedals, throttle as collective); empty.
 - **The gamepad template** (2.27.0): right stick cyclic, the left stick across the pedals, the triggers the collective (right up, left down; digital triggers as `W` / `S`: a tap a quarter of a percent, held faster, metered at the power limit), the right stick's press trims, the left stick's press trims the pedals, `LB` / `RB` glance, the D-pad beeps the trim, Start pauses, Back resets, Y the autopilot demonstration, X the hover assist, B the next view. The joystick template: the trigger trims, the thumb button looks around.
 - **Controller type:** *gamepad* (thumb sticks) or *joystick* (long travel: the curve as a power, mild 1.25, the pedals as positions). The collective stays linear on a lever.
-- **A thumb stick has a centimetre where a cyclic has a hand's travel.** The physics is the same; *Cyclic response* (gentle, normal, sharp) sets how much of the cyclic the thumb moves. Normal: a cubic curve (half the stick 27 %), a lag of 0.1 s (0.05 s without the attitude hold); in the hover full stick commands 18° of pitch and 26° of bank from the trim, followed at up to 20 and 30 °/s; in forward flight 24 °/s of pitch and 40 °/s of roll at the stop; without the attitude hold half the cyclic around the trim. A cross dead zone keeps a stick pushed straight forward from also rolling; it starts beyond a fifth of the other axis, so small corrections in both axes at once come through. *Sharp* gives the whole cyclic, as a joystick does.
+- **A thumb stick has a centimetre where a cyclic has a hand's travel.** The physics is the same; *Cyclic response* (gentle, normal, sharp) sets how much of the cyclic the thumb moves. Normal: a cubic curve (half the stick 20 %, a third 8 %: gentle around the centre, where the hover's corrections are), a lag of 0.1 s (0.05 s without the attitude hold); in the hover full stick commands 18° of pitch and 26° of bank from the trim, followed at up to 20 and 30 °/s; in forward flight 24 °/s of pitch and 40 °/s of roll at the stop; without the attitude hold half the cyclic around the trim. A cross dead zone keeps a stick pushed straight forward from also rolling; it starts beyond a fifth of the other axis, so small corrections in both axes at once come through. *Sharp* gives the whole cyclic, as a joystick does.
+- **The hand's pace** (*Controls › Mouse*, on by default): a thumb stick springs back from the stop in a few hundredths of a second and a mouse flicks across the whole travel; a hand on a cyclic cannot. A large quick move of either is carried out at a hand's pace, about 25 cm/s at the cyclic, gathered and stopped at 3 m/s²: a thumb let go at the stop brings the cyclic back in 0.2 s instead of 0.1 s. The small corrections of the hover are slower than that and pass as they were, with no added lag.
 
 **The best upgrade is analog.** A joystick with a throttle lever (a HOTAS, from about 40 €) is closer to the aircraft than any key or mouse model: the throttle as the collective (a lever that stays where the hand leaves it, like the real one with its friction), the stick as the cyclic, the twist or rudder pedals as the pedals.
 
@@ -121,7 +125,7 @@ Either law can be set for every device.
 
 - **Trim** (`T`, left click, the right stick's press on the gamepad) makes where the stick and the pedals are the new datum, as the force trim release does. With R3 the thumb stays on the stick that holds the attitude: press it, then let the stick come back; it is ignored until it is back at the centre and flies on from there (the HUD says *Trimmed – let the stick and pedals come back* meanwhile). So: hold the attitude you want, press, let go. (Saved gamepad mappings that still trimmed with `A` move to R3.)
 - **The pedals are yours at every speed.** How the controller moves them depends on what it is (*Pedals in Realistic: auto*, the default):
-  - **The gamepad's left stick** (the template since 2.27.0) is the pedals: its deflection pushes the pedal over from the datum, fully left the left pedal on its stop, half way about 0.4 of the travel, and lets it come back when the stick springs back. To keep a pedal (the torque's in the hover, the balance at speed), hold it until the yaw stops and **press the left stick** (L3): the datum takes the pedal where it is, and only the pedal; the stick is ignored until it is back at the centre (the HUD says *Pedals trimmed*). The trim button (R3, `T`) takes the pedal too, with the cyclic.
+  - **The gamepad's left stick** (the template since 2.27.0) is the pedals: its deflection pushes the pedal over from the datum, fully left the left pedal on its stop, half way about 0.18 of the travel and a fifth 0.04 (a curve: the feet have ten centimetres where the thumb has one; *Stick curve* in the controller setup), and lets it come back when the stick springs back. To keep a pedal (the torque's in the hover, the balance at speed), hold it until the yaw stops and **press the left stick** (L3): the datum takes the pedal where it is, and only the pedal; the stick is ignored until it is back at the centre (the HUD says *Pedals trimmed*). The trim button (R3, `T`) takes the pedal too, with the cyclic.
   - **Buttons** (digital pedal triggers if you put the pedals there, `A`/`D`, the mouse buttons set to pedals) push the pedal over from the datum while pressed and let it come back when released, as a foot does: a tap moves it about a tenth of the travel, a second 0.6, two seconds to the stop. Both together for a fifth of a second trim the pedals (rolling quickly from one to the other is not a trim).
   - **Analog pedal triggers** set a pedal that stays where you leave it, as a real pedal without a spring: a light squeeze moves it slowly, a full one across the whole travel in a second; both together bring it back to the datum (the mark on the HUD's pedal bar).
   - The simulator tells the two kinds of trigger apart by themselves: an analog trigger passes through the middle of its travel when squeezed. *Stay* makes every device a pedal that stays (buttons then move it slowly, 0.15 of the travel a second, 0.6 when held); *spring* makes analog triggers spring back as well; a joystick's twist is a pedal position in any case, as rudder pedals are.
@@ -143,7 +147,24 @@ Either law can be set for every device.
 
 Every airborne start begins in a hover trimmed to stand still hands-off, so you first learn what calm looks like.
 
-**The coach** (`K`: off, cues, cues + voice) flies a shadow autopilot alongside you and shows the input it would add now, as arrows on the stick, collective and pedals. One sentence names the cause and the remedy, rotor limits first. Cues are on by default. Speech is opt-in, because it uses the browser's built-in voices, whose quality varies.
+**The coach** (`K`: off, arrows, cues) has two ways of helping.
+
+*Arrows* (Beginner) say what to do: a shadow autopilot flies alongside you and shows the input it would add now, as arrows on the stick, collective and pedals. One sentence names the cause and the remedy, rotor limits first.
+
+*Cues* (switched on with the coach's *Cues* button or `K`, in any level) say what the helicopter does, the way the AH-64's helmet display does it in the hover. They stand in for what your body would feel in a real cockpit: the start of a drift, before you can see it outside. Around a fixed cross in the middle of the view, in plan view (up is ahead):
+
+- **the line** is your drift over the ground. In the hover the ring is 6 kt; above 10 kt the scale changes to 60 kt (*TRANS 60*), back below 6 kt; above 65 kt line and circle go;
+- **the circle** at the line's end is where the drift will be in one second. It moves at once with the cyclic, the line only later. Hold the circle on the cross and the drift stays as it is; put it on the side opposite the line and the drift dies away; move the stick back as the circle comes to the cross. In the hover mode, when the line reaches the ring, the circle starts from the cross;
+- **the box** (an octagon) is your hover point: a tap on `M` sets it where you are (or it sets itself after 1.5 s of standing still); it shows where that point lies from you and moves against the drift. Fly the circle onto it to come back over the point;
+- right of them **the radar altitude**: the figures, the scale up to 200 ft with its tape, and along its left side the rate of climb (ticks at 500 and 1000 fpm); under the cross **the ball** for slip and skid.
+
+With a target set by click to fly (hold `M`, click), the cues lead you there the way the US Army's brownout symbology does, instead of the gold arrows:
+
+- **the landing point**: from afar an arrow on the ring pointing to it, with its distance; within about 15 m in the hover the box;
+- **the half-circle** is the speed you should have now, in the same scale as the line: from 0.8 NM (1.5 km) it asks for an even deceleration from 60 kt to 20 kt at 1000 ft (300 m), then a speed that shrinks with the distance; it goes below 5 kt, and the box takes over. Hold the circle on the half-circle, then on the box;
+- **two triangles** at the radar altitude: on the right of the scale the height to be at (a 6° descent to 40 ft at 1000 ft, then twice your ground speed in knots, in feet, down to the 10 ft hover; an approach from lower holds its height until it meets the descent), on the left of the rate of climb the vertical speed that gets you there. Bring the bar's end to the left triangle.
+
+The spoken coach of earlier versions is gone.
 
 ## Autopilot
 
@@ -169,11 +190,11 @@ It is there to be watched:
 
 ## Click to fly
 
-Hold `M`. A cursor appears, and under it the spot on the ground along the line of sight or in the plan view, with its distance. With the mouse captured as the stick, the mouse moves the cursor while the stick stays where it is.
+A tap on `M` sets the hover point where you are (the cues show it). Hold `M`: a cursor appears, and under it the spot on the ground along the line of sight or in the plan view, with its distance. With the mouse captured as the stick, the mouse moves the cursor while the stick stays where it is.
 
 - **Set a target.** A click sets it. The wheel lifts it into the air: the ground means a hover at 10 ft, and it goes up to 2000 ft above the ground there. A right click while holding `M` clears it; so do a reset and a tutor lesson.
 - **What you see.** A column stands at the target, a gold bug on the heading tape points at it with distance, height and time left, the plan view marks it, and far away a gold diamond shows where it is.
-- **How it leads you.** The coach's arrows turn gold: its shadow autopilot flies the direct way to the target, and its corrections are the arrows on the stick, collective and pedals. The arrows show even with the coach switched off.
+- **How it leads you.** The coach's arrows turn gold: its shadow autopilot flies the direct way to the target, and its corrections are the arrows on the stick, collective and pedals. The arrows show even with the coach switched off. With the cues on, the cues lead you instead (see *The coach*): the landing point, the half-circle of the target speed, the target height.
 - **The way.** A ground speed that grows with the distance (up to 80 kt) and lets you stop at 0.6 m/s², the nose into the way, the straight line down or up to the target, lifted over a hill on the way, at no more than 500 fpm down at low speed (vortex ring) and 1000 fpm from 40 kt.
 - **Arrival.** Over the target and still for 2 s it is reached: the column fades and the arrows are green again.
 
@@ -196,6 +217,10 @@ Nothing is driven for you. An engaged autopilot lets go when a target is set.
 
 `1` `2` `3` are cockpit, chase and tower. In the cockpit `4` adds the approach view.
 
+**Chase (`2`).** A camera that stands still relative to the aircraft: 25 m behind it and a little above, turning with its heading only, not with its pitch, its roll or the flight path, without lag. Look around (`C` held, the right mouse button or the controller's look) carries it round the aircraft, the whole way, and up and down; let go and it stays where you put it, also through a restart. `2` again puts it back behind.
+
+**The attitude indicator outside** (2.32.0). In the chase and the tower view an attitude indicator stands under the IAS box, as the panel's: the ball with the pitch ladder every 5°, the bank scale and its pointer, the fixed aircraft. Seen from outside, the aircraft's bank and pitch are hard to judge against the horizon.
+
 **Cockpit.** The view from the right seat over the glareshield, and across the bottom the instrument panel of the P2+, flat and undistorted:
 
 - straight ahead the flight instruments (airspeed, attitude, altitude; radar altitude, HSI, vertical speed) with master warning and caution
@@ -217,7 +242,13 @@ Looking around shows the view without the panel.
 - **Glances** out of the left and right door window at the ground beside the skid (`Q`, `E` held), while the mouse keeps flying.
 - **Head tracking by webcam** (`Shift`+`Z`, menu: *Display*): the head turns, the view turns with it, both hands stay on the controls. The camera picture never leaves the browser. MediaPipe's face detector (about 10 MB from jsDelivr on the first start) finds the face 20 times a second on the processor. It works on the live page and in the downloaded file opened directly; a page embedded in another site's frame gets no camera.
 
-**3D cockpit** (`5`, menu: *Display*, trial): the panel in the airframe, the glareshield, the lower windscreen and the chin windows, with a wider view of its own; at the bottom edge the pedals, which show your push from the datum (trimmed, they stand level); `5` again for the flat panel.
+**3D cockpit** (`5`, menu: *Display*): the whole EC135 cabin around you, to look about in with `C` or the right mouse button (or the head tracking):
+
+- ahead the instrument panel at real size under its hood: your flight instruments, the triple tachometer and the clock on the right wing; the copilot's set on the left one (in Beginner and Intermediate the navigation display and the rotor state); in the middle the warning unit, the CAD and the VEMD, the standby horizon and the engines' main switches, whose levers show what the engines are doing;
+- below it the pedestal with the GPS, the radios, the transponder and the autopilot's mode panel (its lamps light with the modes); overhead the circuit breakers, the light switches and the rotor brake's yellow handle; the green roof windows;
+- the doors with their windows, both seats, the cyclics and the collectives, which move with your controls; at the bottom edge the pedals, which show your push from the datum (trimmed, they stand level); behind you the cabin.
+
+It has a wider view of its own (*3D cockpit field of view*). `5` again for the flat panel.
 
 **Extra windows** (menu: *Display*, *Extra windows*): the view out of the left or the right door in a window of its own, for a screen beside this one (drag it there; double-click for full screen). It sits beside the main view; drag in it to aim it, the wheel sets its field of view, a bar at the top (when the mouse moves) switches the cockpit frame and the graphics. It draws what this window flies; each one draws the scene again, by default in light graphics at 30 frames a second. Keys and the controller work in it, a click into it does not pause.
 
@@ -247,13 +278,15 @@ The flight recorder keeps the last 20 seconds as a strip chart of NR, FLI, verti
 
 Some 14 km across around an airfield, drawn with WebGL and no libraries. Detail goes down to a few centimetres close to the ground.
 
-- **The field:** runway, taxiway, apron and pad markings, a control tower, wind turbines that turn with the wind.
-- **Land:** fields of many sizes and crops with hedgerows and farm tracks, eight farms, flowers in the meadows, boulders on the slopes.
-- **Mountains** to the north with a pad on a rounded summit (the Kuppe, 260 m), hazy hills on the horizon.
-- **Water:** a river from the mountains through its valley into the lake and out of it, a bridge, reeds, a boat on the lake.
-- **Settlements:** a village with a churchyard, a hamlet with a chapel, a hospital with a rooftop pad, a town with streets, glass towers, a high-rise pad 66 m up, a crane and a factory.
-- **Forests:** some 104,000 trees, 11 to 17 m high, swaying in the wind and bending away from the downwash. Blades in the crowns are a crash, as is a wire through the disc.
-- **Life:** cars and trucks on the roads, three flocks of birds that scatter from the aircraft, smoke from chimneys and the factory's stack.
+- **The field:** runway, taxiway, apron and pad markings, a control tower, hangars with two parked aircraft and a glider in front of them, a tanker at the fuel station, wind turbines that turn with the wind.
+- **Land:** fields of many sizes and crops with hedgerows and farm tracks, round bales on the stubble, a tractor ploughing, flowers in the meadows, boulders on the slopes. Eight farms, each with a windbreak of poplars and an orchard, two with greenhouses, herds on the pasture; a field of solar panels north-east of the town.
+- **Mountains** to the north with a pad on a rounded summit (the Kuppe, 260 m), their rock in beds, the hollows shaded; hazy hills on the horizon.
+- **Water:** a river from the mountains through its valley into the lake and out of it, a bridge, reeds. On the lake a jetty with a boathouse and moored boats, two sailing boats, racing marks; a camp site on its north-west shore.
+- **Settlements:** a village with a churchyard and a sports field south of it, a hamlet with a chapel, a hospital with a rooftop pad, a town with streets, parks and street trees, glass towers, a high-rise pad 66 m up, a crane and a factory. Every building has its windows.
+- **Forests:** some 104,000 trees, 11 to 17 m high, swaying in the wind and bending away from the downwash; each its own green, height and width. An avenue of poplars along the east-west road. Blades in the crowns are a crash, as is a wire through the disc.
+- **Life:** cars and trucks on the roads, three flocks of birds that scatter from the aircraft, smoke from chimneys and the factory's stack, a hot-air balloon drifting round the field 1.5 km out.
+- **Dusk and dawn:** as the sun goes under 13° the windows light up, and with them the runway's, the taxiway's and the pads' lights, the town's street lamps, the cars' lights and the red obstacle lights on the turbines, the pylons, the crane and the stack. The aircraft's own lights (beacon, position lights, landing light) are on whenever it is running.
+- **Drawn, not solid:** the houses outside the town, the hangars, the parked aircraft, the boats, the single trees and all that is new in 2.33.0 are drawn only. Solid, as before: the ground, the town's buildings and the hospital, the forests' crowns, the wires.
 - **Downwash:** it flattens the grass in moving rings, raises dust off ploughed fields and spray off the lake.
 
 The menu sets the time of day (the sun's position and colour, the sky and the light follow), the visibility and the cloud cover, whose shadows drift over the land. Everything casts its shadow along the sun, long in the morning and the evening.
@@ -278,7 +311,9 @@ Synthesised from the model, nothing recorded:
 
 - the main rotor's pulse at every blade passage, a thump that turns into the slap when descending into its own wake or at high speed
 - the Fenestron's whine
-- the turbines' whine on N1 (the start sweeps it up) and their roar on power, with the slow beat of two engines
+- the turbines' whine, high up where the compressor's blades pass (the start sweeps it up), and their roar on power, with the slow beat of two engines
 - the main gearbox's quiet whine in the cabin, the air, the skids
+
+It varies as a helicopter does: the turbines spool up audibly when you pull the collective, the cabin shudders through translational lift (15–30 kt), at high speed and under load, the slap comes and goes as irregularly as the wake it hits, the wind blows in gusts. Every source sits where it is: with headphones, look left in the cockpit and the tail's Fenestron and the engines are on your left; outside, the Fenestron is loudest from the side. The sound fades in over two seconds at the start.
 
 In the cockpit you hear it through a headset, outside with distance and the Doppler shift of a passing aircraft. The volume is in the menu.

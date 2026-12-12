@@ -33,6 +33,15 @@ function trimKey(){trimSet();if(typeof HUD!=='undefined'){HUD.trimT=performance.
      a second time, and let go, take it away again. As the force trim of the real cyclic holds the stick where it was: from the trim
      on the controller's cyclic is ignored (and its lag emptied) until the stick is back at its centre, then it flies from there. */
   if(typeof PAD!=='undefined'){PAD.trimHold=true;PAD.cf={lat:0,lon:0};if(yawDirectLaw()&&(cfg.pedSet==='spring'||DEV.pedMode==='press'))PAD.trimHoldP=true;}}
+/* (2.32.0) The hand on the cyclic. A thumb stick springs from the stop to the centre and a mouse flicks across the whole travel in
+   a few hundredths of a second; a hand on a cyclic cannot (the arm's mass, the control's friction). With cfg.handFeel (Controls,
+   Mouse) a large quick move is carried out at a hand's pace: about 25 cm/s at the cyclic, gathered and stopped at 3 m/s². The
+   small corrections of the hover are slower than that and pass as they were. h: {x, v} per axis; u: where the device is. */
+function handStep(h,k,u,dt,vmax,amax){const x=h[k]||0,v=h[k+'v']||0,e=u-x;
+  if(Math.abs(e)<1e-5&&Math.abs(v)<1e-3){h[k]=u;h[k+'v']=0;return u;}
+  const vd=Math.sign(e)*Math.min(vmax,Math.sqrt(2*amax*Math.abs(e)),Math.abs(e)/dt);   // as fast as allowed, and slow enough to stop on the spot
+  const nv=v+clamp(vd-v,-amax*dt,amax*dt);let nx=x+nv*dt;if((u-nx)*e<0){nx=u;h[k+'v']=0;}else h[k+'v']=nv;h[k]=nx;return nx;}
+const HAND={pad:[5,80],mouse:[[3.1,40],[2.3,30]]};   // stick units per s and per s²: the thumb stick's (its share of the cyclic, half: 200 mm/s), the mouse's across and fore and aft (±80 / ±107 mm)
 function lookStart(){if(DEV.look.on)return;DEV.look.on=true;
   if(!DEV.mouse.armed){const st=DEV.look.stage;if(st&&st.requestPointerLock){try{const r=st.requestPointerLock();if(r&&r.catch)r.catch(()=>{});}catch(e){}}DEV.look.ownLock=true;}}
 function lookStop(){if(!DEV.look.on)return;DEV.look.on=false;
@@ -177,13 +186,20 @@ function padSample(){const M=PAD.map;let lat=padAxis(M.lat,true)||0,lon=padAxis(
   /* (2.20.0) the thumb stick's cyclic: a cubic blend, (1-e)·x + e·x³ with e 0.6 ('mild') or 0.8 ('strong'). The power 1.25 left
      half the travel 42 % of the command, and a thumb rarely moves less: 30 % of the travel is now 14 %, half 27 %, the stop the full
      command. A joystick (long travel) keeps the power curve. */
-  const e=cfg.padCurve==='strong'?0.8:cfg.padCurve==='linear'?0:0.6,cx=padKind()==='stick'?pex:v=>(1-e)*v+e*v*v*v;
+  const e=cfg.padCurve==='strong'?0.86:cfg.padCurve==='linear'?0:0.72,cx=padKind()==='stick'?pex:v=>(1-e)*v+e*v*v*v;
+  /* (2.32.0) e 0.72 and 0.86 (0.6 and 0.8 until 2.31): the centre gentler by a third, where the hover's corrections are (a third
+     of the travel 8 % instead of 11 %, half 20 % instead of 25 %), the stop as before */
   /* (2.21.1) A thumb pushing the stick forward drifts sideways on its arc: a cross dead zone that grows with the other axis (a
      quarter of its deflection, the 'bowtie'), so straight forward or back does not also roll; a diagonal stays a diagonal */
   /* (2.22.1) only beyond a fifth of the other axis (a quarter of it at the stop as before): the small corrections of the hover, both
      axes at once, are no longer swallowed, a push across the arc is still straight */
   if(padKind()!=='stick'){const cr=(v,o)=>{const d=0.25*Math.max(0,Math.abs(o)-0.2)/0.8;return Math.abs(v)<=d?0:Math.sign(v)*(Math.abs(v)-d)/(1-d);},x=lat,y=lon;lat=cr(x,y);lon=cr(y,x);}
-  return {lat:cx(lat),lon:cx(lon),ped:pex(ped),pedT,tL:M.pedL?padTrig(M.pedL):0,tR:M.pedR?padTrig(M.pedR):0,cv:padAxis(M.col,!M.col||M.col.mode!=='position'),colT:(M.colU||M.colD)?padTrig(M.colU)-padTrig(M.colD):0};}
+  /* (2.27.1) the pedals on a thumb stick in Realistic (the push from the datum): a cubic blend as the cyclic's, stronger, e 0.85 ('mild')
+     or 0.92 ('strong'). A pedal has ten centimetres for the feet where the thumb has one: with the power 1.25 half the travel was
+     0.42 of the pedal, 45 °/s of yaw in the hover a second later; now 0.18 (17 °/s), a fifth 0.04 (4 °/s), the stop the stop. In the
+     assisted levels the stick is a yaw rate, shaped there. */
+  const ep=cfg.padCurve==='strong'?0.92:cfg.padCurve==='linear'?0:0.85,pc3=padKind()!=='stick'&&typeof yawDirectLaw==='function'&&yawDirectLaw()?(v=>(1-ep)*v+ep*v*v*v):pex;
+  return {lat:cx(lat),lon:cx(lon),ped:pc3(ped),pedT,tL:M.pedL?padTrig(M.pedL):0,tR:M.pedR?padTrig(M.pedR):0,cv:padAxis(M.col,!M.col||M.col.mode!=='position'),colT:(M.colU||M.colD)?padTrig(M.colU)-padTrig(M.colD):0};}
 // the yaw-rate demand (°/s, rate mode) or the pedal position the pedal inputs make
 function padPedOut(ped,pedT,direct){const st=Math.sign(ped)*Math.pow(Math.abs(ped),1.3),tr=Math.sign(pedT)*Math.pow(Math.abs(pedT),1.6);
   /* (2.23.0) the direct yaw law (Realistic): the device's whole deflection and its share (the triggers half the pedal, as below);
@@ -307,7 +323,7 @@ function inputInit(stage){
     const dx=e.movementX||0,dy=e.movementY||0;
     if(AIM.on){const r=(R3.canvas||stage).getBoundingClientRect();aimMove(dx,dy,e.clientX-r.left,e.clientY-r.top);return;}   // click to fly: the cursor moves, the stick stays
     if(DEV.look.on){DEV.look.yawT=sat(DEV.look.yawT+dx*0.0022,2.6);DEV.look.pitchT=clamp(DEV.look.pitchT-dy*0.0022,-1.0,1.2);return;}   // stick frozen while looking; the camera follows smoothly
-    if(DEV.mouse.armed){const t=Math.max(200,cfg.mouseTravel);DEV.mouse.vx=sat(DEV.mouse.vx+dx/t,1);DEV.mouse.vy=sat(DEV.mouse.vy+dy/t,1);if(Math.abs(dx)+Math.abs(dy)>=3)DEV.cycDev='mouse';}   // virtual stick, ±1 = full deflection
+    if(DEV.mouse.armed){const t=Math.max(200,cfg.mouseTravel),M=DEV.mouse;if(cfg.handFeel){if(M.tx===undefined||M.vx!==M.lx){M.tx=M.vx;}if(M.ty===undefined||M.vy!==M.ly){M.ty=M.vy;}M.tx=sat(M.tx+dx/t,1);M.ty=sat(M.ty+dy/t,1);}else{M.vx=sat(M.vx+dx/t,1);M.vy=sat(M.vy+dy/t,1);}if(Math.abs(dx)+Math.abs(dy)>=3)DEV.cycDev='mouse';}   // virtual stick, ±1 = full deflection
     const r=stage.getBoundingClientRect();DEV.mouse.x=(e.clientX-r.left)/r.width*2-1;DEV.mouse.y=(e.clientY-r.top)/r.height*2-1;});
   document.addEventListener('pointerlockchange',()=>{const locked=document.pointerLockElement===stage;DEV.look.locked=locked;
     if(locked&&!DEV.look.ownLock){DEV.mouse.armed=true;DEV.mouse.vx=0;DEV.mouse.vy=0;DEV.cycDev='mouse';stage.classList.add('armed');if(DEV.mouse.firstArm===undefined)DEV.mouse.firstArm=performance.now()/1000;}   // captured: the stick starts at neutral; the first time, the hint on the pointer acceleration
@@ -366,7 +382,7 @@ function keyAction(code){
   const shift=DEV.keys.ShiftLeft||DEV.keys.ShiftRight;
   if(shift&&(code==='Digit1'||code==='Digit2')){engKey(code==='Digit1'?0:1);return;}
   if(shift&&code==='KeyB'){const on=!S.eng.brake,why=engBrake(S.eng,on,S.NR);engNote(why?`Rotor brake: ${ENG_WHY[why]}`:on?'Rotor brake ON':'Rotor brake off',why?'#ffb300':undefined);return;}
-  const map={KeyL:()=>replayStart(),KeyV:()=>apDemoToggle(),KeyU:()=>afcsToggle('alt'),KeyI:()=>afcsToggle(S.ias>40*KT?'ias':'hov'),KeyO:()=>afcsToggle('hdg'),KeyJ:()=>apMenuToggle(),Escape:()=>{if(UI.apMenu)apMenuShow(false);else menuToggle();},KeyK:()=>coachCycle(),Slash:()=>{UI.showKeys=!UI.showKeys;},F1:()=>{UI.showKeys=!UI.showKeys;},KeyR:()=>{const k=cfg.resetKind||'pad';if(k.startsWith('ex:'))startExercise(k.slice(3));else uiReset(k);},Digit1:()=>setView('cockpit'),Digit2:()=>setView('chase'),Digit3:()=>setView('tower'),Digit5:()=>{cfg.panel3d=!cfg.panel3d;if(cfg.view!=='cockpit')setView('cockpit');dlNote(cfg.panel3d?'3D cockpit (trial) · 5 back to the flat panel':'Flat panel · 5 for the 3D cockpit');if(typeof uiSync==='function')uiSync();},Digit4:()=>{cfg.apr=cfg.apr==='on'?'off':'on';APR.ack=true;APR.fpsCmp={t:performance.now(),f0:UI.fps||0,on:cfg.apr==='on'};uiSync();dlNote('Approach view '+(cfg.apr==='on'?(cfg.aprChin?'on: the gaze lowers, the chin windows come into view (4: back)':'on: the gaze lowers 15° (4: back)'):'off'));},
+  const map={KeyL:()=>replayStart(),KeyV:()=>apDemoToggle(),KeyU:()=>afcsToggle('alt'),KeyI:()=>afcsToggle(S.ias>40*KT?'ias':'hov'),KeyO:()=>afcsToggle('hdg'),KeyJ:()=>apMenuToggle(),Escape:()=>{if(UI.apMenu)apMenuShow(false);else menuToggle();},KeyK:()=>coachCycle(),Slash:()=>{UI.showKeys=!UI.showKeys;},F1:()=>{UI.showKeys=!UI.showKeys;},KeyR:()=>{const k=cfg.resetKind||'pad';if(k.startsWith('ex:'))startExercise(k.slice(3));else uiReset(k);},Digit1:()=>setView('cockpit'),Digit2:()=>{if(cfg.view==='chase'){chaseBehind();dlNote('Chase camera back behind the aircraft');}else setView('chase');},Digit3:()=>setView('tower'),Digit5:()=>{cfg.panel3d=!cfg.panel3d;if(cfg.view!=='cockpit')setView('cockpit');dlNote(cfg.panel3d?'3D cockpit · C or the right button to look around · 5 back to the flat panel':'Flat panel · 5 for the 3D cockpit');if(typeof uiSync==='function')uiSync();},Digit4:()=>{cfg.apr=cfg.apr==='on'?'off':'on';APR.ack=true;APR.fpsCmp={t:performance.now(),f0:UI.fps||0,on:cfg.apr==='on'};uiSync();dlNote('Approach view '+(cfg.apr==='on'?(cfg.aprChin?'on: the gaze lowers, the chin windows come into view (4: back)':'on: the gaze lowers 15° (4: back)'):'off'));},
     KeyZ:()=>{if(DEV.keys.ShiftLeft||DEV.keys.ShiftRight){if(HT.on)htStop();else htStart();dlNote(HT.on?'Head tracking off':'Head tracking: starting the webcam…');}else if(HT.on){htCentre();dlNote('Head tracking: centred');}},   // (2.13) Shift+Z head tracking on/off, Z centres it
     KeyT:()=>trimKey(),
     KeyY:()=>trimClear(),
@@ -406,7 +422,8 @@ function inputStep(dt){
     /* (2.22.1) without the attitude hold (realistic: the stick is the cyclic) the lag is 0.05 s: there the thumb moves half the
        cyclic, not a whole attitude command, and every 0.1 s more between the hand and the rotor is felt in the hover */
     if(padKind()!=='stick'){const F=PAD.cf||(PAD.cf={lat:0,lon:0}),tau=typeof SAS!=='undefined'&&(SAS.mode==='damp'||SAS.mode==='raw')?0.05:0.1,a=1-Math.exp(-dt/tau);F.lat+=(gLat-F.lat)*a;F.lon+=(gLon-F.lon)*a;
-      if(Math.abs(F.lat)<0.004&&!gLat)F.lat=0;if(Math.abs(F.lon)<0.004&&!gLon)F.lon=0;gLat=F.lat;gLon=F.lon;}
+      if(Math.abs(F.lat)<0.004&&!gLat)F.lat=0;if(Math.abs(F.lon)<0.004&&!gLon)F.lon=0;gLat=F.lat;gLon=F.lon;
+      if(cfg.handFeel){gLat=handStep(F,'hl',gLat,dt,HAND.pad[0],HAND.pad[1]);gLon=handStep(F,'ho',gLon,dt,HAND.pad[0],HAND.pad[1]);}}   // (2.32.0) the hand (handStep); the trim empties it with the lag
     if(cv!==null){if(M.col&&M.col.mode==='position'){const pos=clamp((cv+1)/2,0,1);if(PAD.colPosSeen===null)PAD.colPosSeen=pos;if(Math.abs(pos-PAD.colPosSeen)>0.02)PAD.colPosSeen=-1;if(PAD.colPosSeen===-1)gColPos=pos;}   // a slider takes over once it has been moved
       else{const k=cfg.padColSpd==='slow'?0.2:cfg.padColSpd==='fast'?0.6:0.36;gColRate=Math.sign(cv)*cv*cv*k;}}   // (2.18.3) a thumb stick has a few millimetres: squared and a third of the keys' rate, full stick 10 %/s, half 2.5 %/s (about 300 fpm a second)
     if(M.trig){const p=padDev(M.lat)||PAD.pads[0];const bt=p&&p.buttons;if(bt){const up=bt[7]?bt[7].value:0,dn=bt[6]?bt[6].value:0;if(up>0.05)gColRate+=up;if(dn>0.05)gColRate-=dn;}}
@@ -529,6 +546,11 @@ function inputStep(dt){
   const held=UI.apDemo||false, lkLon=held||(TUTOR.on?TUTOR.lockLon:AFCS.held.lon), lkLat=held||(TUTOR.on?TUTOR.lockLat:AFCS.held.lat);
   if(lkLon){DEV.mouse.vy=0;DEV.kbd.lon=0;} if(lkLat){DEV.mouse.vx=0;DEV.kbd.lat=0;}
   const kx=(k.ArrowRight?1:0)-(k.ArrowLeft?1:0), ky=(k.ArrowUp?1:0)-(k.ArrowDown?1:0);
+  {const M=DEV.mouse;   // (2.32.0) the mouse moves the stick at a hand's pace (handStep); a stick set from outside (the trim, a handover) is taken as it is
+   if(cfg.handFeel&&M.armed&&M.tx!==undefined){if(M.vx!==M.lx)M.tx=M.vx;if(M.vy!==M.ly)M.ty=M.vy;const h=M.h||(M.h={x:M.vx,y:M.vy});h.x=M.vx;h.y=M.vy;
+     M.vx=handStep(h,'x',M.tx,dt,HAND.mouse[0][0],HAND.mouse[0][1]);M.vy=handStep(h,'y',M.ty,dt,HAND.mouse[1][0],HAND.mouse[1][1]);}
+   else{M.tx=M.vx;M.ty=M.vy;if(M.h){M.h.xv=0;M.h.yv=0;}}
+   M.lx=M.vx;M.ly=M.vy;}
   let lon=0,lat=0,src='none';
   if(padActive&&(Math.abs(gLon)+Math.abs(gLat)>0)){lon=gLon;lat=gLat;src='pad';}
   else if(cfg.mouse&&DEV.mouse.armed){

@@ -92,6 +92,17 @@ recordings to `flighttest/results/` (thrust and engine power as
 one-revolution averages, since 1.9); `node flighttest/report.js` rebuilds
 `flighttest/report.html` from them and the evaluator's `verdicts.json`.
 
+`node test/realism.js` (2.23.0) flies random flights the way a person
+flies, in every level with every device, with guards every frame: the
+controls are the pilot's, the trim moves only when the pilot trims, no step
+in the angular acceleration while the controls move smoothly, finite
+numbers. Each finding became a regression before it was fixed. Without
+arguments it runs those regressions and a fixed campaign (CI on every
+push); `--random` draws a new sample (CI daily, the seed in the log),
+`--seed N` replays one flight. `node test/loganalyze.js <log>` reads a
+flight log saved from the page and says who moved what. The findings are
+in [`docs/REALISM_AUDIT.md`](../docs/REALISM_AUDIT.md).
+
 `test/dev/` holds the development scratch scripts (traces, not suites).
 
 `node test/stress.js [S1 … S21]` (2.16.6) flies what the scenario suite

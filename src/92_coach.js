@@ -6,24 +6,17 @@
    to where it should be, a ghost marker in the controls box, arrows on
    the collective and the pedals, and one short word. Rotor limits come
    first, then sink rate, then drift, then heading. Hysteresis keeps it
-   from nagging. K toggles it. With a click-to-fly target (below) the goal
+   from nagging. K cycles off, the arrows, the cues. With a click-to-fly target (below) the goal
    is the way to the target instead, and the arrows turn gold. */
-const COACH={on:true,voice:false,ap:null,cue:{lon:0,lat:0,ped:0,col:0},hint:'',long:'',hintLevel:0,hintT:0,alive:false,hdgRef:0,altRef:0,tick:0,spokenT:-10,spoken:'',legendT:0,yawFree:false};
-/* Spoken instruction (Web Speech API). Level-2 hints interrupt, level-1
-   hints wait 3 s after the last utterance; the same sentence is not
-   repeated within 8 s. */
-function coachSay(text,lvl){
-  if(!COACH.voice||typeof speechSynthesis==='undefined'||!text)return;
-  const now=performance.now()/1000;
-  if(lvl<2&&now-COACH.spokenT<3)return;
-  if(text===COACH.spoken&&now-COACH.spokenT<8)return;
-  try{if(lvl>=2)speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='en-US';u.rate=1.05;u.pitch=1;speechSynthesis.speak(u);COACH.spokenT=now;COACH.spoken=text;}catch(e){}
-}
-function coachSet(mode){ // 'off' | 'cues' | 'voice'
-  COACH.on=mode!=='off';COACH.voice=mode==='voice';COACH.legendT=S?S.t:0;if(!COACH.on){COACH.hint='';COACH.long='';if(typeof speechSynthesis!=='undefined')speechSynthesis.cancel();}
+const COACH={on:true,cues:false,ap:null,cue:{lon:0,lat:0,ped:0,col:0},hint:'',long:'',hintLevel:0,hintT:0,alive:false,hdgRef:0,altRef:0,tick:0,legendT:0,yawFree:false};
+/* (2.30.0) three modes: 'off'; 'arrows' (this coach: what to do, Beginner); 'cues' (the hover cues below: what the helicopter
+   does; no level has them by default, they are switched on). The spoken instructions (2.6 to 2.29, the browser's speech) are gone: too slow and too vague to fly by. */
+function coachSet(mode){if(mode==='voice')mode='arrows';
+  COACH.on=mode==='arrows';COACH.cues=mode==='cues';COACH.legendT=S?S.t:0;if(!COACH.on){COACH.hint='';COACH.long='';}if(COACH.cues)hcReset();
   if(typeof uiSync==='function')uiSync();if(typeof coachButtons==='function')coachButtons();
 }
-function coachCycle(){coachSet(!COACH.on?'cues':COACH.voice?'off':'voice');}
+function coachMode(){return COACH.on?'arrows':COACH.cues?'cues':'off';}
+function coachCycle(){const m=coachMode();coachSet(m==='off'?'arrows':m==='arrows'?'cues':'off');}
 /* the heading to hold in the hover: a commanded turn is not an error; while the student turns, or the
    heading hold is still braking, the heading is free */
 function coachHoverHdg(){
@@ -33,7 +26,7 @@ function coachHoverHdg(){
   COACH.yawFree=turning||(cfg.hdgHold&&!SAS.hold);return COACH.hdgRef;}
 /* the word on the screen, with hysteresis: a level-1 hint stays 1.5 s, level 2 replaces anything at once */
 function coachHint(hint,long,lvl){
-  if(hint&&(lvl>=2||!COACH.hint||S.t-COACH.hintT>1.5||lvl>COACH.hintLevel)){if(hint!==COACH.hint){COACH.hintT=S.t;COACH.flash=S.t;coachSay(long,lvl);}COACH.hint=hint;COACH.long=long;COACH.hintLevel=lvl;}
+  if(hint&&(lvl>=2||!COACH.hint||S.t-COACH.hintT>1.5||lvl>COACH.hintLevel)){if(hint!==COACH.hint){COACH.hintT=S.t;COACH.flash=S.t;}COACH.hint=hint;COACH.long=long;COACH.hintLevel=lvl;}
   else if(!hint&&S.t-COACH.hintT>1.5){COACH.hint='';COACH.long='';COACH.hintLevel=0;}}
 function coachStep(dt){
   if(GUIDE.on&&(TUTOR.on||REPLAY.on||UI.apDemo))guideClear();   // a lesson has its own column; the replay and the demonstration fly themselves
@@ -135,14 +128,14 @@ function coachColDir(){const v=COACH.cue.col||0,d=COACH.colDir||0,now=S?S.t:0;
 function coachLegend(x,W){if(!COACH.on||GUIDE.on||REPLAY.on||!S||S.t-COACH.legendT>=20)return;const y=hudSlotB(22);
   x.font='12px B612,"Arial Narrow",sans-serif';x.textAlign='center';const t='Coach: green arrow = move the stick this way · ring = target · red = rotor limit · K cycles',tw=x.measureText(t).width+24;x.fillStyle='rgba(8,14,22,0.72)';hudRR(x,W/2-tw/2,y,tw,22,7);x.fill();x.fillStyle=COACH_GREEN;x.fillText(t,W/2,y+15);}
 /* (2.18.1) the coach's marks on the controls display: the collective and pedal arrows with their words, the ghost stick */
-function coachCtlCues(x,bx,by){if((!COACH.on&&!GUIDE.on)||REPLAY.on||!COACH.alive)return;const CC=GUIDE.on?GUIDE_COL:COACH_GREEN,c=COACH.cue;x.save();x.font='bold 12px "Arial Narrow",sans-serif';x.textAlign='center';x.textBaseline='middle';
+function coachCtlCues(x,bx,by){if((!COACH.on&&!GUIDE.on)||COACH.cues||REPLAY.on||!COACH.alive)return;const CC=GUIDE.on?GUIDE_COL:COACH_GREEN,c=COACH.cue;x.save();x.font='bold 12px "Arial Narrow",sans-serif';x.textAlign='center';x.textBaseline='middle';
   if(COACH.colDir&&!axisHeld('col')){const up=COACH.colDir>0,ax=bx+45,ay=up?by-44:by+40;x.fillStyle=CC;x.beginPath();x.moveTo(ax,ay+(up?-12:12));x.lineTo(ax-8,ay);x.lineTo(ax+8,ay);x.closePath();x.fill();x.fillText(up?('collective in'):('collective out'),ax,up?ay-18:ay+26);}
   if(Math.abs(c.ped)>0.1&&!axisHeld('ped')){const d=c.ped>0?1:-1,ax=bx+100+d*56,ay=by+26;x.fillStyle=CC;x.beginPath();x.moveTo(ax+d*14,ay);x.lineTo(ax,ay-8);x.lineTo(ax,ay+8);x.closePath();x.fill();x.fillText(d>0?('right pedal'):('left pedal'),bx+100+d*60,ay+24);}
   // ghost stick in the controls box: a ring where the stick belongs
   if(!(axisHeld('lon')&&axisHeld('lat'))){const gx=bx+(S.ctl.lat+c.lat)*28,gy=by-(S.ctl.lon+c.lon)*28;x.strokeStyle=CC;x.lineWidth=2;x.beginPath();x.arc(gx,gy,5,0,7);x.stroke();}
   x.restore();}
 function coachDraw(x,W,Hh){
-  if((!COACH.on&&!GUIDE.on)||REPLAY.on)return;
+  if((!COACH.on&&!GUIDE.on)||COACH.cues||REPLAY.on)return;   // (2.31.0) with the cues the target is theirs (hcDraw)
   const CC=GUIDE.on?GUIDE_COL:COACH_GREEN;
   if(!COACH.alive)return;
   const c=COACH.cue;
@@ -156,7 +149,7 @@ function coachDraw(x,W,Hh){
     const lab=Math.abs(c.lon)>Math.abs(c.lat)?(c.lon>0?('forward'):('back')):(c.lat>0?('right'):('left'));
     x.font='bold 14px "Arial Narrow",sans-serif';x.textAlign='center';x.fillStyle='#0d0c0a';x.fillText(lab,ex+1,ey-19);x.fillStyle=CC;x.fillText(lab,ex,ey-20);}
   // collective and pedal arrows beside the controls box, with words
-  if(!(cfg.view==='cockpit'&&cfg.panel3d)){const CF=hudCtlFrame(W,Hh);x.save();x.scale(CF.s,CF.s);coachCtlCues(x,CF.cx,CF.cy);x.restore();}   // on the control indicator: in the flat cockpit inside the panel's scale; (2.18.1) in the 3D cockpit drawn with the panel's texture (panel3dDraw)
+  if(!(cfg.view==='cockpit'&&cfg.panel3d)){const CF=hudCtlFrame(W,Hh);x.save();x.scale(CF.s,CF.s);coachCtlCues(x,CF.cx,CF.cy);x.restore();}   // on the control indicator: in the flat cockpit inside the panel's scale; (2.18.1) in the 3D cockpit drawn with the panel's texture (panelDynT)
   // the word and the sentence
   if(COACH.hint){const lvl=COACH.hintLevel,flash=S.t-(COACH.flash||0)<0.4;x.textAlign='center';
     x.font='bold 20px B612,"Arial Narrow",sans-serif';const tw=Math.max(x.measureText(COACH.hint).width,0)+40;x.font='13px B612,"Arial Narrow",sans-serif';const lw=x.measureText(COACH.long).width+40;
@@ -186,11 +179,15 @@ const GUIDE_COL='#ffb81a';   // the column's gold (85_render.js): arrows and col
 function aimH(){return AIM.hi?AIM_FT[AIM.hi]*FT:3;}
 function guideDist(d){return d<995?`${Math.round(d)} m`:`${(d/1000).toFixed(1)} km`;}
 function guideHText(h){return h<3.5?'ground (hover 10 ft)':`${Math.round(h/FT)} ft above the ground`;}
-function aimStart(){if(AIM.on)return;AIM.on=true;AIM.hi=0;AIM.wacc=0;AIM.locked=!!DEV.mouse.armed;if(AIM.locked||!AIM.x){AIM.x=R3.w/2;AIM.y=R3.h*0.42;}}
-function aimStop(){AIM.on=false;AIM.pick=null;}
+function aimStart(){if(AIM.on)return;AIM.on=true;AIM.hi=0;AIM.wacc=0;AIM.used=false;AIM.t0=performance.now();AIM.locked=!!DEV.mouse.armed;if(AIM.locked||!AIM.x){AIM.x=R3.w/2;AIM.y=R3.h*0.42;}}
+/* (2.31.0) M let go within 0.3 s, with no click or wheel: the hover point here (the AH-64's bob-up selection) */
+function aimStop(){const tap=AIM.on&&!AIM.used&&performance.now()-(AIM.t0||0)<300;AIM.on=false;AIM.pick=null;if(tap)hoverPointHere();}
+function hoverPointHere(){const why=guideCheck();if(why){afcsNote('Hover point: '+why);return;}
+  if(GUIDE.on)guideClear();HC.box=[S.pos[0],S.pos[1]];HC.still=0;
+  afcsNote(COACH.cues?'Hover point set here: fly the circle onto the box':'Hover point set here: the cues show it (K)',GUIDE_COL);}
 function aimMove(dx,dy,sx,sy){if(AIM.locked){AIM.x=clamp(AIM.x+dx,0,R3.w);AIM.y=clamp(AIM.y+dy,0,R3.h);}else{AIM.x=sx;AIM.y=sy;}}
 /* the wheel while aiming: one notch (~100 px of scroll) a step up or down the heights */
-function aimWheel(dy){AIM.wacc+=dy;while(Math.abs(AIM.wacc)>=80){const s=Math.sign(AIM.wacc);AIM.hi=clamp(AIM.hi-s,0,AIM_FT.length-1);AIM.wacc-=s*80;}}
+function aimWheel(dy){AIM.used=true;AIM.wacc+=dy;while(Math.abs(AIM.wacc)>=80){const s=Math.sign(AIM.wacc);AIM.hi=clamp(AIM.hi-s,0,AIM_FT.length-1);AIM.wacc-=s*80;}}
 /* the spot under a point of the view: in the plan view, or where the line of sight meets the ground */
 function aimPick(sx,sy){
   if(cfg.hud&&cfg.predict&&typeof SCOPE!=='undefined'&&SCOPE.cur){const L=PANEL.lay,[cx,cy,R]=L?[L.nav.plan.cx*L.s,L.nav.plan.cy*L.s,L.nav.plan.R*L.s]:cfg.view==='cockpit'?[-1e4,-1e4,0]:(()=>{const sB=hudSB(R3.w),p=hudPlanPos(R3.w/sB,R3.h/sB);return [p[0]*sB,p[1]*sB,p[2]*sB];})();   // (2.14) the plan view in its scale
@@ -205,7 +202,7 @@ function aimPick(sx,sy){
   for(let i=0;i<24;i++){const m=(t0+t)/2;if(under(m))t=m;else t0=m;}
   const p=vadd(c.pos,vscl(d,t));return {n:p[0],e:p[1],src:'view'};}
 /* a click while aiming: the left button sets the target, the right one clears it */
-function aimClick(btn){
+function aimClick(btn){AIM.used=true;
   if(btn===2){if(GUIDE.on){guideClear();afcsNote('Click to fly: target cleared',GUIDE_COL);}return false;}
   const p=aimPick(AIM.x,AIM.y);if(!p){afcsNote('Click to fly: point at the ground or into the plan view');return false;}
   return guideSet(p.n,p.e,aimH());}
@@ -215,7 +212,7 @@ function guideSet(n,e,h){
   const why=guideCheck();if(why){afcsNote('Click to fly: '+why);return false;}
   const ap=afcsAny();if(ap)afcsOffAll();   // the pilot flies: the autopilot lets go of every control, without a bump
   Object.assign(GUIDE,{on:true,n,e,h,t0:S.t,still:0});if(COACH.ap)COACH.ap.vs=0;COACH.hint='';COACH.hintLevel=0;for(const k in COACH.cue)COACH.cue[k]=0;guideUpdate(0);   // a new instruction: the arrows grow from nothing
-  afcsNote(`Click to fly: ${guideDist(GUIDE.d)}${ap?', autopilot off':''}. Follow the gold arrows`,GUIDE_COL);return true;}
+  afcsNote(`Click to fly: ${guideDist(GUIDE.d)}${ap?', autopilot off':''}. ${COACH.cues?'Hold the circle on the half-circle':'Follow the gold arrows'}`,GUIDE_COL);return true;}
 function guideClear(){if(!GUIDE.on)return;GUIDE.on=false;GUIDE.doneT=S.t;if(COACH.ap)COACH.ap.vs=0;}
 function guideReset(){GUIDE.on=false;GUIDE.doneT=-99;AIM.on=false;AIM.pick=null;}
 /* where the target lies from here; over it and still for 2 s, or landed at a ground target: reached */
@@ -224,8 +221,8 @@ function guideUpdate(dt){const G=GUIDE,dn=G.n-S.pos[0],de=G.e-S.pos[1],d=Math.hy
   if(!dt)return;
   const still=d<3&&Math.abs(G.dh)<1.5&&gsp<0.8&&Math.abs(S.vs)<0.5,landed=S.onGround&&d<6&&G.h<3.5&&S.ctl.col<0.35;
   G.still=still?G.still+dt:0;
-  if(G.still>2||landed){guideClear();COACH.hint='Target reached';COACH.long=landed?'On the ground at the target.':'Over the target. The arrows are green again: hold the hover.';
-    COACH.hintLevel=1;COACH.hintT=S.t;COACH.flash=S.t;coachSay(COACH.long,1);afcsNote('Click to fly: target reached',GUIDE_COL);}}
+  if(G.still>2||landed){guideClear();if(COACH.cues&&!landed){HC.box=[G.n,G.e];HC.still=0;}COACH.hint='Target reached';COACH.long=landed?'On the ground at the target.':'Over the target. The arrows are green again: hold the hover.';
+    COACH.hintLevel=1;COACH.hintT=S.t;COACH.flash=S.t;afcsNote('Click to fly: target reached',GUIDE_COL);}}
 /* The way, as goals for the coach's shadow autopilot.
    Along: the ground speed toward the target grows with the distance (4 m/s, up to 41 m/s = 80 kt from
    1.1 km) and is limited so that it can stop at 0.6 m/s² (and 0.4 m/s per metre near it), as in
@@ -313,3 +310,100 @@ function aimDraw(x){
   const hint='CLICK TO FLY · click a spot on the ground or in the plan view · wheel: height'+(GUIDE.on?' · right-click: clear the target':'')+' · release M to cancel';x.font='13px B612,"Arial Narrow",sans-serif';const hw=x.measureText(hint).width;
   const ay=hudSlotT(22);x.fillStyle='rgba(8,14,22,0.75)';x.fillRect(W/2-hw/2-10,ay,hw+20,22);x.fillStyle=col;x.textAlign='center';x.fillText(hint,W/2,ay+11);   // (2.13.3) in the top stack
   x.restore();}
+
+/* ═══ Hover cues (2.30.0): the coach's third mode, what the helicopter does ═══
+   The arrows (above) are a command: the shadow autopilot's stick minus yours. The cues are status, after the real thing, the
+   AH-64's hover symbology in the helmet display (TM 1-1520-238-10; NASA CR-183247, Hess and Gorder 1988, and the NASA study of
+   the production cue drive laws): a fixed reticle in the middle of the view and around it, in plan view and turned with the
+   heading (up = ahead, right = right):
+   - the velocity vector, the drift over the ground: full scale (the ring) 6 kt in the hover mode, 60 kt in the transition mode
+     (it changes over by itself above 10 kt and back below 6; above 65 kt the vector and the cue are gone);
+   - the acceleration cue, a circle at the vector's tip: where the vector will be in Tp = 1 s, V + Tp A + Tp²/2 J, with A the
+     acceleration over the ground (the inertial one, from the specific force) and J its lead from the attitude rates
+     (g times the roll rate across, minus g times the pitch rate along), the production system's "acceleration plus lead from
+     the attitude rate terms" and Hess and Gorder's predictor (Tp 1 s), which they found far easier to fly than the pure
+     acceleration. When the vector is beyond full scale in the hover mode the cue's origin is the reticle, as in the real one.
+     Flying it: hold the cue over the reticle and the drift stays as it is; put the cue on the side opposite the vector and the
+     drift dies away; the cue moves at once with the cyclic, the vector only after it. This is the fast loop the inner ear
+     closes in a real cockpit;
+   - the hover position box (the bob-up box, an octagon 8 ft across, 0.24° a foot against the vector's 1.03° per ft/s): the
+     point where the hover began (the real one is selected by the pilot: here a tap on M, or by itself after 1.5 s below 1 kt
+     in the hover mode; cleared when the mode ends or the point is more than 30 m away). It moves against the drift, as the point on the
+     ground would. Fly the cue onto the box to come back over the point;
+   - the radar altitude: the digits (1 ft steps to 50 ft, 10 ft above), the vertical scale and its tape 0-200 ft (10 ft ticks to
+     50, 50 ft ticks to 200, blanked above), the rate of climb along its left side (ticks at 500 and 1000 fpm);
+   - the skid/slip ball between its lubber lines (the lateral specific force). */
+const HC={T:-1,A:[0,0],J:[0,0],mode:'hover',box:null,still:0,legendT:-99};
+const HC_COL='#62ff86',HC_SHADE='rgba(0,18,6,0.78)',HC_TP=1.0;
+function hcReset(){HC.T=-1;HC.A=[0,0];HC.J=[0,0];HC.mode='hover';HC.box=null;HC.still=0;HC.legendT=S?S.t:0;}
+/* the state in the heading's frame: [ahead, right] */
+function hcHead(v,psi){const c=Math.cos(psi),s=Math.sin(psi);return [v[0]*c+v[1]*s,-v[0]*s+v[1]*c];}
+function hcStep(){const t=R3.time,dt=HC.T<0?0:clamp(t-HC.T,0,0.2);HC.T=t;const [phi,th,psi]=S.eul,R=qmat(S.q),g=9.81;
+  const V=hcHead(mrot(R,S.vb),psi),aN=vadd(mrot(R,[S.ax||0,S.ay||0,-(S.nz||1)*g]),[0,0,g]),A=hcHead(aN,psi);
+  const p=S.om[0],q=S.om[1],r=S.om[2],phd=p+(q*Math.sin(phi)+r*Math.cos(phi))*Math.tan(th),thd=q*Math.cos(phi)-r*Math.sin(phi),J=[-g*thd,g*phd];
+  const k=dt>0?Math.min(1,dt/0.06):1;for(let i=0;i<2;i++){HC.A[i]+=(A[i]-HC.A[i])*k;HC.J[i]+=(J[i]-HC.J[i])*k;}   // 60 ms against the rotor's shake
+  const gs=Math.hypot(V[0],V[1]);if(HC.mode==='hover'&&gs>10*KT)HC.mode='trans';else if(HC.mode==='trans'&&gs<6*KT)HC.mode='hover';
+  if(HC.mode==='hover'&&!S.onGround&&gs<1*KT&&!GUIDE.on){HC.still+=dt;if(!HC.box&&HC.still>1.5)HC.box=[S.pos[0],S.pos[1]];}else HC.still=0;
+  if(GUIDE.on)HC.box=null;
+  if(HC.box&&(HC.mode!=='hover'||S.onGround||Math.hypot(S.pos[0]-HC.box[0],S.pos[1]-HC.box[1])>30))HC.box=null;
+  return {V,gs,psi};}
+function hcDraw(x,W,Hh){if(!COACH.cues||!S||REPLAY.on)return;const st=hcStep(),V=st.V;
+  const Rr=clamp(0.15*Math.min(W,Hh),80,140),bot=(cfg.view==='cockpit'&&HUD.panelA>0.5?HUD.panelTop:Hh)-Rr-48,cx=W/2,cy=Math.max(Rr+70,Math.min(Hh/2-40,bot));
+  const line=(pts,w,col,dash)=>{for(const [c,lw] of [[HC_SHADE,w+2.5],[col||HC_COL,w]]){x.strokeStyle=c;x.lineWidth=lw;x.setLineDash(dash||[]);x.beginPath();pts.forEach(([a,b],i)=>i?x.lineTo(a,b):x.moveTo(a,b));x.stroke();}x.setLineDash([]);};
+  const circ=(X,Y,r,w,dash)=>{for(const [c,lw] of [[HC_SHADE,w+2.5],[HC_COL,w]]){x.strokeStyle=c;x.lineWidth=lw;x.setLineDash(dash||[]);x.beginPath();x.arc(X,Y,r,0,7);x.stroke();}x.setLineDash([]);};
+  const text=(t,X,Y,al,sz)=>{x.font=`${sz||13}px B612,"Arial Narrow",sans-serif`;x.textAlign=al||'center';x.textBaseline='middle';x.lineWidth=3;x.strokeStyle=HC_SHADE;x.strokeText(t,X,Y);x.fillStyle=HC_COL;x.fillText(t,X,Y);};
+  x.save();
+  // the reticle, the full-scale ring's ticks
+  line([[cx-20,cy],[cx-6,cy]],2);line([[cx+6,cy],[cx+20,cy]],2);line([[cx,cy-20],[cx,cy-6]],2);line([[cx,cy+6],[cx,cy+20]],2);
+  const cruise=st.gs>65*KT,FS=(HC.mode==='hover'?6:60)*KT,kv=Rr/FS;
+  if(!cruise){x.globalAlpha=0.45;circ(cx,cy,Rr,1,[3,7]);x.globalAlpha=1;for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]])line([[cx+dx*(Rr-6),cy+dy*(Rr-6)],[cx+dx*(Rr+6),cy+dy*(Rr+6)]],2);
+    text(HC.mode==='hover'?'HOVER 6':'TRANS 60',cx-Rr*0.72,cy+Rr*0.86,'center',11);text(`GS ${Math.round(st.gs/KT)}`,cx+Rr*0.72,cy+Rr*0.86,'center',11);
+    // the hover position box: where the point lies, from here (it moves against the drift)
+    if(HC.box){const d=hcHead([HC.box[0]-S.pos[0],HC.box[1]-S.pos[1]],st.psi),sp=Rr*0.0195/FT;let bx=d[1]*sp,by=-d[0]*sp;const m=Math.hypot(bx,by),out=m>Rr;if(out){bx*=Rr/m;by*=Rr/m;}
+      const h=Rr*0.078,o=[];for(let i=0;i<8;i++){const a=(i+0.5)/8*2*Math.PI;o.push([cx+bx+h/Math.cos(Math.PI/8)*Math.cos(a),cy+by+h/Math.cos(Math.PI/8)*Math.sin(a)]);}o.push(o[0]);line(o,2,null,out?[4,4]:null);}
+    // (2.31.0) a target (M): the landing point and the target speed, the Brownout Symbology System's approach guidance
+    if(GUIDE.on){const G=GUIDE,dd=hcHead([G.n-S.pos[0],G.e-S.pos[1]],st.psi),d=Math.hypot(dd[0],dd[1]),sp=Rr*0.0195/FT,ux=d>0.1?dd[1]/d:0,uy=d>0.1?-dd[0]/d:-1;
+      if(HC.mode==='hover'&&d*sp<=Rr){const h=Rr*0.078,o=[];for(let i=0;i<8;i++){const a=(i+0.5)/8*2*Math.PI;o.push([cx+dd[1]*sp+h/Math.cos(Math.PI/8)*Math.cos(a),cy-dd[0]*sp+h/Math.cos(Math.PI/8)*Math.sin(a)]);}o.push(o[0]);line(o,2);}
+      else{const bx=cx+ux*Rr,by=cy+uy*Rr,a=Math.atan2(uy,ux);x.fillStyle=HC_SHADE;x.beginPath();x.arc(bx,by,9,0,7);x.fill();x.fillStyle=HC_COL;x.beginPath();x.moveTo(bx+Math.cos(a)*9,by+Math.sin(a)*9);x.lineTo(bx+Math.cos(a+2.4)*7,by+Math.sin(a+2.4)*7);x.lineTo(bx+Math.cos(a-2.4)*7,by+Math.sin(a-2.4)*7);x.closePath();x.fill();
+        text('LP '+guideDist(d),bx+ux*30,by+uy*20,'center',11);}
+      const vt=hcTargetSpeed(d);if(vt>5*KT){let tx=ux*vt*kv,ty=uy*vt*kv;const tm=Math.hypot(tx,ty);if(tm>Rr){tx*=Rr/tm;ty*=Rr/tm;}
+        for(const [c,lw] of [[HC_SHADE,4.5],[HC_COL,2]]){x.strokeStyle=c;x.lineWidth=lw;x.beginPath();x.arc(cx+tx,cy+ty,10,Math.PI,2*Math.PI);x.closePath();x.stroke();}}}
+    // the velocity vector and the acceleration cue
+    let vx=V[1]*kv,vy=-V[0]*kv;const vm=Math.hypot(vx,vy),sat=vm>Rr;if(sat){vx*=Rr/vm;vy*=Rr/vm;}
+    if(vm>1.5)line([[cx,cy],[cx+vx,cy+vy]],3);
+    const ox=HC.mode==='hover'&&sat?cx:cx+vx,oy=HC.mode==='hover'&&sat?cy:cy+vy,P=[HC_TP*HC.A[0]+0.5*HC_TP*HC_TP*HC.J[0],HC_TP*HC.A[1]+0.5*HC_TP*HC_TP*HC.J[1]];
+    let ax=P[1]*kv,ay=-P[0]*kv;const am=Math.hypot(ax,ay),amax=Rr*0.9;if(am>amax){ax*=amax/am;ay*=amax/am;}circ(ox+ax,oy+ay,7,2);}
+  // the radar altitude: the digits, the scale with its tape (0-200 ft, blanked above), the rate of climb along its left side
+  {const ra=Math.max(0,S.hAGL/FT),X=cx+Rr+50,yb=cy+Rr,yt=cy-Rr,fy=h=>yb-(h<=50?0.5*h/50:0.5+0.5*(h-50)/150)*(yb-yt);
+   text(ra<=50?String(Math.round(ra)):String(Math.round(ra/10)*10),X+4,yt-18,'center',15);
+   if(ra<=200){line([[X,yb],[X,yt]],1.5);for(let h=0;h<=200;h+=h<50?10:50){const L=h%50?5:9;line([[X,fy(h)],[X+L,fy(h)]],1.5);}
+     x.fillStyle=HC_SHADE;x.fillRect(X+2,fy(ra)-1,7,yb-fy(ra)+2);x.fillStyle=HC_COL;x.fillRect(X+3,fy(ra),5,yb-fy(ra));}
+   const fpm=S.vs/FT*60,kr=(Rr*0.9)/1000,yv=cy-clamp(fpm,-1100,1100)*kr,Xr=X-9;
+   for(const v of [-1000,-500,500,1000])line([[Xr-5,cy-v*kr],[Xr,cy-v*kr]],1.5);line([[Xr-7,cy],[Xr,cy]],1.5);
+   if(Math.abs(fpm)>20){x.fillStyle=HC_SHADE;x.fillRect(Xr-4,Math.min(cy,yv)-1,6,Math.abs(yv-cy)+2);x.fillStyle=HC_COL;x.fillRect(Xr-3,Math.min(cy,yv),4,Math.abs(yv-cy));}
+   const T=GUIDE.on&&!cruise?hcTargetHeight(ra):null;if(T){   // (2.31.0) the target height on the scale (right), the vertical speed to it on the rate of climb (left)
+     const tri=(X0,Y0,dir)=>{x.fillStyle=HC_SHADE;x.beginPath();x.moveTo(X0,Y0);x.lineTo(X0+dir*10,Y0-6);x.lineTo(X0+dir*10,Y0+6);x.closePath();x.fill();x.fillStyle=HC_COL;x.beginPath();x.moveTo(X0+dir,Y0);x.lineTo(X0+dir*9,Y0-4.5);x.lineTo(X0+dir*9,Y0+4.5);x.closePath();x.fill();};
+     if(T.h<=200&&ra<=200)tri(X+12,fy(T.h),1);tri(Xr-8,cy-clamp(T.vs,-1100,1100)*kr,-1);}}
+  // the skid/slip ball between its lubber lines
+  {const by=cy+Rr+30,bx=cx+clamp(-(S.ay||0)/9.81*190,-56,56);line([[cx-60,by-8],[cx-60,by+8]],1);line([[cx+60,by-8],[cx+60,by+8]],1);line([[cx-11,by-9],[cx-11,by+9]],2);line([[cx+11,by-9],[cx+11,by+9]],2);circ(bx,by,6,2);}
+  x.restore();}
+/* (2.31.0) The approach guidance of the Brownout Symbology System as the 3D-LZ program flew it on the H-60 (Szoboszlay et al.):
+   from 0.8 nm, the target speed first a constant deceleration (here from 60 kt), from 1000 ft linear in the distance (20 kt
+   there), off below 5 kt, where the landing point takes over; the target height a constant descent (6°) to 40 ft at 1000 ft,
+   then twice the ground speed in knots, in feet (10 ft at least: the hover). An approach that begins lower than the descent
+   holds its height (at least 40 ft) until it meets it, instead of climbing to it. For a point in the air its own height.
+   The target vertical speed follows the profile and closes the rest of the height in 4 s, within ±1000 fpm. No vertical
+   guidance beyond 0.8 nm. */
+const HC_D0=0.8*1852,HC_D1=1000*FT,HC_V0=60*KT,HC_V1=20*KT,HC_DEC=(HC_V0*HC_V0-HC_V1*HC_V1)/(2*(HC_D0-HC_D1));
+function hcTargetSpeed(d){return d>HC_D0?0:d>=HC_D1?Math.sqrt(HC_V1*HC_V1+2*HC_DEC*(d-HC_D1)):HC_V1*d/HC_D1;}
+function hcTargetHeight(raFt){const G=GUIDE,d=G.d,gsKt=G.gs/KT;if(d>HC_D0){HC.hEntry=null;return null;}
+  if(HC.gT0!==G.t0||HC.hEntry==null){HC.gT0=G.t0;HC.hEntry=Math.max(40,raFt);}
+  let h,slope=0;
+  if(G.h>3.5)h=G.h/FT;
+  else if(d>=HC_D1){const gl=40+(d-HC_D1)/FT*Math.tan(6*DEG);if(gl<=HC.hEntry){h=gl;slope=Math.tan(6*DEG);}else h=HC.hEntry;}
+  else h=Math.max(10,2*gsKt);
+  const vs=clamp(-Math.max(0,G.along)/FT*60*slope+(h-raFt)/4*60,-1000,1000);return {h,vs};}
+/* for 20 s after the cues come on: what they are, in the hints' stack */
+function hcLegend(x,W){if(!COACH.cues||REPLAY.on||!S||S.t-HC.legendT>=20)return;const y=hudSlotB(22);
+  x.font='12px B612,"Arial Narrow",sans-serif';x.textAlign='center';const t='Cues: line = drift · circle = the drift in 1 s: hold it on the cross, or opposite the line to stop · box = hover point (M tap sets it; hold M + click: fly to a point) · K',tw=x.measureText(t).width+24;
+  x.fillStyle='rgba(8,14,22,0.72)';hudRR(x,W/2-tw/2,y,tw,22,7);x.fill();x.fillStyle=HC_COL;x.fillText(t,W/2,y+15);}

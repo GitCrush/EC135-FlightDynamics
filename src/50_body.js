@@ -57,11 +57,11 @@ function fuselage(fus,va,rho,T,om,chi){
    speed the skewed wake hits the tail: the downwash is largest around
    mu 0.05-0.08 (transition), gives the nose-up 'hump' through
    translational lift, and vanishes in cruise. */
-function stabiliser(fus,vb,om,wb,rho,lam0,OmR,mu){
+function stabiliser(fus,vb,om,wb,rho,lam0,OmR,mu,dwx){
   const sb=fus.stab, r=[sb.x,0,sb.z];
-  const wake=2*lam0*OmR*(0.35*sm(0.06,0.0,mu)+0.9*Math.exp(-Math.pow((mu-0.065)/0.035,2)));
+  const wake=2*lam0*OmR*(0.35*sm(0.06,0.0,mu)+0.9*Math.exp(-Math.pow((mu-0.065)/0.035,2)))+(dwx||0);
   const va=vsub(vadd(vb,vcross(om,r)),vadd(wb,[0,0,wake]));
-  const q=0.5*rho*(va[0]*va[0]+va[2]*va[2]);   // flow along the span (sideways flight) carries no lift
+  const q=(sb.eta||1)*0.5*rho*(va[0]*va[0]+va[2]*va[2]);   // flow along the span (sideways flight) carries no lift
   let al=Math.atan2(va[2],Math.max(Math.abs(va[0]),1))+sb.i0;
   al=sat(al,sb.aStall)*(1-0.6*sm(sb.aStall,sb.aStall*2,Math.abs(al)));
   const L=q*sb.S*sb.a*al, F=[0,0,-L];

@@ -32,7 +32,7 @@ async function htStart(){if(HT.on||HT.busy)return;HT.busy=true;
       HT.det=await tv.FaceDetector.createFromOptions(fs,{baseOptions:{modelAssetBuffer:bin,delegate:'CPU'},runningMode:'VIDEO',minDetectionConfidence:0.5});}
     HT.on=true;HT.ok=false;HT.cal=null;HT.acc=[];HT.lost=0;HT.status='looking for the face… (look at the screen)';
   }catch(e){htStop();const emb=(()=>{try{return window.self!==window.top;}catch(_){return true;}})(),nm=e&&e.name||'';
-    HT.status=(emb&&(nm==='NotAllowedError'||nm==='SecurityError'||!navigator.mediaDevices))?'the camera is not available inside an embedded page: open the downloaded HTML file directly in the browser':
+    HT.status=(emb&&(nm==='NotAllowedError'||nm==='SecurityError'||!navigator.mediaDevices))?'the camera is not available inside an embedded page: open the page directly in the browser':
       nm==='NotAllowedError'?'the camera was not allowed (the browser\'s camera permission for this page)':nm==='NotFoundError'?'no camera found':'not started: '+String(e&&e.message||e).slice(0,120);}
   HT.busy=false;}
 function htStop(){HT.on=false;HT.ok=false;HT.yaw=0;HT.pitch=0;if(HT.stream)HT.stream.getTracks().forEach(t=>t.stop());HT.stream=null;HT.video=null;HT.status='off';}

@@ -3,7 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>EC135 Flight Dynamics — Helicopter Trainer</title>
+<title>EC135 Flight Dynamics — Helicopter Flight Simulator</title>
+<meta name="description" content="Realistic helicopter flight simulator in your browser. Learn to hover and fly the twin-engine EC135 step by step, with a tutor, a coach and a blade-element rotor model. Free, nothing to install.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="EC135 Flight Dynamics — Helicopter Flight Simulator">
+<meta property="og:description" content="Realistic helicopter flight simulator in your browser. Learn to hover and fly the twin-engine EC135 step by step, with a tutor, a coach and a blade-element rotor model. Free, nothing to install.">
+<meta property="og:url" content="https://gitcrush.github.io/EC135-FlightDynamics/">
+<meta property="og:image" content="https://gitcrush.github.io/EC135-FlightDynamics/docs/screenshots/hospital-rooftop.png">
+<meta property="og:image:alt" content="EC135 hovering over a hospital rooftop pad">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://gitcrush.github.io/EC135-FlightDynamics/">
 <style>
 /* (2.22.0) B612, the typeface Airbus and Intactile DESIGN drew for aircraft cockpit displays, Latin subset (fontsource 5.3.0),
    embedded so the page stays one file. Its parentheses are drawn square (a cockpit convention, read as brackets elsewhere):
@@ -255,22 +264,24 @@ table.keys td:first-child{white-space:nowrap;color:var(--ice);width:1%;text-alig
 #apMenu .tg.off b{font-weight:400;color:var(--faint)}
 #apMenu .why{font-size:12px;line-height:1.45;color:var(--amber);margin-top:8px;min-height:0}
 /* ---- welcome ---- */
-#welcome{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(70% 70% at 50% 50%,rgba(4,7,10,.35),rgba(4,7,10,.75));z-index:8;cursor:default}
-#welcome .wbez{width:min(520px,calc(100% - 24px));padding:12px;border-radius:18px}
-#welcome .card{padding:22px 24px 20px}
+#welcome{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(70% 70% at 50% 50%,rgba(4,7,10,.45),rgba(4,7,10,.82));z-index:8;cursor:default}
+#welcome .wbez{width:min(460px,calc(100% - 24px));padding:12px;border-radius:18px}
+#welcome .card{padding:22px 24px 16px}
 #welcome .eyebrow{color:var(--mute)}
-#welcome h1{font-size:30px;line-height:1.1;margin:10px 0 12px;font-weight:700;letter-spacing:-.01em}
-#welcome p{font-size:13.5px;line-height:1.55;color:#c9d4de;margin-bottom:14px;max-width:46ch}
-#welcome .ctl{font-size:12px;line-height:1.55;color:var(--mute);margin:0 0 18px;max-width:52ch}
-#welcome .go{display:grid;grid-template-columns:1.25fr 1fr;gap:8px}
+#welcome h1{font-size:30px;line-height:1.1;margin:8px 0 8px;font-weight:700;letter-spacing:-.01em}
+#welcome .lead{font-size:14px;line-height:1.5;color:#c9d4de;margin:0 0 20px}
+#welcome .go{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #welcome .go button{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:14px 14px 11px;text-align:left;font-size:15px;font-weight:700}
 #welcome .go button small{font-size:11.5px;font-weight:400;color:var(--mute);line-height:1.35}
 #welcome .go .primary::before{content:'';position:absolute;left:10px;right:10px;top:3px;height:3px;border-radius:2px;background:var(--ice);box-shadow:0 0 8px rgba(63,208,232,.8)}
-#welcome .link{cursor:pointer;color:var(--ice)}
-#welcome .lvl{display:flex;align-items:center;gap:10px;margin:18px 0 4px;font-size:12px;color:var(--mute)}
-#welcome #wLevel{flex:1}
+#welcome .lvl{margin:18px 0 0}
 #welcome #wLevel button{padding:8px 6px 6px;font-size:12.5px}
-#welcome .lvln{font-size:11.5px;line-height:1.45;color:var(--mute);min-height:34px;margin:6px 0 0}
+#welcome .lvln{font-size:12px;line-height:1.4;color:var(--mute);margin:7px 2px 0;min-height:17px}
+#welcome .ctl{display:flex;flex-wrap:wrap;gap:6px 14px;white-space:normal;font-size:12px;line-height:1.5;color:var(--mute);margin:16px 0 0;padding-top:12px;border-top:1px solid rgba(255,255,255,.06)}
+#welcome .ctl kbd{margin-right:3px}
+#welcome .ctl span{white-space:nowrap}
+/* (2.30.1) nothing else while the welcome card is up: the view's figures, the side panel's cards and the tabs wait for the start */
+body.welcoming:not(.viewmode) #ovl,body.welcoming #apTab,body.welcoming #menuTab,body.welcoming #hud>*:not(.hudhead){visibility:hidden}
 @media (max-width:820px){#hud{display:none}}
 @media (prefers-reduced-motion:reduce){#menu.open .win{animation:none}*{transition:none!important}}
 /* (2.20.0) an extra window: the view only, a bar to aim it while the mouse moves */
@@ -328,7 +339,7 @@ body.viewmode #stage{cursor:grab}
 #menuTab:hover,#apTab:hover{color:var(--ice)}
 </style>
 </head>
-<body>
+<body class="welcoming">
 <div id="stage">
   <canvas id="world"></canvas>
   <canvas id="ovl"></canvas>
@@ -387,13 +398,12 @@ body.viewmode #stage{cursor:grab}
   </div></div>
   <div id="welcome">
     <div class="wbez bezel"><div class="card">
-      <div class="eyebrow"><span>EC135 P2+</span><span>Helicopter trainer</span></div>
+      <div class="eyebrow"><span>EC135 P2+</span></div>
       <h1>EC135 Flight Dynamics</h1>
-      <p></p>
-      <p class="ctl" id="wCtl"></p>
+      <p class="lead"></p>
       <div class="go"><button id="wTutor" class="primary">Tutor</button><button id="wFree">Free</button></div>
-      <div class="lvl"><span>Level</span><div id="wLevel" class="seg"></div></div>
-      <div class="lvln" id="wLevelNote"></div>
+      <div class="lvl"><div id="wLevel" class="seg"></div><div class="lvln" id="wLevelNote"></div></div>
+      <p class="ctl" id="wCtl"></p>
     </div></div>
   </div>
 </div>
@@ -421,7 +431,7 @@ body.viewmode #stage{cursor:grab}
   </div>
   <div class="card">
     <div class="eyebrow"><span>Coach</span><span><kbd>K</kbd></span></div>
-    <div class="btns seg"><button id="coachOff">Off</button><button id="coachCues">Cues</button><button id="coachVoice">Cues + voice</button></div>
+    <div class="btns seg"><button id="coachOff">Off</button><button id="coachArrows" title="What to do: the correction as arrows (Beginner)">Arrows</button><button id="coachCues" title="What the helicopter does: velocity vector, acceleration cue, position box, radar altitude; switch on when you want them">Cues</button></div>
   </div>
   <div class="card">
     <div class="eyebrow"><span>Autopilot</span><span><kbd>U</kbd><kbd>I</kbd><kbd>O</kbd><kbd>J</kbd></span></div>

@@ -8,9 +8,25 @@
    where they happen on the disc. */
 const HUD={c:null,x:null,aoaMap:null,incT:0,incText:'',incId:''};
 /* (2.17.1) every key, for the ? overlay and the menu's Controls tab */
-const KEYLIST=[['Mouse','a click into the view captures it as the stick; a left click trims; the system\'s pointer acceleration off keeps it steady'],['Right button · C','hold and look around (the mouse turns the head); the middle button too'],['Q E (hold)','glance out of the left / right door window at the ground beside the skid; the mouse keeps flying'],['Gamepad','right stick cyclic · left stick across the pedals (Realistic: the push from the datum; assisted: a yaw rate) · triggers the collective (right up, left down) · R3 trim · L3 trims the pedals (Realistic) · LB / RB glance left / right · D-pad beep trim · look around: assign a button · Menu › Controls › Controller mapping'],['Shift+Z · Z','head tracking by webcam on / off · centre it'],['Esc','release the mouse; once more: the menu'],['Wheel · W S','collective'],['A D','pedals'],['Arrows','stick'],['T · left click','trim: the attitude flown becomes the centre'],['Shift + arrows','beep trim'],['Y','back to the hover trim'],['Shift+E','engines: the start sequence (brake off, ENG 1, ENG 2, FLIGHT); running: IDLE, then OFF'],['Shift+1 · Shift+2','one engine\'s main switch a step: OFF – IDLE – FLIGHT and back'],['Shift+B','rotor brake (engines off, below 50 % NR)'],['H','hover assist'],['V','autopilot demonstration'],['U I O','autopilot modes: U ALT (height), I HOV (hover position) or IAS (speed), O HDG (heading); moving a control it drives gives it back'],['M (hold)','click to fly: point at a spot on the ground or in the plan view, wheel for a point in the air, click; the gold arrows lead you there · right-click clears'],['K','coach: off / cues / cues + voice'],['1 2 3','cockpit · chase · tower'],['4','the approach view on / off: the gaze lowers 15° (the chin windows: menu, Display; a hint offers it on the approach)'],['5','the 3D cockpit (trial): the panel in the airframe, the lower windscreen and the chin windows, a wider view; 5 again for the flat panel'],['F','flight path marker'],['P','predicted path on / off'],['Space','pause'],['R','repeat reset'],['G','engine failure'],['L','replay of the last 20 s'],['X','CSV export'],['N B Shift+Q','tutor next · back · quit'],['? · F1','this list']];
+const KEYLIST=[['Mouse','a click into the view captures it as the stick; a left click trims; the system\'s pointer acceleration off keeps it steady'],['Right button · C','hold and look around (the mouse turns the head); the middle button too'],['Q E (hold)','glance out of the left / right door window at the ground beside the skid; the mouse keeps flying'],['Gamepad','right stick cyclic · left stick across the pedals (Realistic: the push from the datum; assisted: a yaw rate) · triggers the collective (right up, left down) · R3 trim · L3 trims the pedals (Realistic) · LB / RB glance left / right · D-pad beep trim · look around: assign a button · Menu › Controls › Controller mapping'],['Shift+Z · Z','head tracking by webcam on / off · centre it'],['Esc','release the mouse; once more: the menu'],['Wheel · W S','collective'],['A D','pedals'],['Arrows','stick'],['T · left click','trim: the attitude flown becomes the centre'],['Shift + arrows','beep trim'],['Y','back to the hover trim'],['Shift+E','engines: the start sequence (brake off, ENG 1, ENG 2, FLIGHT); running: IDLE, then OFF'],['Shift+1 · Shift+2','one engine\'s main switch a step: OFF – IDLE – FLIGHT and back'],['Shift+B','rotor brake (engines off, below 50 % NR)'],['H','hover assist'],['V','autopilot demonstration'],['U I O','autopilot modes: U ALT (height), I HOV (hover position) or IAS (speed), O HDG (heading); moving a control it drives gives it back'],['M','tap: the hover point here (the cues show it as a box) · hold: click to fly, point at a spot on the ground or in the plan view, wheel for a point in the air, click; the gold arrows lead you there, or with the cues the half-circle (the target speed) · right-click clears'],['K','coach: off / arrows (what to do) / cues (what the helicopter does: velocity vector, acceleration cue, position box, radar altitude)'],['1 2 3','cockpit · chase · tower; in the chase view look around moves the camera round the aircraft and it stays there, 2 again puts it behind'],['4','the approach view on / off: the gaze lowers 15° (the chin windows: menu, Display; a hint offers it on the approach)'],['5','the whole 3D cockpit: the panel at real size, the pedestal, the overhead, the doors, the seats, the moving controls (look around with C); 5 again for the flat panel'],['F','flight path marker'],['P','predicted path on / off'],['Space','pause'],['R','repeat reset'],['G','engine failure'],['L','replay of the last 20 s'],['X','CSV export'],['N B Shift+Q','tutor next · back · quit'],['? · F1','this list']];
 const HUD_COL={ink:'#e6edf3',mute:'#8b9aa9',amber:'#ffb020',hot:'#ff4b3e',ice:'#3fd0e8',ok:'#5be37d',panel:'rgba(8,14,22,0.64)'};   // (2.22.0) the displays' colours (see the page's style)
 /* (2.22.0) the HUD's boxes with the displays' rounded corners: a path to fill (and stroke) */
+/* (2.32.0) an attitude indicator: the ball (sky, ground, the pitch ladder every 5°) turns with the bank and moves with the pitch;
+   the bank scale (10, 20, 30, 45, 60°), its pointer and the fixed aircraft in amber */
+function hudAdi(x,cx,cy,r){const [phi,th]=S.eul,kp=r/28,ri=r-4;x.save();
+  x.fillStyle='rgba(8,14,22,0.82)';x.beginPath();x.arc(cx,cy,r+3,0,7);x.fill();
+  x.save();x.beginPath();x.arc(cx,cy,ri,0,7);x.clip();x.translate(cx,cy);x.rotate(-phi);x.translate(0,th*RAD*kp);
+  const e=2*r;x.fillStyle='#3f7fc0';x.fillRect(-e,-4*e,2*e,4*e);x.fillStyle='#7d5128';x.fillRect(-e,0,2*e,4*e);
+  x.strokeStyle='#fff';x.lineWidth=1.6;x.beginPath();x.moveTo(-e,0);x.lineTo(e,0);x.stroke();
+  x.lineWidth=1;x.fillStyle='#fff';x.font=Math.round(clamp(r/6,8,11))+'px B612,"Arial Narrow",sans-serif';x.textAlign='left';x.textBaseline='middle';
+  for(let d=-40;d<=40;d+=5){if(!d)continue;const y=-d*kp,l=d%10?r*0.12:r*0.24;x.beginPath();x.moveTo(-l,y);x.lineTo(l,y);x.stroke();if(!(d%10))x.fillText(String(Math.abs(d)),l+3,y);}
+  x.restore();
+  x.strokeStyle='#fff';for(const d of [-60,-45,-30,-20,-10,0,10,20,30,45,60]){const a=-Math.PI/2+d*DEG,r0=ri-(d%30?4:8);x.lineWidth=d%30?1:1.8;x.beginPath();x.moveTo(cx+r0*Math.cos(a),cy+r0*Math.sin(a));x.lineTo(cx+ri*Math.cos(a),cy+ri*Math.sin(a));x.stroke();}
+  {const a=-Math.PI/2-phi,p=(rr,da)=>[cx+rr*Math.cos(a+da),cy+rr*Math.sin(a+da)];x.fillStyle='#fff';x.beginPath();x.moveTo(...p(ri-9,0));x.lineTo(...p(ri-17,-0.1));x.lineTo(...p(ri-17,0.1));x.closePath();x.fill();}
+  const w=r*0.42;x.strokeStyle='#ffb000';x.lineWidth=3;x.beginPath();x.moveTo(cx-w,cy);x.lineTo(cx-w*0.35,cy);x.lineTo(cx-w*0.15,cy+r*0.08);x.moveTo(cx+w,cy);x.lineTo(cx+w*0.35,cy);x.lineTo(cx+w*0.15,cy+r*0.08);x.stroke();
+  x.fillStyle='#ffb000';x.beginPath();x.arc(cx,cy,2.2,0,7);x.fill();x.beginPath();x.moveTo(cx,cy-ri+1);x.lineTo(cx-5,cy-ri+9);x.lineTo(cx+5,cy-ri+9);x.closePath();x.fill();
+  x.strokeStyle='rgba(255,255,255,0.35)';x.lineWidth=1;x.beginPath();x.arc(cx,cy,r+3,0,7);x.stroke();
+  x.restore();}
 function hudRR(x,X,Y,w,h,r){x.beginPath();if(x.roundRect)x.roundRect(X,Y,w,h,r);else x.rect(X,Y,w,h);}
 function hudInit(canvas){HUD.c=canvas;HUD.x=canvas.getContext('2d');HUD.aoaMap=new Float32Array(24*8).fill(NaN);}
 function aoaColor(a,st){const d=a*RAD;if(isNaN(d))return '#222';
@@ -92,11 +108,15 @@ function hudDraw(dt){
   x.font='13px "Arial Narrow",Roboto Condensed,sans-serif';x.textBaseline='middle';
   const [phi,th,psi]=S.eul,rt=H.rotor,st=S.rot;
   const cockpit=cfg.view==='cockpit';
+  /* (2.28.0) 'the instruments only' (Realistic): in the cockpit no figures over the view, as in the EC135, which has no HUD: no
+     horizon and ladder, heading tape, speed and height boxes or vertical speed scale. The messages, hints and the autopilot's
+     modes stay; outside views keep their figures (there is no panel to read) */
+  const data=!(cockpit&&cfg.cockpitOnly),figs=true;   // (2.31.1) the airspeed, the altitude and the vertical speed stay in view in Realistic too: the panel's instruments are too small to read on a screen
   const sB=hudSB(W),Wb=W/sB,Hb=Hh/sB;   // (2.14) the bottom group's scale outside the cockpit
   const hb=cockpit&&HUD.panelA>0.5?HUD.panelTop+2:Hh-160*sB;   // the hints' line: above the panel in the cockpit, above the bottom group outside (was 86 % of the height, on the controls in a low window)
   HUD.slotT=cockpit?68:80;HUD.slotB=hb-4;   // (2.13.3) the boards' stacks (hudSlotT, hudSlotB)
   /* ---- horizon, pitch ladder, flight path marker (cockpit), above the panel ---- */
-  if(cockpit){x.save();x.beginPath();x.rect(0,0,W,HUD.panelTop+(HUD.panelA>0.5?0:Hh));x.clip();
+  if(cockpit&&data){x.save();x.beginPath();x.rect(0,0,W,HUD.panelTop+(HUD.panelA>0.5?0:Hh));x.clip();
     x.lineWidth=1.5;x.strokeStyle='rgba(200,212,222,0.85)';
     const hp=(bear,el)=>project(vadd(R3.cam.pos,[Math.cos(bear)*Math.cos(el)*4000,Math.sin(bear)*Math.cos(el)*4000,-Math.sin(el)*4000]));
     for(const el of [-20,-10,-5,0,5,10,20]){const a=hp(psi-0.30,el*DEG),b=hp(psi+0.30,el*DEG);if(!a||!b)continue;
@@ -114,7 +134,7 @@ function hudDraw(dt){
   x.restore();}
   /* (until 1.9 a painted coaming stood in for the airframe here; the 3D cockpit draws it now) */
   /* ---- heading tape ---- */
-  {const cx=W/2,y=22;x.fillStyle=HUD_COL.panel;hudRR(x,cx-170,4,340,36,8);x.fill();x.strokeStyle=HUD_COL.ink;x.lineWidth=1;x.fillStyle=HUD_COL.ink;x.textAlign='center';
+  if(data){const cx=W/2,y=22;x.fillStyle=HUD_COL.panel;hudRR(x,cx-170,4,340,36,8);x.fill();x.strokeStyle=HUD_COL.ink;x.lineWidth=1;x.fillStyle=HUD_COL.ink;x.textAlign='center';
     const hd=((psi*RAD)%360+360)%360;
     for(let d=-60;d<=60;d+=10){const deg=Math.round(hd/10)*10+d;const px=cx+(deg-hd)*2.8;if(Math.abs(px-cx)>165)continue;const big=deg%30===0;x.beginPath();x.moveTo(px,32);x.lineTo(px,big?24:28);x.stroke();
       if(big){const lab=((deg%360)+360)%360;x.fillText(lab===0?'N':lab===90?'E':lab===180?'S':lab===270?'W':String(lab/10),px,15);}}
@@ -129,9 +149,13 @@ function hudDraw(dt){
   const box=(bx,by,label,val,unit,sub)=>{x.fillStyle=HUD_COL.panel;hudRR(x,bx,by,110,64,8);x.fill();x.textAlign='left';x.fillStyle=HUD_COL.mute;x.fillText(label,bx+8,by+12);x.font='bold 28px B612,"Arial Narrow",sans-serif';x.fillStyle=HUD_COL.ink;x.fillText(val,bx+8,by+36);const vw=x.measureText(val).width;x.font='12px B612,"Arial Narrow",sans-serif';x.fillStyle=HUD_COL.mute;x.fillText(unit,bx+12+vw,by+40);if(sub){x.font='11px B612,"Arial Narrow",sans-serif';x.fillText(sub,bx+8,by+56);}x.font='13px B612,"Arial Narrow",sans-serif';};
   const gs=Math.hypot(...mrot(qmat(S.q),S.vb).slice(0,2))/KT;
   const byb=cockpit&&HUD.panelA>0.5?Math.min(Hh/2-90,HUD.panelTop-84):Hh/2-90;   // (2.12) above the panel when the approach view has lifted it
-  box(12,byb,'IAS',String(Math.round(S.ias/KT)||0),'kt','GS '+(Math.round(gs)||0)+' kt  TAS '+(Math.round(S.tas/KT)||0));
   const ra=S.hAGL/FT;
-  box(W-122,byb,ra<250?'RAD ALT':'ALT',String(Math.round(ra<250?ra:S.alt/FT)||0),'ft',ra<250?'ALT '+(Math.round(S.alt/FT)||0)+' ft':'');
+  if(figs)box(12,byb,'IAS',String(Math.round(S.ias/KT)||0),'kt','GS '+(Math.round(gs)||0)+' kt  TAS '+(Math.round(S.tas/KT)||0));
+  if(figs)box(W-122,byb,ra<250?'RAD ALT':'ALT',String(Math.round(ra<250?ra:S.alt/FT)||0),'ft',ra<250?'ALT '+(Math.round(S.alt/FT)||0)+' ft':'');
+  /* (2.32.0) outside the aircraft an attitude indicator under the IAS box, as the panel's (89_panel.js): from the chase or the
+     tower the aircraft's bank and pitch are hard to judge against a horizon seen from elsewhere. As much room as there is down
+     to the hints' line, 68 to 124 px across; left out when there is less */
+  if(!cockpit&&figs){const top=byb+76,bot=hb-8,r=Math.min(62,(bot-top)/2);if(r>=34)hudAdi(x,12+55,top+r,r);}
   /* ---- (2.16.3) the vertical speed scale, under the ALT box, as on a glass cockpit's VSI ----
      A scale labelled in fpm (0, 500, 1000, 2000 up and down; 0 to 500 fpm take half of it, so a hover's small
      changes are readable and a descent's are still on it), a white pointer with the value in a box beside it,
@@ -139,7 +163,7 @@ function hudDraw(dt){
      which says at a glance which way the vertical speed is going and how far (with the controls held). The bar
      of 2.13.2 to 2.16.2 had no numbers, filled green or amber from the middle and was hard to read. Within
      ±20 fpm the pointer reads 0 and is grey; sinking faster than 800 fpm below 100 ft it turns amber. */
-  {const ws=110,x0=W-122,room=(cockpit&&HUD.panelA>0.5?HUD.panelTop:Hh)-10-(byb+70),side=room<120;   // above a lifted panel: beside the ALT box, compact
+  if(figs){const ws=110,x0=W-122,room=(cockpit&&HUD.panelA>0.5?HUD.panelTop:Hh)-10-(byb+70),side=room<120;   // above a lifted panel: beside the ALT box, compact
    const hh=side?30:Math.min(84,(room-46)/2),top=side?byb:byb+70,X0=side?x0-ws-6:x0,cy=top+20+hh,sx=X0+44;
    HUD.vsD=HUD.vsD===undefined?S.vs/FPM:HUD.vsD+(S.vs/FPM-HUD.vsD)*Math.min(1,(dt||0.016)/0.25);const vf=HUD.vsD;
    /* (2.16.4) the numbers four times a second, by 10 fpm up to 500 and by 50 above (they changed every frame) */
@@ -190,7 +214,7 @@ function hudDraw(dt){
   /* ---- controls and the hover drift vector ---- */
   if(cfg.predict&&PRED.res){x.save();if(cockpit&&HUD.panelA>0.5){x.beginPath();x.rect(0,0,W,HUD.panelTop);x.clip();}predDraw3D(x);x.restore();}   // the predicted path's labels in the view (87_predict.js), above the panel
   {const L=PANEL.lay;
-   if(L){x.save();x.scale(L.s,L.s);hudCtl(x,L.ctl.cx,L.ctl.cy);hudNav(x,L.nav.plan.cx,L.nav.plan.cy,L.nav.plan.R,L.nav.prof);if(L.rot)hudDisc(x,L.rot.cx,L.rot.cy);x.restore();}   // in the panel's screens
+   if(L&&!cfg.realPanel){x.save();x.scale(L.s,L.s);hudCtl(x,L.ctl.cx,L.ctl.cy);hudNav(x,L.nav.plan.cx,L.nav.plan.cy,L.nav.plan.R,L.nav.prof);if(L.rot)hudDisc(x,L.rot.cx,L.rot.cy);x.restore();}   // in the panel's screens
    else if(!cockpit){x.save();x.scale(sB,sB);const [cx,cy]=hudCtlPos(Wb,Hb),[px,py,pr]=hudPlanPos(Wb,Hb);hudCtl(x,cx,cy);hudNav(x,cfg.predict?px:cx+190,cfg.predict?py:cy,pr,hudProfRect(Wb,Hb));x.restore();}
    afcsDraw(x);}   // the autopilot's modes, targets and lanes (91_assist.js)
   /* ---- attitude numbers (chase/tower) ---- */
@@ -226,9 +250,10 @@ function hudDraw(dt){
   if(HUD.incText&&S.t-HUD.incShow<10){x.textAlign='center';x.font='14px B612,"Arial Narrow",sans-serif';const lines=wrapText(x,HUD.incText,Math.min(W-80,760));
     const bh=lines.length*18+16,by0=hudSlotT(bh);x.fillStyle=HUD.incId==='crash'?'rgba(255,59,31,0.85)':'rgba(255,179,0,0.85)';hudRR(x,W/2-Math.min(W-80,760)/2-10,by0,Math.min(W-80,760)+20,bh,8);x.fill();x.fillStyle='#0a1018';
     lines.forEach((l,i)=>x.fillText(l,W/2,by0+16+i*18));}
-  replayDraw(x,W,Hh);coachDraw(x,W,Hh);
+  replayDraw(x,W,Hh);coachDraw(x,W,Hh);hcDraw(x,W,Hh);   // (2.30.0) the hover cues (92_coach.js)
   /* (2.13.3) the middle: paused, crash and debrief one under the other around the centre (the debrief lay on the crash box) */
-  const dbf=UI.debrief&&S.t-UI.debrief.t<14&&!TUTOR.on?UI.debrief:null,psd=UI.paused&&!REPLAY.on&&!UI.menu;
+  const dbf=UI.debrief&&S.t>=UI.debrief.t&&S.t-UI.debrief.t<14&&!TUTOR.on?UI.debrief:null,   // (2.31.1) after a restart S.t starts again from 0: the old one's difference stayed negative and it stayed up
+       psd=UI.paused&&!REPLAY.on&&!UI.menu;
   let ym;{const hs=[psd?44:0,S.crash?54:0,dbf?dbf.rows.length*20+46:0].filter(Boolean),tot=hs.reduce((a,b)=>a+b,0)+Math.max(0,hs.length-1)*10;ym=Math.max(HUD.slotT,Hh/2-30-tot/2);}
   if(psd){x.textAlign='center';x.font='bold 24px B612,"Arial Narrow",sans-serif';x.fillStyle=HUD_COL.amber;x.fillText('PAUSED',W/2,ym+22);x.font='13px B612,"Arial Narrow",sans-serif';x.fillStyle=HUD_COL.mute;x.fillText('Space or click into the view',W/2,ym+42);ym+=54;}   // (the key is Space; P is the predictor)
   if(S.crash){x.textAlign='center';x.fillStyle='rgba(255,75,62,0.92)';hudRR(x,W/2-190,ym,380,54,10);x.fill();x.fillStyle='#0a1018';x.font='bold 20px B612,"Arial Narrow",sans-serif';x.fillText(S.crash,W/2,ym+20);x.font='13px B612,"Arial Narrow",sans-serif';x.fillText('R = restart at the same place · L = replay of the last 20 s',W/2,ym+42);ym+=64;}
@@ -263,7 +288,7 @@ function hudDraw(dt){
     x.fillStyle='rgba(8,14,22,0.86)';hudRR(x,bx+0.5,by+0.5,tw-1,23,7);x.fill();x.strokeStyle=HUD_COL.amber;x.lineWidth=1;x.stroke();
     x.fillStyle=HUD_COL.amber;hudRR(x,bx+6,by+4,18,16,4);x.fill();x.fillStyle='#0a1018';x.textAlign='center';x.textBaseline='middle';x.fillText('4',bx+15,by+12.5);
     x.fillStyle=HUD_COL.ink;x.textAlign='left';x.fillText(t,bx+32,by+12.5);x.restore();}
-  coachLegend(x,W);   // (92_coach.js) the top of the hints' stack
+  coachLegend(x,W);hcLegend(x,W);   // (92_coach.js) the top of the hints' stack
   // mouse stick: a small cross shows the virtual stick around the centre of the view
   if(cfg.mouse&&!REPLAY.on){
     if(DEV.mouse.armed){const cx0=W/2,cy0=Hh/2-40;const sx=cx0+DEV.mouse.vx*110,sy=cy0+DEV.mouse.vy*110;

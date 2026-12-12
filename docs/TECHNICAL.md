@@ -60,7 +60,7 @@ ranges.
 | Autorotation 65 kt, collective full down | 1990 fpm, NR 100 %; energy balance 1.05 | 1700–2200 fpm |
 | Double engine failure at 40 kt, collective raised to the top | NR 69.9 % at 2 s, 60.8 % at 3 s | **CAL** Airbus simulation in AAIB AAR 3/2015, 1.16.4: 69–71 % at 2 s, ~61 % at 3 s (rotor inertia fitted) |
 | Roll bandwidth / phase delay, 75 kt | 3.66 rad/s / 58 ms | **CAL** 3.7 rad/s / 55 ms (ERF 1997, Table 4): the servo lag is fitted to the phase delay, Ixx comes from the same paper |
-| Pitch bandwidth / phase delay, 75 kt | 2.85 rad/s / 93 ms (2.16, with the 25 ms equivalent delay in pitch; 3.01 / 70 before, collective fixed during the sweeps) | **KNOWN** bandwidth 1.84 rad/s published: the short period is quicker (see *The two open physics items*); **CAL** phase delay 92 ms published, the delay fitted to it (see *The engine start and the pitch channel's delay*) |
+| Pitch bandwidth / phase delay, 75 kt | 2.55 rad/s / 95 ms (2.32: the stabiliser's dynamic pressure and the wake's downwash gradient; 2.85 / 93 ms in 2.16 with the 25 ms equivalent delay in pitch; 3.01 / 70 before, collective fixed during the sweeps) | **KNOWN** bandwidth 1.84 rad/s published: the short period is quicker (see *The two open physics items*); **CAL** phase delay 92 ms published, the delay fitted to it (see *The engine start and the pitch channel's delay*) |
 | Hover oscillation (linearised, controls fixed) | period 12.4 s, doubles in 5.3 s | slowly unstable, as every helicopter in the hover |
 | Hover yaw damping N_r | −0.557 1/s | **CAL** DLR identification, about −0.5 1/s |
 | Dutch roll, 60 kt | 1.61 rad/s, ζ 0.23 | DLR identification 1.80–1.86 rad/s (**CAL**, Izz chosen with it), ζ 0.24–0.28 (**VAL**) |
@@ -246,6 +246,57 @@ a control tower (the tower camera sits in its cab), hangars, a fuel
 station, a village with a church, three wind turbines that face the wind
 and turn with it, two power lines, windsocks that droop when it is calm,
 and since 2.9 a world around it: see below.
+
+### More to see at the same cost (2.33.0)
+
+Asked for: better graphics, more elements and variety, without a loss of performance. Measured before and after in twelve
+views (the pad, the field from the cockpit, the village, the lake, the town from above and from among its towers, the
+mountains, the valley, the forest, dusk, 700 m up, a farm) with the browser's software renderer, where every triangle and
+every pixel's shader costs time that can be read off: the frame time (the best of 13 frames per view, summed) 2694 → 2560 ms
+(−5 %), the draw calls 1916 → 1815 (−5 %), the triangles sent 2.980 → 2.964 million (−0.5 %). No view is slower.
+
+**What pays for it.**
+- *One draw call for all that moves* (86_life.js `lifePut`, `lifeFlush`): every car, parked car, windsock, turbine rotor
+  and the boat was a call of its own with some twenty uniforms, and again in the shadow pass (up to forty calls a frame
+  near the roads). Their shapes are now kept as arrays, turned and moved into one buffer per frame (a few thousand
+  vertices) and drawn at once; the shadow pass draws a part of the same buffer.
+- *The town's windows in the shader* instead of a box per floor (22 400 → 13 300 triangles; the difference went into the
+  town's trees, which are part of its mesh and so cost no call).
+- *The lake's noise* fetched only where the lake is (one texture fetch less for every pixel of the land).
+- *The scenery's shadows* fade out between 2 and 2.6 km (from the field the town's 20 000 triangles were drawn a second
+  time for shadows lost in the haze).
+- The sky dome has 144 triangles instead of 576 (the shader takes the direction per pixel); the near conifer's top tier
+  and the near broadleaf's small crown have a quarter fewer facets.
+
+**What it buys.**
+- *Buildings* (`FS_BLD`): the scenery's meshes carry a material beside the ground's height (aT: 1 plain, 2 a wall with
+  windows, 3 a glass facade, 4 a house). Windows by the height over the ground (3.2 m floors) and the distance along the
+  wall (2.9 m bays), each pane its own shade, a glint of the sun, filtered by the pixel's footprint; at dusk
+  (`R3.night`, the sun under 13°) four in ten are lit. Eight wall colours in the town.
+- *Lights* (86_life.js `lifeLights`): points in one call with the smoke's program, added to the picture. The aircraft's
+  always; the field's, the town's 462 street lamps, the houses', the cars' and the red obstacle lights at dusk. A light
+  further off than its size would show is kept at 3.4 pixels and dimmed.
+- *Clouds* lit from where the sun stands: the cloud field sampled once more 300 m toward the sun in place of an unrelated
+  second field (the same number of fetches); the rims light up against the sun. Cirrus from three scales of one fetch.
+- *The land*: a shade of the relief baked into the ground's vertices (the land within 220 m against the place: hollows
+  darker, ridges lighter; the ground mesh's unused second colour channel), the rock in warped beds of 6 m, the lake's
+  shallows and a glitter on its sun path, the sports field (a pitch of 100 x 64 m with its lines) painted by the ground
+  shader inside its own bounds.
+- *Trees*: poplars (a broadleaf 2.4 times as tall as wide), orchards, an avenue, rings round the camp and the sports
+  field, one broadleaf in twenty a yellow-green of its own, a wider range of brightness, the crowns lighter above than
+  under: all from the two shapes there were, by each instance's proportions and colour, so no new draw call.
+- *Things* (`buildExtras`): parked aircraft, a tanker, the jetty with its boathouse and boats (the old jetty lay on the
+  lake's bed 40 m from the shore the 2.10 lake has), racing marks, the camp site, the goals and the club house, solar
+  panels, bales, herds, greenhouses; moving with the cars' call: a second boat, a balloon, a tractor with its dust.
+
+**The fields the shader paints, known to the script** (`fieldAt`, `gndHash`): the bales stand on stubble, the tractor
+ploughs a ploughed field and the herds graze meadows because the script computes the shader's field hash step by step in
+single precision. (`ngHash`, written for the downwash's dust, takes its arguments in double precision: one hash in seven
+comes out different.) A piece whose hash lies within 0.012 of a threshold is left alone (`safe`): a GPU that fuses a
+multiplication and an addition moves the hash by a few thousandths.
+
+**Not in the physics**: everything listed under *Things* and the new trees, as the village, the farms and the single
+trees before. The aircraft flies through them.
 
 ### The world (2.9)
 
@@ -852,8 +903,8 @@ every step passable with an ideal student.
 
 ## Coach
 
-An instructor in the left seat: off / cues / cues + voice, from the side
-panel or with `K`. A shadow copy of the autopilot, proportional-only and
+An instructor in the left seat: off / arrows / cues (2.30.0; the cues below), from
+the side panel or with `K`. A shadow copy of the autopilot, proportional-only and
 seeded with the trim attitude it learns from the aircraft, computes every
 frame the correction it would add now to stop the drift and hold height,
 heading and speed (or to reach the tutor's target). The colour language
@@ -863,10 +914,9 @@ where it belongs with a white ring and a word at the tip ("back"), as
 a green ring in the controls box, as labelled arrows on the collective
 and the pedals, and at the top as a headline with a sentence that names
 the cause and the remedy ("You are drifting left. Stick right, a little,
-until the drift arrow shrinks, then back to centre."). With
-the voice on (off by default), the sentence is spoken (Web Speech API);
-rotor-limit hints interrupt, others wait three seconds after the last
-utterance and are not repeated within eight. Priorities: NR, overtorque,
+until the drift arrow shrinks, then back to centre."). (Until 2.29 the
+sentence could also be spoken, with the browser's speech: removed in 2.30.0,
+too slow and too vague to fly by.) Priorities: NR, overtorque,
 vortex ring, Fenestron, sink rate near the ground, then drift, heading,
 height; in cruise speed, vertical speed, ball. Axes the tutor has locked
 get no cue. A legend line shows for 20 s after switching on.
@@ -1259,7 +1309,7 @@ fore and aft, 80 mm sideways, the mouse's the same for both).
 A small cross in
 the view shows the stick, Esc releases the mouse. Mouse buttons are the
 pedals. Holding C or the middle button steers the head instead (smoothed;
-orbits the camera in the chase view) while the stick is frozen. The mouse wheel or W/S is the
+in the chase view it moves the camera round the aircraft, which stays there; 2.31.2) while the stick is frozen. The mouse wheel or W/S is the
 collective, A/D the pedals, arrow keys the cyclic by attitude, E starts and
 stops the engines. A welcome card offers the tutor first; the interface
 A gamepad works out of the box (right stick cyclic, left x
@@ -1852,6 +1902,75 @@ evaluator's expectation, not a measurement, and the change it asks for
 (radial inflow variation, tip relief, the swept tip) reaches into every
 validated figure of the rotor; it waits for data.
 
+## Hover cues (2.30.0)
+
+The coach's third mode, switched on by the pilot (no level has it by default since 2.30.1): status instead of command. The arrows show the shadow autopilot's stick minus
+the pilot's, which the pilot follows; the cues show what the helicopter is doing and about to do, and the pilot closes the
+loop. They stand in for the vestibular cues a simulator on a screen lacks (the start of a roll or a drift is felt within a
+fraction of a second in the aircraft, seen only later on the screen). The design is the AH-64's hover symbology in the
+helmet display, as the operator's manual (TM 1-1520-238-10) and NASA's studies of it describe it (92_coach.js `hcDraw`):
+
+| Symbol | Drive | Scale |
+|---|---|---|
+| Reticle | fixed, the centre of the view | |
+| Velocity vector | ground velocity in the heading's frame (up ahead, right right) | full scale (the dotted ring) 6 kt in the hover mode, 60 kt in the transition mode; changes above 10 kt / below 6 kt; gone above 65 kt |
+| Acceleration cue (circle) | from the vector's tip: Tp·A + Tp²/2·J, Tp = 1 s; A the inertial acceleration over the ground (from the specific force), J = g·(roll rate across, −pitch rate along), filtered 60 ms | the vector's; from the reticle when the vector is beyond full scale in the hover mode (as in the real one); limited to 0.9 of full scale |
+| Hover position box (octagon) | the point where the hover began: set after 1.5 s below 1 kt in the hover mode, cleared when the mode ends, on the ground, or beyond 30 m | 0.0195 of full scale a foot (0.24° a foot against the vector's 1.03° per ft/s), 8 ft across; dashed at the ring when beyond it |
+| Radar altitude | the digits (1 ft steps to 50 ft, 10 ft above); the scale and its tape 0-200 ft, half for 0-50 ft (10 ft ticks), half for 50-200 (50 ft ticks), blanked above 200 ft | |
+| Rate of climb | a bar from the scale's middle along its left side, ticks at ±500 and ±1000 fpm | ±1000 fpm at 0.9 of full scale |
+| Skid/slip ball | the lateral specific force | 0.1 g at the lubber line's 19 px |
+| Landing point (2.31.0) | the click-to-fly target: an arrow on the ring with the distance, the octagon within full scale in the hover mode | the box's |
+| Target speed (half-circle, 2.31.0) | toward the landing point: from 0.8 nm a constant deceleration from 60 kt to 20 kt at 1000 ft, then linear in the distance; off below 5 kt | the vector's |
+| Target height and vertical speed (triangles, 2.31.0) | a 6° descent to 40 ft at 1000 ft, then 2 × ground speed (kt) in ft, 10 ft at least; an approach from lower holds its height (40 ft at least) until it meets the descent; a point in the air its height. The vertical speed follows the profile and closes the rest in 4 s (±1000 fpm); none beyond 0.8 nm | the scale's and the rate of climb's |
+
+The acceleration cue is the predictor of Hess and Gorder (NASA CR-183247, 1988), the velocity Tp seconds ahead, whose
+three-term expansion they found far easier to fly than the pure acceleration (the status display needs more than a second
+of lead from the pilot); the production AH-64 drives it the same way, with an estimate of the acceleration and lead from
+the attitude rates. The real hover position box is selected by the pilot (bob-up mode); here a tap on `M` selects it, or it is set by itself after
+1.5 s of standing still. (2.31.0) The click-to-fly target and the hover point are one point: with the cues on, a target is led
+to by the approach guidance of the US Army's Brownout Symbology System as the 3D-LZ program flew it on the H-60 (Szoboszlay et
+al.: a target speed symbol, there a half-circle or a pentagon, in the velocity vector's scale, the landing point, the target
+altitude on an integrated altimeter and vertical speed scale; the laws above), instead of the coach's gold arrows; reached,
+it becomes the hover point. Unlike 3D-LZ, whose acceleration cue had no lead, the cue keeps the AH-64's lead from the attitude
+rates.
+
+## The whole cockpit in 3D (2.29.0)
+
+Until 2.28 the 3D cockpit was the flat panel's strip of instruments (1.46 m by 0.19 m) under a glareshield, with a few
+posts, the copilot's seat and the pedals. Asked for the entire cockpit, as realistic as possible, all of it is modelled
+now, from photographs of EC135 P2/T2 cockpits (Christoph 2 and Christoph 23, OK-NIK, a view through the door).
+
+**Dimensions** (body axes, the eye at 1.45, 0.42, -0.35). The roof 0.45 m above the eye (the EC135's cabin is about
+1.26-1.4 m high; until 2.28 the roof had been 0.85 m above it), the cabin 1.6 m wide, the floor 0.97 m under the eye. The
+panel's top edge 0.80 m ahead and 0.31 m under the eye (21° down), leaning back 15°; the hood's lip 0.6 m ahead and
+0.2 m under the eye, at 19°, as before. The seats' backs 0.17 m behind the eye.
+
+**The panel** (89_panel.js `panelLayoutT`, `panelStaticT`, `panelDynT`) is one plane in the shape of a T, 1560 by 470
+nominal pixels at 0.75 mm: the wings 320 high, the centre column (480 wide) running down to the pedestal. Its texture
+comes in two parts:
+
+- the static one (the plate, the housings, the dial faces, the bezels, the placards, the switch panels) is drawn once per
+  resolution and profile, at up to 1.31 texels a pixel (2048 wide);
+- the moving parts are drawn into three rectangles of their own (the pilot's wing, the centre column, the copilot's wing),
+  each first filled with the static picture under it, packed into one atlas texture (1024 by 492 nominal), each uploaded
+  with `texSubImage2D` at its place and laid over the static one 0.8 mm nearer the eye. The pilot's wing and the centre
+  at 30 Hz, the copilot's at 10 Hz (15 and 5 in light mode). Measured in software (headless Chromium): 2 ms a frame at one
+  texel a pixel, 8 ms at two.
+
+The groups' static parts are functions shared with the flat panel (`pnlPlate`, `pnlScreen`, `pnlSixFaces`,
+`pnlTachFaces`, `pnlCpdsStatic`); the moving ones are the flat panel's (`panelSix` for both sets of flight instruments,
+`panelCpds`, `panelCad`, `pnlTachDyn`) with two of their own (`pnlSbyDyn`: the standby horizon; `pnlSwDyn`: the engines'
+main switches stand at OFF, IDLE or FLIGHT as `S.eng.e[i]` has them).
+
+**The rest** (85_render.js `buildCockpit`): the hood, a profile lofted across and rounded back at its corners in plan,
+with side cheeks; the T's body and rim; the pedestal and the overhead console as extruded profiles with textured tops
+(`pedTexDraw`: redrawn when one of the autopilot's lamps changes; `ovTexDraw`: once); the frame as swept tubes; the doors,
+seats, cabin walls and bench as rounded boxes and polygons. The cyclic (about its foot on the floor), the collective
+(about its pivot behind the seat) and the rotor brake's handle are meshes of their own, drawn with a rotation from the
+controls. About 35 000 triangles. The roof windows' green glass is drawn after the scene, transparent.
+
+The flat panel's frame lines (`FRAME_LINES`) follow the new frame.
+
 ## Project layout
 
 ```
@@ -2242,7 +2361,17 @@ airfoils' stall comes from their published polars), so the row is VAL
 (band ±10 %). A slower pull (3 s ramp, 35 %) peaks at 0.208 at μ 0.17
 against 0.200 (+4 %). The onset (1.29 g) stays as a golden value.
 
-**Pitch bandwidth: still open, but traced.** First the measurement: the
+**Pitch bandwidth (2.32): a part closed by physics.** Two textbook effects the model lacked, neither fitted: the
+stabiliser takes 0.85 of the free stream's dynamic pressure (in the wake of the cabin, the cowlings and the hub), and above
+25-45 kt the rotor wake's downwash at it follows the thrust, `H.fus.stab.kw` 0.5 of the far wake's 2·Δvi with Δvi = vi·(T−W)/T,
+lagged by the time the air takes from the disc to the tail (|x|/V, 0.13 s at 75 kt). Half, because in cruise the stabiliser lies
+1.8 m under the rear of the disc, at the wake's lower edge (a downwash gradient of about 0.25; the full wake would be 0.49).
+Measured at 75 kt: the pitch bandwidth 2.85 → 2.55 rad/s (kw 1 alone would give 2.50), the phase delay 93 → 95 ms, M_w
+−0.063 → −0.030 and at 100 kt −0.090 → −0.050; DLR's identified M_w of the type is slightly positive from about 50 kt on
+(Seher-Weiss, ACT/FHS System Identification Including Rotor and Engine Dynamics, JAHS 2019, Fig. 13). The trims move by less
+than 0.3° and 0.02 of stick from 40 to 130 kt. The rest of the gap stays KNOWN (bound 3.3 rad/s).
+
+**Pitch bandwidth: still open, but traced (2.3).** First the measurement: the
 sweeps now keep the collective at its trim value, as in a flight-test
 sweep; until 2.2 the autopilot held the height with it during the pitch
 sweeps, which added up to 50° of phase lead below 1.5 rad/s (the roll

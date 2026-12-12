@@ -160,7 +160,7 @@ console.log('■ R30 (2.27.0) The gamepad: the pedals on the left stick across, 
 {const [F,pad]=realistic('hover',null,'new');const run=(T,fn)=>{for(let i=0;i<Math.round(T/F.DT);i++){fn&&fn();F.padButtonsStep(F.DT);frame(F);}};run(0.5);const d0=F.TRIM.ped,M=F.PAD.map;
  check('the template: pedals on axis 0, collective up on ZR / RT (7), down on ZL / LT (6), pedal trim on L3 (10), trim on R3 (11)',M.ped&&M.ped.a===0&&M.colU.b===7&&M.colD.b===6&&M.btn.pedTrim.b===10&&M.btn.trim.b===11&&!M.col&&!M.pedL?1:0,1,1);
  run(0.4,()=>{pad.axes[0]=-1;});check('left stick fully left: the left pedal on its stop',F.SAS.stkPed,-1.01,-0.999);
- run(0.4,()=>{pad.axes[0]=-0.5;});check('half left: the push from the datum (the curve 1.25)',d0-F.SAS.stkPed,0.35,0.5);
+ run(0.4,()=>{pad.axes[0]=-0.5;});check('half left: the push from the datum (2.27.1: the cubic blend, 0.18)',d0-F.SAS.stkPed,0.14,0.22);
  run(0.4,()=>{pad.axes[0]=0;});check('let go: back at the datum',Math.abs(F.SAS.stkPed-d0),0,0.005);
  run(0.4,()=>{pad.axes[0]=-0.4;});const p=F.SAS.stkPed,c0=F.TRIM.lon;run(0.1,()=>{pad.buttons[10].value=1;pad.buttons[10].pressed=true;});pad.buttons[10].value=0;pad.buttons[10].pressed=false;run(0.3);
  check('held, the left stick pressed: the datum took the pedal',Math.abs(F.TRIM.ped-p),0,0.003);check('… the cyclic\'s datum untouched',Math.abs(F.TRIM.lon-c0),0,1e-9);

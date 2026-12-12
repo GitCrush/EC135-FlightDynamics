@@ -11,7 +11,7 @@ const EXERCISES={
   roof:{name:'Rooftop pad',reset:'approach',target:[-260,-420,3],brief:'The hospital pad, 22 m up at 500 m south-west of the field. No ground texture under the nose on short final: fly the approach on the pad markings and the perimeter lights, and keep an escape route until the skids are inside the ring.'},
   confined:{name:'Confined area',reset:'approach',brief:'The tree ring at 340 m to the south-east. A steep approach into it needs power in ground effect it will not have; plan the escape before committing.'},
   auto:{name:'Autorotation',reset:'high',trigger:'engfail',brief:'Both engines fail ten seconds after the reset. Collective down at once, 65-70 kt, NR in the green. Flare at 100 ft, level, cushion with the last of the rotor energy.'},
-  vrs:{name:'Vortex ring state',reset:'high',brief:'Slow to below 15 kt and let the sink pass 800 fpm with power on. When the VRS lamp comes on, recover: forward cyclic decisively with the collective up as power allows (the classical technique Airbus advises). With no room ahead, the Vuichard technique for a clockwise rotor: take-off power, left cyclic to a 15–20° bank, right pedal for the heading.'},
+  vrs:{name:'Vortex ring state',reset:'high',brief:'Slow to below 15 kt and let the sink pass 800 fpm with power on. When the VRS lamp comes on, recover: forward cyclic decisively with the collective up as power allows (the classical technique Airbus advises). With no room ahead, the Vuichard technique for this counterclockwise rotor: take-off power, right cyclic to a 15–20° bank, left pedal for the heading.'},
   approach:{name:'Approach with the phantom',reset:'approach',phantom:'approach',brief:'The phantom flies a 6° approach to the pad and terminates in a hover. Fly formation on it. It knows where the power comes in at translational lift.'},
   peak:{name:'Mountain top (the Kuppe)',reset:'approach',start:[1250,700,380,0,60],target:[2350,700,3],brief:'The rounded summit 1.1 km ahead, 260 m high, with a pad on its flat top and a windsock. Up there the air is thinner and the wind comes over the crest: approach into the wind, a little steeper than usual, and keep the escape downhill in mind. The flanks fall away on all sides: no ground cushion until the last metres.'},
   clearing:{name:'Forest clearing',reset:'hover',start:[200,-220,150,270,30],target:[200,-880,3],brief:'A clearing of some 50 m in the forest 660 m west, beyond the power line along the road (the wires sag to about 9 m between the pylons). Cross the line well above the pylons, then a steep approach into the clearing. The trees stand 11 to 17 m and are obstacles: blades in the crowns end the flight. Above their tops there is no ground cushion, and the downwash recirculates.'},
@@ -37,11 +37,11 @@ const MENU=[
   ['aids','Aids',[
     ['Level',[['profile','Level','select',['beginner','intermediate','realistic','custom'],{beginner:'Beginner',intermediate:'Intermediate',realistic:'Realistic',custom:'Custom'}],['profNote','','profnote'],['resetAll','','reset']]],
     ['Stability aids',[['sas','SAS rate damping + trim feedforward','check'],['attHold','Attitude command around trim (centred stick = calm)','check'],['cycLaw','Cyclic in forward flight (attitude aid)','select',['auto','rcah','acah'],{auto:'auto (mouse attitude, stick rate)',rcah:'rate command',acah:'attitude + trim'}],['hdgHold','Heading hold (pedals centred)','check'],['hoverAssist','Hover assist (stick = velocity)  H','check']]],
-    ['Coach',[['coach','Correction cues  K','check'],['coachVoice','Voice (speech)','check']]],
+    ['Coach',[['coachMode','Coach  K','select',['off','arrows','cues'],{off:'off',arrows:'arrows: what to do',cues:'cues: what the helicopter does (hover symbology)'}]]],
     ['Training displays',[['predict','Predicted path  P','check'],['predictT','Prediction: seconds ahead (auto: 6 in the hover to 30 at speed)','select',['auto','4','8','15','30']],['fpm','Flight path marker  F','check'],['rotorDisc','Rotor-state map','check']]],
   ]],
   ['controls','Controls',[
-    ['Mouse',[['mouse','Mouse cyclic','check'],['mouseButtons','Mouse buttons','select',['look','pedals'],{look:'look (right) · trim (left)',pedals:'pedals'}],['mouseTravel','Mouse travel (px for full stick)','range',300,2500,50,'px'],['mouseCurve','Mouse curve (stick per movement)','select',['linear','mild','strong']]]],
+    ['Mouse',[['mouse','Mouse cyclic','check'],['handFeel','Hand pace: a quick large move of the mouse or the thumb stick takes the time a hand on the cyclic takes','check'],['mouseButtons','Mouse buttons','select',['look','pedals'],{look:'look (right) · trim (left)',pedals:'pedals'}],['mouseTravel','Mouse travel (px for full stick)','range',300,2500,50,'px'],['mouseCurve','Mouse curve (stick per movement)','select',['linear','mild','strong']]]],
     ['Keyboard',[['kbdCol','Collective keys W/S','select',['metered','rate']],['kbdPed','Pedal keys A/D','select',['heading','rate']],['pedRate','Yaw rate per pedal key','range',10,45,5,'°/s']]],
     ['Gamepad / joystick',[['padMap','Template (this controller)','select',['gamepad','gamepad-ff','gamepad-raw','joystick','empty','custom'],{gamepad:'gamepad, standard layout','gamepad-ff':'gamepad, Firefox with 8 axes','gamepad-raw':'gamepad, Linux without the standard layout',joystick:'joystick',empty:'empty',custom:'its own mapping'}],['padColSpd','Collective speed (stick)','select',['slow','normal','fast'],{slow:'slow',normal:'normal',fast:'fast'}],['padLook','Look button','select',['both','hold'],{both:'click: on / off · held: while held',hold:'while held'}],['padPed','Pedal response','select',['rate','direct'],{rate:'yaw rate, heading held',direct:'pedal position'}],['padDead','Stick dead zone','range',0,0.2,0.01,''],['padCurve','Stick curve (cyclic, pedals)','select',['linear','mild','strong'],{linear:'linear',mild:'mild',strong:'strong'}],['padCyc','Cyclic response (thumb stick)','select',['gentle','normal','sharp'],{gentle:'gentle',normal:'normal (default)',sharp:'sharp (the whole cyclic)'}],['padPanel','','pad']],'wide'],
     ['All keys',[['keylist','','keylist']],'wide'],
@@ -52,7 +52,7 @@ const MENU=[
     ['Sky',[['cloud','Cloud cover','range',0,1,0.1,''],['tod','Time of day','range',6.5,19.5,0.5,'h'],['vis','Visibility','range',1.5,20,0.5,'km']]],
   ]],
   ['display','Display',[
-    ['View',[['view','Camera  1/2/3','select',['cockpit','chase','tower']],['fov','Cockpit field of view (across)','range',50,90,2,'°'],['panel3d','3D cockpit (trial)  5','check'],['fov3d','3D cockpit field of view (across)','range',60,110,2,'°'],['frame','Cockpit frame (attitude reference)','check'],['apr','Approach view (gaze down)  4','select',['off','on']],['aprChin','… with chin windows','check']]],
+    ['View',[['view','Camera  1/2/3','select',['cockpit','chase','tower']],['fov','Cockpit field of view (across)','range',50,90,2,'°'],['panel3d','3D cockpit (all of it)  5','check'],['cockpitOnly','Cockpit: no horizon lines or heading tape in the view (speed and altitude stay)','check'],['realPanel','The panel as in the EC135 (no trainer screens)','check'],['fov3d','3D cockpit field of view (across)','range',60,110,2,'°'],['frame','Cockpit frame (attitude reference)','check'],['apr','Approach view (gaze down)  4','select',['off','on']],['aprChin','… with chin windows','check']]],
     ['Extra windows',[['views','','views']]],
     ['HUD and sound',[['hud','HUD','check'],['sound','Sound','check'],['volume','Volume','range',0,100,5,'%']]],
     ['Graphics',[['gfx','Graphics (light for weak GPUs)','select',['auto','full','light']],['glinfo','','glinfo'],['perfTest','','perf']]],
@@ -71,16 +71,16 @@ if(cfg.fov===undefined)cfg.fov=72;if(cfg.fov3d===undefined)cfg.fov3d=90;if(cfg.p
 if(cfg.gfx===undefined){let g=null;try{g=localStorage.getItem('ec135fd.gfx');}catch(e){}cfg.gfx=['auto','full','light'].includes(g)?g:'auto';}   // graphics mode, see GFX in the renderer
 /* (2.14) Profiles: one choice for the aids, the coach and the displays (2.16.1: not the weather any more; no wind unless chosen). Changing any of them by
    hand (in the setup or by key) makes it 'custom'. Realistic: rate damping only, no attitude
-   command or heading hold, no coach, no predictor or trainer displays, no wind of its own. */
+   command or heading hold, no coach (the hover cues can be switched on), no predictor or trainer displays, no wind of its own. */
 const PROFILES={
-  beginner:{cfg:{sas:true,attHold:true,hdgHold:true,hoverAssist:false,cycLaw:'auto',predict:true,fpm:true,rotorDisc:true},coach:'cues'},
-  intermediate:{cfg:{sas:true,attHold:true,hdgHold:true,hoverAssist:false,cycLaw:'auto',predict:true,fpm:true,rotorDisc:true},coach:'off'},
-  realistic:{cfg:{sas:true,attHold:false,hdgHold:false,hoverAssist:false,cycLaw:'auto',predict:false,fpm:false,rotorDisc:false},coach:'off'}};
+  beginner:{cfg:{sas:true,attHold:true,hdgHold:true,hoverAssist:false,cycLaw:'auto',predict:true,fpm:true,rotorDisc:true,cockpitOnly:false,realPanel:false},coach:'arrows'},
+  intermediate:{cfg:{sas:true,attHold:true,hdgHold:true,hoverAssist:false,cycLaw:'auto',predict:true,fpm:true,rotorDisc:true,cockpitOnly:false,realPanel:false},coach:'off'},
+  realistic:{cfg:{sas:true,attHold:false,hdgHold:false,hoverAssist:false,cycLaw:'auto',predict:false,fpm:false,rotorDisc:false,cockpitOnly:true,realPanel:true},coach:'off'}};   // (2.30.1) the cues only when switched on (the coach's Cues, K)
+const LEVEL_SHORT={beginner:'All aids, and the coach shows each correction',intermediate:'All aids, no coach',realistic:'As the EC135 flies: rate damping only, no coach'};   // (2.30.1) the welcome card's one line
 const PROFILE_NOTE={beginner:'Sets the aids, the coach and the displays (the wind is set under Weather & aircraft). Beginner: all aids on, the coach shows the corrections, the predicted path.',intermediate:'All aids on, no coach, the predicted path.',
-  realistic:'Rate damping only, as on the EC135\'s basic SAS: the stick is the cyclic, the pedals are the Fenestron (always the pedal position here). Hold the attitude you want, trim (T, the right stick\'s press), let go; beep trim for the cyclic\'s fine part. The left stick across is the pedals (pressed, it trims the pedal where it is), the triggers the collective. Keys A / D push the pedals while pressed (both: trim). Collective changes need pedal. No heading hold, coach, predictor or rotor map.',custom:'Changed by hand; pick a profile to start from one again.'};
+  realistic:'Rate damping only, as on the EC135\'s basic SAS: the stick is the cyclic, the pedals are the Fenestron (always the pedal position here). Hold the attitude you want, trim (T, the right stick\'s press), let go; beep trim for the cyclic\'s fine part. The left stick across is the pedals (pressed, it trims the pedal where it is), the triggers the collective. Keys A / D push the pedals while pressed (both: trim). Collective changes need pedal. No heading hold, predictor or rotor map; in the cockpit the panel\'s instruments as in the EC135, and of the HUD only the speed and the altitude (Display: the horizon lines and the heading tape back). For what your body would feel in the aircraft, switch on the coach\'s Cues (K) after the AH-64\'s hover symbology: around the centre of the view the drift as a line, a circle where it goes within a second (hold it on the cross), your hover point as a box, the radar altitude.',custom:'Changed by hand; pick a profile to start from one again.'};
 /* (2.14) Weather presets for the wind block (the direction stays) */
 const WEATHER={calm:{spd:0,turb:0,gust:0},breeze:{spd:8,turb:0.5,gust:3},gusty:{spd:14,turb:1.0,gust:8},strong:{spd:22,turb:1.75,gust:12}};
-function coachMode(){return !COACH.on?'off':COACH.voice?'voice':'cues';}
 function coachWant(m){UI.coachMode=m;if(UI.started)coachSet(m);}   // before the start the welcome card's buttons switch it on (the legend's 20 s begin there)
 /* (2.16.1) A level or a weather preset chosen on the welcome card used to switch the wind at once while the
    trimmed hover waited behind the card: 14 kt into an aircraft trimmed for calm air drifts at 7 m/s within 5 s.
@@ -100,27 +100,29 @@ function profileCheck(){   // a setting changed by hand: the profile and the wea
 /* (2.14) The settings stay in this browser (until 2.13 only the graphics and the gamepad's mapping did):
    saved once a second when something changed, never during a lesson or the performance test (they set
    their own), and read before the setup is built. */
-const PERSIST=['pedSet','mass','cgx','dT','sas','attHold','hdgHold','hoverAssist','cycLaw','kbdCol','kbdPed','pedRate','mouse','mouseButtons','mouseTravel','mouseCurve',
-  'view','fov','fov3d','panel3d','cloud','tod','vis','frame','htYaw','htPitch','aprChin','hud','rotorDisc','fpm','predict','predictT','sound','volume','profile','weather'];
-function settingsSnap(){const Wn=windNow(),o={v:7,cfg:{},wind:{dir:WIND.dir,spd:Wn.spd,turb:Wn.turb,gust:Wn.gust},coach:UI.started?coachMode():UI.coachMode};for(const k of PERSIST)if(cfg[k]!==undefined)o.cfg[k]=cfg[k];return o;}
+const PERSIST=['pedSet','mass','cgx','dT','sas','attHold','hdgHold','hoverAssist','cycLaw','kbdCol','kbdPed','pedRate','mouse','handFeel','mouseButtons','mouseTravel','mouseCurve',
+  'view','fov','fov3d','panel3d','cloud','tod','vis','frame','htYaw','htPitch','aprChin','hud','cockpitOnly','realPanel','rotorDisc','fpm','predict','predictT','sound','volume','profile','weather'];
+function settingsSnap(){const Wn=windNow(),o={v:9,cfg:{},wind:{dir:WIND.dir,spd:Wn.spd,turb:Wn.turb,gust:Wn.gust},coach:UI.started?coachMode():UI.coachMode};for(const k of PERSIST)if(cfg[k]!==undefined)o.cfg[k]=cfg[k];return o;}
 function settingsSave(){if(TUTOR.on||PT.on||REPLAY.on)return;profileCheck();try{const j=JSON.stringify(settingsSnap());if(j!==UI.savedJ){localStorage.setItem('ec135fd.settings',j);UI.savedJ=j;}}catch(e){}}
 function settingsLoad(){let o=null;try{o=JSON.parse(localStorage.getItem('ec135fd.settings')||'null');}catch(e){}
-  if(!o||!o.cfg){profileApply('beginner');UI.coachMode='cues';return false;}   // the first start: Beginner, every aid and the coach (the setup's Level takes them away)
+  if(!o||!o.cfg){profileApply('beginner');UI.coachMode='arrows';return false;}   // the first start: Beginner, every aid and the coach (the setup's Level takes them away)
   for(const k of PERSIST){const v=o.cfg[k];if(v!==undefined&&(cfg[k]===undefined||typeof v===typeof cfg[k]))cfg[k]=v;}
   if(o.wind&&(o.v||1)>=2)for(const k of ['dir','spd','turb','gust'])if(typeof o.wind[k]==='number')WIND[k]=o.wind[k];   // (2.16.1) until then a level set the wind: dropped, calm air
   if((o.v||1)<2)cfg.weather='calm';
   if((o.v||1)<4&&o.cfg.mouseCal)cfg.mouseTravel=1600;
   if((o.v||1)<5&&o.cfg.cycLaw==='rcah')cfg.cycLaw='auto';
-  if((o.v||1)<7&&o.cfg.pedSet==='stay')cfg.pedSet='auto';   // (2.26.2) 'stay' was the default (2.25.0): with digital triggers it could not be flown
+  if((o.v||1)<7&&o.cfg.pedSet==='stay')cfg.pedSet='auto';
+  if((o.v||1)<8&&o.cfg.profile==='realistic'){cfg.cockpitOnly=true;cfg.realPanel=true;}   // (2.28.0) the real cockpit belongs to Realistic   // (2.26.2) 'stay' was the default (2.25.0): with digital triggers it could not be flown
   if((o.v||1)<6)cfg.aprChin=true;   // (2.17.2) off was the default from 2.13 for the frame rate; the windows are drawn in the view's pass now   // (2.16.8) the rate command was the default until now: 'auto' gives the mouse the attitude command with trim   // (2.16.5) a travel set by the pad fitting (2.14 to 2.16.4) goes back to the default
-  UI.coachMode=['off','cues','voice'].includes(o.coach)?o.coach:'cues';UI.savedJ=JSON.stringify(o);return true;}
+  UI.coachMode=(o.v||1)<9?(o.coach==='off'?'off':'arrows'):['off','arrows','cues'].includes(o.coach)?o.coach:'arrows';UI.savedJ=JSON.stringify(o);return true;}   // (2.30.0) until then 'cues' were the arrows and 'voice' the arrows spoken
 function settingsReset(){try{localStorage.removeItem('ec135fd.settings');localStorage.removeItem('ec135fd.gfx');}catch(e){}location.reload();}
-function cfgGet(k){if(k==='startFault'){const x=ENGFAULT.next;return x?x.kind+(x.i+1):'none';}if(k==='coach')return COACH.on;if(k==='coachVoice')return COACH.voice;if(k==='wdir')return WIND.dir;if(k==='wspd')return WIND.spd;if(k==='wturb')return WIND.turb;if(k==='wgust')return WIND.gust;if(k==='padMap')return DEV.padMap;if(k==='padDead')return cfg.padDead;return cfg[k];}
-function cfgSet(k,v){if(k==='startFault'){ENGFAULT.next=v==='none'?null:{kind:v.slice(0,-1),i:+v.slice(-1)-1};if(v!=='none')dlNote(`Armed: the next start of ENG ${v.slice(-1)} will be a ${v.startsWith('hot')?'hot':'hung'} start`);return;}if(k==='profile'){if(v!=='custom')profileApply(v);return;}if(k==='weather'){if(v!=='custom'){weatherApply(v);uiSync();}return;}if(k==='coach'){coachSet(v?(COACH.voice?'voice':'cues'):'off');return;}if(k==='coachVoice'){coachSet(v?'voice':(COACH.on?'cues':'off'));return;}if(k==='wdir')WIND.dir=v;else if(k==='wspd')WIND.spd=v;else if(k==='wturb')WIND.turb=v;else if(k==='wgust')WIND.gust=v;else if(k==='padMap'){DEV.padMap=v;if(v!=='custom')padPreset(v);else padEdited();}else if(k==='padDead'){cfg.padDead=v;padSave();}else if(k==='padCurve'||k==='padCyc'||k==='padColSpd'||k==='padPed'||k==='padLook'){cfg[k]=v;padSave();}else cfg[k]=v;
+function cfgGet(k){if(k==='startFault'){const x=ENGFAULT.next;return x?x.kind+(x.i+1):'none';}if(k==='coachMode')return coachMode();if(k==='wdir')return WIND.dir;if(k==='wspd')return WIND.spd;if(k==='wturb')return WIND.turb;if(k==='wgust')return WIND.gust;if(k==='padMap')return DEV.padMap;if(k==='padDead')return cfg.padDead;return cfg[k];}
+function cfgSet(k,v){if(k==='startFault'){ENGFAULT.next=v==='none'?null:{kind:v.slice(0,-1),i:+v.slice(-1)-1};if(v!=='none')dlNote(`Armed: the next start of ENG ${v.slice(-1)} will be a ${v.startsWith('hot')?'hot':'hung'} start`);return;}if(k==='profile'){if(v!=='custom')profileApply(v);return;}if(k==='weather'){if(v!=='custom'){weatherApply(v);uiSync();}return;}if(k==='coachMode'){coachSet(v);return;}if(k==='wdir')WIND.dir=v;else if(k==='wspd')WIND.spd=v;else if(k==='wturb')WIND.turb=v;else if(k==='wgust')WIND.gust=v;else if(k==='padMap'){DEV.padMap=v;if(v!=='custom')padPreset(v);else padEdited();}else if(k==='padDead'){cfg.padDead=v;padSave();}else if(k==='padCurve'||k==='padCyc'||k==='padColSpd'||k==='padPed'||k==='padLook'){cfg[k]=v;padSave();}else cfg[k]=v;
   if(k==='view')setView(v);
   if(k==='gfx')gfxSet(v);
 }
-function setView(v){cfg.view=v;R3.cam.chasePos=null;uiSync();}
+function setView(v){cfg.view=v;uiSync();}
+function chaseBehind(){R3.cam.chaseYaw=0;R3.cam.chaseEl=0.32;}   // (2.31.2) the chase camera back behind the aircraft
 /* (2.17.1) The menu built from MENU: a tab bar, per tab a grid of cards. The blocks that lived in the side panel
    keep their element ids, so the wiring in boot() and the updates elsewhere find them where they are now. */
 const MENU_BLOCK={
@@ -200,7 +202,8 @@ function trimNow(sec){
   AP.on=false;AP.posN=AP.posE=null;trimHandover(o);DEV.kbd.col=o.col;DEV.kbd.psiRef=S.eul[2];DEV.kbd.ped=0;DEV.kbd.lon=DEV.kbd.lat=0;IN.trimLon=IN.trimLat=IN.trimPed=0;
   COACH.trimTh=S.eul[1];COACH.trimPhi=S.eul[0];S.log=[];S.t=0;S.logT=0;
 }
-function uiReset(kind){afcsOff();guideReset();AFCS_UI.note=null;AFCS_UI.trail=[];AFCS_UI.base=null;AP.on=false;AP.kci=undefined;PRED.res=null;PRED.past.length=0;PRED.Tauto=6;PRED.gen++;PRED.main=null;PRED.busy=false;reset(kind);SAS.init=false;if(typeof afcsButtons==='function')afcsButtons();if(HUD.aoaMap)HUD.aoaMap.fill(NaN);SCORE.n=0;SCORE.sum=0;SCORE.max=0;SCORE.hsum=0;const sc=document.getElementById('score');if(sc)sc.textContent='';DEV.kbd.col=IN.col;DEV.kbd.psiRef=S.eul[2];DEV.kbd.lon=DEV.kbd.lat=DEV.kbd.ped=0;R3.cam.chasePos=null;HUD.incText='';for(const k in INC_LAST)delete INC_LAST[k];
+function uiReset(kind){UI.debrief=null;UI.debriefT=0;afcsOff();   // (2.31.1) a restart takes the debrief away
+  guideReset();AFCS_UI.note=null;AFCS_UI.trail=[];AFCS_UI.base=null;AP.on=false;AP.kci=undefined;PRED.res=null;PRED.past.length=0;PRED.Tauto=6;PRED.gen++;PRED.main=null;PRED.busy=false;reset(kind);SAS.init=false;if(typeof afcsButtons==='function')afcsButtons();if(HUD.aoaMap)HUD.aoaMap.fill(NaN);SCORE.n=0;SCORE.sum=0;SCORE.max=0;SCORE.hsum=0;const sc=document.getElementById('score');if(sc)sc.textContent='';DEV.kbd.col=IN.col;DEV.kbd.psiRef=S.eul[2];DEV.kbd.lon=DEV.kbd.lat=DEV.kbd.ped=0;R3.cam.chasePos=null;HUD.incText='';for(const k in INC_LAST)delete INC_LAST[k];
   if(kind!=='pad'&&kind!=='cold')trimNow(8);
   else{/* on the ground: find the hover trim for this mass, CG and wind in fast time at 3 m,
           then put the aircraft back on the pad. Lift-off then starts with the right stick. */
@@ -550,7 +553,7 @@ function apMenuInit(){
 function afcsButtons(){const f=S.ias>40*KT,b=id=>document.getElementById(id);
   if(b('asAlt'))b('asAlt').classList.toggle('on',AFCS.alt||AFCS.vs);if(b('asHdg'))b('asHdg').classList.toggle('on',AFCS.hdg);
   const sp=b('asSpd');if(sp){sp.textContent=f?'IAS':'HOV';sp.classList.toggle('on',f?AFCS.ias:AFCS.hov);}apMenuSync();}
-function coachButtons(){const m=!COACH.on?'coachOff':COACH.voice?'coachVoice':'coachCues';for(const id of ['coachOff','coachCues','coachVoice']){const b=document.getElementById(id);if(b)b.classList.toggle('on',id===m);}}
+function coachButtons(){const m={off:'coachOff',arrows:'coachArrows',cues:'coachCues'}[coachMode()];for(const id of ['coachOff','coachArrows','coachCues']){const b=document.getElementById(id);if(b)b.classList.toggle('on',id===m);}}
 function sideUpdate(dtF){
   debriefCheck(dtF||1/60);
   const el=id=>document.getElementById(id);const f0=v=>String(Math.round(v)||0);   // no "-0"
@@ -566,6 +569,8 @@ function sideUpdate(dtF){
   UI.sideAcc=(UI.sideAcc||0)+(dtF||1/60);if(UI.sideAcc<1/15)return;UI.sideAcc=0;
   if(UI.sideT%15===0)afcsButtons();
   const set=(id,v)=>{const e=el(id);if(e&&e.__t!==v){e.__t=v;e.textContent=v;}},col=(id,v)=>{const e=el(id);if(e&&e.__c!==v){e.__c=v;e.style.color=v;}};
+  /* (2.28.0) 'the instruments only' in the cockpit: the side panel's flight figures go too (the EC135 has none of them) */
+  {const e=document.querySelector('#hud .pfd'),off=cfg.cockpitOnly&&cfg.view==='cockpit';if(e&&e.__off!==off){e.__off=off;e.style.display=off?'none':'';}}
   set('bigIas',f0(S.ias/KT));set('bigAlt',f0(S.hAGL/FT));set('bigVs',f0(S.vs/FPM));
   set('bigNr',S.NR.toFixed(1));set('bigFli',S.eng.fli.toFixed(1));
   {const tu=TUTOR.on,L=tu?LESSONS[TUTOR.li]:null,vis=(id,v)=>{const e=el(id);if(e&&e.__v!==v){e.__v=v;e.style.display=v?'':'none';}};   // (2.17.1) what is flown now
@@ -584,7 +589,7 @@ function sideUpdate(dtF){
 function welcomeLevels(){const box=document.getElementById('wLevel');if(!box)return;
   if(!box.childElementCount){for(const [n,l] of [['beginner','Beginner'],['intermediate','Intermediate'],['realistic','Realistic']]){const b=document.createElement('button');b.dataset.p=n;b.textContent=l;b.title=PROFILE_NOTE[n];b.onclick=()=>{profileApply(n);b.blur();};box.appendChild(b);}}
   for(const b of box.querySelectorAll('button'))b.classList.toggle('on',b.dataset.p===cfg.profile);
-  const t=document.getElementById('wLevelNote');if(t)t.textContent=PROFILE_NOTE[cfg.profile]||'';}
+  const t=document.getElementById('wLevelNote');if(t)t.textContent=LEVEL_SHORT[cfg.profile]||'Your own settings';}
 /* ═══ (2.20.0) EXTRA WINDOWS: THE VIEW OUT OF THE DOORS ═══
    Menu › Display › Extra windows opens the view out of the left or the right door in a window of its own, to drag onto another
    screen beside this one (a browser cannot place a window on a screen of its choosing, and under Wayland not at all). The extra
@@ -594,7 +599,7 @@ function welcomeLevels(){const box=document.getElementById('wLevel');if(!box)ret
    velocity and rates for the few milliseconds between two messages, so it does not judder. It aims itself beside this view
    (its middle the main view's half width plus its own half width to the side, the same gaze down), and is aimed by dragging in
    it, its field of view set by the wheel. Every extra window draws the scene again: by default in light graphics at 30 frames a
-   second, the instrument panel in it 4 times a second, so an integrated GPU (Vega 7) can feed two. The keys and the controller
+   second, the instrument panel in it 4 times a second, so an integrated GPU can feed two. The keys and the controller
    work in it as here (it passes them on), and clicking into it does not pause the flight. */
 const VIEW={side:null,wins:{},msg:null,rxT:0,helloT:0,padT:0,last:0,lastDraw:0,n:0,focusT:-1e9,padIn:null,padInT:-1e9,
   yaw:0,pitch:0,fov:90,frame:true,q:'light',barT:0,drag:null,p0:null,q0:null,psi0:0};
@@ -722,22 +727,23 @@ function boot(){
   const ts=document.getElementById('tutorSel');LESSONS.forEach((L,i)=>{const op=document.createElement('option');op.value=String(i);op.textContent=(i+1)+' · '+L.title;ts.appendChild(op);});
   document.getElementById('tutorStart').onclick=()=>{tutorStart(parseInt(ts.value));document.getElementById('tutorStart').blur();};
   document.getElementById('tutorStop').onclick=()=>tutorStop();
-  for(const [id,m] of [['coachOff','off'],['coachCues','cues'],['coachVoice','voice']])document.getElementById(id).onclick=()=>{coachSet(m);document.getElementById(id).blur();};
-  coachSet(UI.coachMode||'cues');   // (2.16.1) the saved or the level's coach from the first frame
+  for(const [id,m] of [['coachOff','off'],['coachArrows','arrows'],['coachCues','cues']])document.getElementById(id).onclick=()=>{coachSet(m);document.getElementById(id).blur();};
+  coachSet(UI.coachMode||'arrows');   // (2.16.1) the saved or the level's coach from the first frame
   for(const [id,k] of [['asAlt',()=>AFCS.vs?'vs':'alt'],['asHdg',()=>'hdg'],['asSpd',()=>S.ias>40*KT?'ias':'hov']])document.getElementById(id).onclick=()=>{afcsToggle(k());document.getElementById(id).blur();};afcsButtons();apMenuInit();
   ts.onchange=()=>{if(TUTOR.on)tutorStart(parseInt(ts.value));ts.blur();};
   document.querySelectorAll('#menuBody select').forEach(el=>el.addEventListener('change',()=>el.blur()));
   // welcome card: the first thing a new pilot sees
   const w=document.getElementById('welcome');
-  /* (2.22.0) two ways in, each saying what it does; how to hold the controls in one line; the level chosen here */
+  /* (2.22.0) two ways in, each saying what it does; the level chosen here. (2.30.1) A line to say what it is, the controls as
+     keys along the foot; nothing else on the screen until the start */
   const wl=()=>{w.querySelector('h1').textContent='EC135 Flight Dynamics';
-    w.querySelector('p').textContent='A helicopter has four controls that all act on each other. The tutor hands them to you one at a time in thirteen lessons; free flight starts you in a trimmed hover.';
-    const c=document.getElementById('wCtl');if(c)c.innerHTML='Click into the view and the mouse is the stick (<kbd>Esc</kbd> lets it go). <kbd>W</kbd> <kbd>S</kbd> move the collective, <kbd>A</kbd> <kbd>D</kbd> the pedals, <kbd>?</kbd> lists every key. A gamepad or joystick works as soon as it is plugged in.';
+    w.querySelector('.lead').textContent='Learn to fly a helicopter, one control at a time.';
+    const c=document.getElementById('wCtl');if(c)c.innerHTML='<span><kbd>Click</kbd> mouse stick</span><span><kbd>W</kbd><kbd>S</kbd> collective</span><span><kbd>A</kbd><kbd>D</kbd> pedals</span><span><kbd>?</kbd> all keys</span><span>gamepad: plug in</span>';
     const b=(id,t,s)=>{const e=document.getElementById(id);e.textContent=t;const m=document.createElement('small');m.textContent=s;e.appendChild(m);};
-    b('wTutor','Start lesson 1','The tutor hands you the controls one at a time');b('wFree','Fly free','A trimmed hover over the airfield');};
+    b('wTutor','Start lesson 1','13 guided lessons');b('wFree','Fly free','From a trimmed hover');};
   wl();
   welcomeLevels();
-  const go=()=>{w.style.display='none';UI.started=true;soundStart();coachSet(UI.coachMode||'cues');};
+  const go=()=>{w.style.display='none';document.body.classList.remove('welcoming');UI.started=true;soundStart();coachSet(UI.coachMode||'arrows');};
   document.getElementById('wTutor').onclick=()=>{go();tutorStart(0);};
   document.getElementById('wFree').onclick=()=>{go();startExercise(UI.ex||'free');};   // (2.16.1) trimmed anew in the air the level chose
   window.addEventListener('blur',()=>{const p=()=>{if(!UI.paused){UI.paused=true;UI.autoPaused=true;}};if(viewOpenCount())setTimeout(()=>{if(!document.hasFocus()&&performance.now()-VIEW.focusT>400)p();},200);else p();});   // (2.20.0) into an extra window it flies on

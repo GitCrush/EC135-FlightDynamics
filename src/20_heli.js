@@ -164,7 +164,14 @@ const H={
     down:0.025,                            // rotor download on the fuselage in hover, share of thrust
     /* Stabiliser: 2.6 m span, 0.52 m chord, inverted GA(W)-1 with Gurney
        flaps and end plates 0.36 m², fin 0.9 m² (ERF 1997). */
-    stab:{x:-4.90,z:0.15,S:1.35,i0:-1.5*DEG,a:4.5,aStall:15*DEG},
+    /* (2.32.0) eta: the dynamic pressure at the stabiliser, in the wake of the cabin, the cowlings and the hub, 0.85 of the free
+       stream (the textbook value for a tail in the fuselage's wake). kw: in forward flight the rotor wake's downwash at the
+       stabiliser follows the thrust: a pull or a gust that adds thrust adds downwash there and takes part of the stabiliser's
+       restoring lift away (the downwash gradient of a fixed-wing tail). 1 would be the far wake's full 2 vi; the stabiliser,
+       1.8 m under the rear of the disc, lies at the wake's lower edge in cruise: half, a gradient of about 0.25. Both are
+       textbook effects the model lacked, not fitted: with them the pitch bandwidth at 75 kt is 2.55 rad/s (2.85 before,
+       1.84 published) and M_w -0.030 (-0.063), towards DLR's identified slightly positive M_w (JAHS 2019, Fig. 13). */
+    stab:{x:-4.90,z:0.15,S:1.35,i0:-1.5*DEG,a:4.5,aStall:15*DEG,eta:0.85,kw:0.5},
     /* Fin camber and incidence as one zero-sideslip lift coefficient. Airbus
        (IN 3540): the Fenestron's large fin carries the anti-torque in
        cruise and the pedal goes back to the zero-thrust position; in

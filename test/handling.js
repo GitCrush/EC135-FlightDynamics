@@ -185,7 +185,7 @@ console.log('\n■ Gamepad mapping: learning, slider collective, dead zone, bloc
 {const F=fresh('hover');F.padPreset('gamepad');const pad={index:0,id:'t',connected:true,axes:[0,0,0,0],buttons:Array.from({length:16},()=>({value:0}))};F.pads[0]=pad;F.cfg.padDead=0.06;F.cfg.padCurve='linear';
  const vals=[];for(const a of [0.05,0.061,0.07,0.1]){pad.axes[2]=a;F.inputStep(F.DT);vals.push(F.padSample().lat);}   // (2.20.0) as the stick gives it: the aircraft takes it through a 0.1 s lag
  check('dead zone: nothing below 6 %',Math.abs(vals[0]),0,0.0001,'');check('dead zone: no step at its edge (raw just above)',Math.abs(vals[1]),0,0.01,'');check('dead zone: scaled above it (10 % → ~4 %)',vals[3],0.03,0.05,'');
- F.cfg.padCurve='mild';pad.axes[2]=0.5;F.inputStep(F.DT);check('(2.20.0) mild curve, thumb stick: half the stick → 25 % (cubic blend after the dead zone)',F.padSample().lat,0.23,0.27,'');
+ F.cfg.padCurve='mild';pad.axes[2]=0.5;F.inputStep(F.DT);check('(2.32.0) mild curve, thumb stick: half the stick → 20 % (cubic blend after the dead zone; 2.20: 25 %)',F.padSample().lat,0.19,0.22,'');
  F.PAD.prof[F.PAD.active].kind='stick';check('(2.21.0) … a long-travel stick keeps the power 1.25: 39 %',F.padSample().lat,0.37,0.40,'');F.pads[0]=null;}
 console.log('\n■ (2.21.1) A thumb stick: the attitude command follows it at a limited rate, straight forward does not roll');
 {const F=fresh('hover');F.padPreset('gamepad');const pad={index:0,id:'t',mapping:'standard',connected:true,axes:[0,0,0,0],buttons:Array.from({length:17},()=>({value:0,pressed:false}))};F.pads[0]=pad;F.cfg.padCyc='normal';let pm=0,phm=0;const ph0=trace(F).phi;

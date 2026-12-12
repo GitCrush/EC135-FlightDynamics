@@ -10,7 +10,7 @@
    clouds give an altitude and drift cue. The rotor is drawn from the
    live blade states (azimuth, flap angle, coning) and the shadow on the
    ground is the height cue it is in the real aircraft. */
-const R3={gl:null,pr:{},m:{},w:1,h:1,vp:null,cam:{pos:[0,0,-3],f:[1,0,0],u:[0,0,-1],chasePsi:0,chasePos:null},time:0,turb:0};
+const R3={gl:null,pr:{},m:{},w:1,h:1,vp:null,cam:{pos:[0,0,-3],f:[1,0,0],u:[0,0,-1],chaseYaw:0,chaseEl:0.32,lastView:null},time:0,turb:0};
 /* World coordinates in metres reach 4000: the fragment shaders need
    highp (mediump is a 16-bit float on Apple and mobile GPUs, useless
    beyond a few hundred metres), and the hash must not feed sin() with
@@ -36,6 +36,36 @@ void main(){vec3 n=normalize(vN);float d=max(dot(n,uSun),0.0)*cloudShadow(vW.xy,
   vec3 c=vC*(amb*uAmbC+0.62*d*uSunC);
   if(uSpec>0.0){vec3 v=normalize(uCam-vW);float sp=pow(max(dot(reflect(-uSun,n),v),0.0),28.0);c+=uSunC*sp*uSpec*step(0.0,dot(n,uSun));}   // painted metal and glass catch the sun
   float dist=length(vW-uCam);float f=1.0-exp(-dist*uFogK);c=mix(c,uFog,f);gl_FragColor=vec4(c,uAlpha);}`;
+/* (2.33.0) The buildings' own shader: the scenery's static meshes carry in aT the ground's z under each vertex and a
+   material (0: no shadow, 1: plain, 2: a wall with windows, 3: a glass facade, 4: a house, windows on the ground floor only). A wall's windows are drawn in the
+   shader, by the height over the ground (floors of 3.2 m) and the distance along the wall (bays of 2.9 m): the
+   panes dark with a little of the sky in them, each its own shade, a glint of the sun on the glass; filtered by
+   the pixel's footprint, so from afar a wall is its mean. Until 2.32 every floor's band of windows was a box of its
+   own (a third of the town's triangles) and one flat colour. At dusk (uNight) four windows in ten are lit. */
+const VS_BLD=`attribute vec3 aP;attribute vec3 aN;attribute vec3 aC;attribute vec2 aT;uniform mat4 uMVP;varying vec3 vN;varying vec3 vC;varying vec3 vW;varying vec2 vT;
+void main(){vW=aP;vN=aN;vC=aC;vT=aT;gl_Position=uMVP*vec4(aP,1.0);}`;
+const FS_BLD=`#extension GL_OES_standard_derivatives : enable
+${GLSL_PREC}varying vec3 vN;varying vec3 vC;varying vec3 vW;varying vec2 vT;uniform vec3 uSun;uniform vec3 uCam;uniform float uAlpha;uniform vec3 uFog;uniform float uFogK;
+uniform vec3 uSunC;uniform vec3 uAmbC;uniform float uCloud;uniform vec2 uWind;uniform float uT;uniform sampler2D uNoise;uniform float uNight;
+float h(vec2 p){p=mod(p,4096.0);vec3 q=fract(vec3(p.xyx)*vec3(0.1031,0.1030,0.0973));q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+float cloudShadow(vec2 p,float alt){vec2 uv=p+uSun.xy/max(-uSun.z,0.12)*(1500.0-alt)-uWind*uT;float k=dot(texture2D(uNoise,uv/13600.0),vec4(0.5,0.25,0.125,0.0625));return 1.0-0.6*smoothstep(0.55-uCloud*0.25,0.75-uCloud*0.2,k)*step(0.01,uCloud);}
+void main(){vec3 n=normalize(vN),c=vC;float dist=length(vW-uCam),em=0.0,sp=0.0;
+  vec2 q=vec2(dot(vW.xy,vec2(-n.y,n.x))/2.9,(vT.x-vW.z)/3.2);
+#ifdef GL_OES_standard_derivatives
+  vec2 fq=max(fwidth(q),vec2(1e-4));
+#else
+  vec2 fq=vec2(max(dist*0.0007,1e-4));
+#endif
+  if(vT.y>1.5&&abs(n.z)<0.3){float gl=step(2.5,vT.y)*step(vT.y,3.5);vec2 f=fract(q),hw=mix(vec2(0.30,0.25),vec2(0.46,0.33),gl);
+    float fade=1.0-smoothstep(0.35,0.9,max(fq.x,fq.y)),cov=4.0*hw.x*hw.y;
+    float w=clamp((hw.x-abs(f.x-0.5))/fq.x+0.5,0.0,1.0)*clamp((hw.y-abs(f.y-0.53))/fq.y+0.5,0.0,1.0)*step(0.0,q.y)*(vT.y>3.5?step(q.y,1.0):1.0),r=mix(0.5,h(floor(q)+vec2(3.7,9.1)),fade);
+    w=mix(cov,w,fade);vec3 v=(uCam-vW)/dist;
+    c=mix(c,mix(mix(vec3(0.07,0.09,0.12),vec3(0.10,0.17,0.25),gl),uFog,0.14+0.30*r+0.25*gl),w);
+    sp=pow(max(dot(reflect(-uSun,n),v),0.0),24.0)*w*(0.35+0.45*gl)*step(0.0,dot(n,uSun));
+    em=uNight*mix(cov*0.38,w*step(0.62,r),fade)*(0.75+0.5*fract(r*7.3));}
+  float d=max(dot(n,uSun),0.0)*cloudShadow(vW.xy,-vW.z);float amb=mix(0.30,0.52,clamp(-n.z*0.5+0.5,0.0,1.0));
+  c=c*(amb*uAmbC+0.62*d*uSunC)+uSunC*sp+vec3(1.0,0.78,0.46)*em;
+  float f=1.0-exp(-dist*uFogK);gl_FragColor=vec4(mix(c,uFog,f),uAlpha);}`;
 /* Shadows of the scenery (2.11): the static meshes (buildings, the village, the farms, pylons) carry the ground's z
    under each vertex in aT.x (the mesh builder's wDefault; aT.y = 0 marks pieces without a shadow, the wires);
    each vertex goes down the sun's ray to that plane, then a little toward the eye (at most 2.5 m, along the line
@@ -92,7 +122,6 @@ void main(){
   vec4 nF=texture2D(uNoise,p/25.6+vec2(0.07,0.61));     // R 1.6 m, G 0.8 m, B 0.4 m, A 0.1 m
 #ifndef LITE
   vec4 nX=texture2D(uNoise,p/9.86+vec2(0.83,0.41));     // R 0.62 m, G 0.31 m, B 0.15 m, A 3.9 cm
-  vec4 nW=texture2D(uNoise,(p+uT*(vec2(0.30,-0.22)+uWind*0.08))/144.0+vec2(0.19,0.77));   // the lake's surface, drifting (with the wind)
 #endif
   /* fields (2.10): 90 m cells, each left whole, halved or quartered by its hash, every piece with a crop of its
      own (meadow, green crop, ripe grain, stubble, maize, ploughed, fallow) and its row direction; hedgerows and
@@ -151,7 +180,7 @@ void main(){
 #endif
   float fr=smoothstep(1300.0,2300.0,dist);   // beyond the trees drawn (~2 km) the forest as one: darker, mottled
   fld=mix(fld,mix(vec3(0.20,0.27,0.13),mix(vec3(0.11,0.19,0.09),vec3(0.21,0.30,0.14),nM.r),fr),smoothstep(0.5,0.65,fd)*mix(0.7,0.95,fr));
-  vec3 rock=mix(vec3(0.42,0.38,0.33),vec3(0.55,0.50,0.44),nM.g);
+  vec3 rock=mix(vec3(0.40,0.36,0.32),vec3(0.57,0.52,0.45),nM.g)*(0.88+0.24*tri(alt/6.0+nB.g*5.0,fwa/6.0));   // (2.33.0) in beds of some 6 m, warped
   float hiA=smoothstep(250.0,600.0,alt);   // grass holds on steeper ground low down (rock from 26° below 250 m, from 17° above 600 m)
   fld=mix(fld,rock,clamp(smoothstep(mix(0.10,0.045,hiA),mix(0.20,0.09,hiA),slope)+smoothstep(560.0,720.0,alt+(nB.b-0.5)*90.0)*0.7,0.0,1.0));
   if(alt>600.0)fld=mix(fld,vec3(0.90,0.93,0.97)*(0.92+0.1*nM.b),smoothstep(700.0,760.0,alt+(nB.r-0.5)*140.0)*(1.0-smoothstep(0.22,0.40,slope)));
@@ -176,6 +205,12 @@ void main(){
   /* the hospital's car park (2.11): asphalt with bays, east of the building */
   {vec2 q=p-vec2(-258.0,-378.0);if(abs(q.x)<24.0&&abs(q.y)<9.0)ONCE{float k=fill(max(abs(q.x)-22.0,abs(q.y)-7.5),max(fw,0.4));col=mix(col,vec3(0.30,0.30,0.31)*(0.9+0.2*nF.r),k);
     float bays=line(abs(fract((q.x+1.5)/3.0)-0.5)*3.0,0.06,fwv.x)*step(abs(q.y),6.0)*step(2.0,abs(q.y));col=mix(col,vec3(0.9,0.9,0.85),bays*k);paved=max(paved,k);}}
+  /* (2.33.0) the sports field south of the village: a mown pitch of 100 x 64 m in stripes, its lines, the centre circle, the penalty areas */
+  {vec2 q=p-vec2(190.0,484.0);if(abs(q.x)<36.0&&abs(q.y)<54.0)ONCE{float k=fill(max(abs(q.x)-34.0,abs(q.y)-52.0),max(fw,0.4));
+    vec3 turf=mix(vec3(0.24,0.46,0.17),vec3(0.30,0.53,0.20),sq(q.y/10.0,fwv.y/10.0))*(0.94+0.12*nM.g);
+    float ax=abs(q.x),ay=abs(q.y),l=max(line(abs(max(ax-32.0,ay-50.0)),0.07,fw),line(ay,0.07,fwv.y)*step(ax,32.0));
+    l=max(l,line(abs(length(q)-9.15),0.07,fw));l=max(l,line(abs(max(ax-20.16,abs(ay-41.75)-8.25)),0.07,fw)*step(ay,50.0));l=max(l,line(abs(max(ax-9.16,abs(ay-47.25)-2.75)),0.07,fw)*step(ay,50.0));
+    col=mix(col,mix(turf,vec3(0.93,0.93,0.90),min(l,1.0)*0.9),k);}}
   /* the pad on the summit (2.9) */
   {float dk=length(p-vec2(2350.0,700.0));if(dk<11.0)ONCE{
     col=mix(col,vec3(0.56,0.55,0.52)*(0.92+0.12*nM.b),fill(dk-9.0,max(fw,0.3)));col=mix(col,vec3(0.95,0.95,0.92),line(abs(dk-8.2),0.3,fw));
@@ -220,11 +255,13 @@ void main(){
 #ifdef LITE
     vec3 water=mix(vec3(0.16,0.30,0.38),vec3(0.28,0.42,0.48),nM.r);vec3 nn=vec3(0.0,0.0,-1.0);
 #else
-    vec3 water=mix(vec3(0.16,0.30,0.38),vec3(0.28,0.42,0.48),nW.r);
-    vec3 nn=normalize(vec3((nW.g-0.5)*0.06,(nW.b-0.5)*0.06,-1.0));
+    vec4 nW=texture2D(uNoise,(p+uT*(vec2(0.30,-0.22)+uWind*0.08))/144.0+vec2(0.19,0.77));   // the lake's surface, drifting (with the wind); (2.33.0) fetched here, where the lake is, not for every pixel of the land
+    vec3 water=mix(vec3(0.14,0.28,0.37),vec3(0.26,0.41,0.48),nW.r);
+    vec3 nn=normalize(vec3((nW.g-0.5)*0.07,(nW.b-0.5)*0.07,-1.0));
 #endif
+    water=mix(vec3(0.42,0.50,0.40),water,0.35+0.65*clamp((-1.1-alt)*3.2,0.0,1.0));   // (2.33.0) the shallows over the sand, to the lake's own colour where it is 30 cm deep
     water=mix(water,uFog*0.9,pow(1.0-max(-v.z,0.0),3.0)*0.5);   // the sky in it at a grazing look
-    float spec=pow(max(dot(reflect(-uSun,nn),v),0.0),60.0);col=mix(col,water+spec*0.7*uSunC,wet);}
+    float spec=pow(max(dot(reflect(-uSun,nn),v),0.0),60.0)*(0.5+1.5*nF.a);col=mix(col,water+spec*0.7*uSunC,wet);}   // (2.33.0) the sun's path glitters from ripple to ripple
   /* close to the eye: texture down to a few centimetres, the hover pilot's optic flow (the mip chain
      fades it where a pixel covers more) */
 #ifdef LITE
@@ -241,7 +278,7 @@ void main(){
     col=mix(col,col*1.30+vec3(0.05,0.06,0.02),wk*veg*0.6);col*=1.0+wk*veg*(rip-0.5)*0.55;   // flattened blades show their lighter undersides, in moving bands
     col+=vec3(0.30,0.33,0.34)*wk*pow(rip,3.0)*wet;}
   float d=max(dot(n,uSun),0.0)*cloudShadow(p,alt);float amb=mix(0.34,0.54,clamp(-n.z*0.5+0.5,0.0,1.0));
-  col=col*(amb*uAmbC+0.62*d*uSunC);
+  col=col*(amb*uAmbC+0.62*d*uSunC)*vC.y;   // (2.33.0) vC.y: the relief's baked shade
   float f=1.0-exp(-dist*uFogK);col=mix(col,uFog,f);
   gl_FragColor=vec4(col,1.0);}`;
 /* Rivers (2.9): a ribbon over the flood plain, drawn after the ground. Its vertices are moved 0.4 % of the
@@ -305,12 +342,16 @@ void main(){vec3 d=normalize(vD);float up=clamp(-d.z,-0.05,1.0);
 #ifdef LITE
   float shade=mix(0.70,1.0,smoothstep(0.55,0.85,k));   // light mode: shading from the same field
 #else
-  float shade=mix(0.68,1.0,dot(texture2D(uNoise,uv/4800.0+vec2(0.37,0.11)),vec4(0.5,0.25,0.125,0.0625)));
+  /* (2.33.0) lit from where the sun stands: the same field once more, 300 m toward the sun; where the cloud thins that way its
+     flank is in the light, where it thickens it lies in its own shade (until 2.32 a second, finer field unrelated to the sun);
+     the thick middles a little greyer, and the thin rims light up when looked at against the sun */
+  float k2=dot(texture2D(uNoise,(uv+uSun.xy*300.0)/13600.0),vec4(0.5,0.25,0.125,0.0625));
+  float shade=clamp(0.62+(k-k2)*3.2,0.0,1.0)*(1.0-0.22*smoothstep(0.62,0.95,k))+pow(s,6.0)*(1.0-cov)*0.6;
 #endif
-  vec3 cc=mix(vec3(0.62,0.66,0.72)*mix(vec3(1.0),uSunC,0.35),uSunC*1.05,shade);cc=mix(cc,uFog,0.25*(1.0-dot(uSunC,vec3(0.333))));   // lit by the hour's sun
+  vec3 cc=mix(vec3(0.56,0.61,0.69)*mix(vec3(1.0),uSunC,0.35),uSunC*1.06,shade);cc=mix(cc,uFog,0.25*(1.0-dot(uSunC,vec3(0.333))));   // lit by the hour's sun
   float fade=smoothstep(0.0,0.12,up);
 #ifndef LITE
-  {vec2 uv2=(uCam.xy+d.xy/max(up,0.01)*(7000.0+uCam.z)-uWind*uT*2.5);float ci=texture2D(uNoise,vec2(uv2.x/70000.0,uv2.y/22000.0)+vec2(0.61,0.29)).g;   // (2.10) cirrus, high and thin, streaked along the wind
+  {vec2 uv2=(uCam.xy+d.xy/max(up,0.01)*(7000.0+uCam.z)-uWind*uT*2.5);float ci=dot(texture2D(uNoise,vec2(uv2.x/70000.0,uv2.y/22000.0)+vec2(0.61,0.29)).rgb,vec3(0.25,0.45,0.30));   // (2.33.0: three scales of the one fetch; the middle one alone showed its lattice overhead)   // (2.10) cirrus, high and thin, streaked along the wind
    c=mix(c,mix(uSunC,vec3(1.0),0.4)*0.98,smoothstep(0.52,0.78,ci)*0.45*(0.35+0.65*uCloud)*fade);}
 #endif
   c=mix(c,cc,cov*fade*0.95);
@@ -325,12 +366,12 @@ const VS_CPT=`attribute vec3 aP;attribute vec3 aN;attribute vec3 aC;uniform mat4
 void main(){vec4 w=uM*vec4(aP,1.0);vW=w.xyz;vN=normalize(mat3(uM)*aN);vNB=aN;vB=aP;vC=aC;gl_Position=uMVP*vec4(aP,1.0);}`;
 const FS_CPT=`${GLSL_PREC}varying vec3 vN;varying vec3 vNB;varying vec3 vB;varying vec3 vC;varying vec3 vW;uniform vec3 uSun;uniform vec3 uCam;uniform vec3 uSunC;uniform vec3 uAmbC;
 void main(){vec3 n=normalize(vN),nb=normalize(vNB);
-  float amb=0.20+0.34*clamp(-nb.z,0.0,1.0)+0.08*clamp(nb.x,0.0,1.0)+0.05*abs(nb.y);
+  float amb=0.27+0.33*clamp(-nb.z,0.0,1.0)+0.10*clamp(nb.x,0.0,1.0)+0.12*abs(nb.y);
   float ao=1.0-0.40*smoothstep(0.10,0.58,vB.z)*(1.0-0.55*smoothstep(1.95,2.35,vB.x));
   float d=max(dot(n,uSun),0.0)*0.45;vec3 v=normalize(uCam-vW);float sp=pow(max(dot(reflect(-uSun,n),v),0.0),18.0)*0.10*step(0.0,dot(n,uSun));
   gl_FragColor=vec4(vC*(amb*uAmbC+d*uSunC)*ao+uSunC*sp,1.0);}`;
 function glProg(gl,vs,fs){const p=gl.createProgram();for(const [t,s] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){const sh=gl.createShader(t);gl.shaderSource(sh,s);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh));gl.attachShader(p,sh);}
-  gl.linkProgram(p);const o={p,a:{},u:{}};for(const n of ['aP','aN','aC','aT','aI0','aI1','aI2'])o.a[n]=gl.getAttribLocation(p,n);for(const n of ['uMVP','uM','uSun','uCam','uAlpha','uFog','uT','uCloud','uWind','uTex','uSpec','uWash','uScale','uNoise','uTint','uFogK','uSunC','uAmbC','uZen','uK','uEye','uBand','uKD','uKV','uCE','uShore','uBW'])o.u[n]=gl.getUniformLocation(p,n);return o;}
+  gl.linkProgram(p);const o={p,a:{},u:{}};for(const n of ['aP','aN','aC','aT','aI0','aI1','aI2'])o.a[n]=gl.getAttribLocation(p,n);for(const n of ['uMVP','uM','uSun','uCam','uAlpha','uFog','uT','uCloud','uWind','uTex','uSpec','uWash','uScale','uNoise','uTint','uFogK','uSunC','uAmbC','uZen','uK','uEye','uBand','uKD','uKV','uCE','uShore','uBW','uNight'])o.u[n]=gl.getUniformLocation(p,n);return o;}
 /* ---- mesh builder: primitives appended with a transform, chunked at 60k vertices ---- */
 function MB(){this.chunks=[];this.cur=null;this.fresh();}
 MB.prototype.fresh=function(){this.cur={P:[],N:[],C:[],I:[],W:[]};this.chunks.push(this.cur);};
@@ -454,6 +495,7 @@ function glInit(canvas){
   R3.deriv=!!gl.getExtension('OES_standard_derivatives');   // footprint filtering in the ground and sky shaders (enabled before they compile)
   R3.gl=gl;R3.canvas=canvas;R3.pr.lit=glProg(gl,VS_LIT,FS_LIT);R3.pr.gndFull=glProg(gl,VS_LIT,FS_GND);R3.pr.gndLite=glProg(gl,VS_LIT,'#define LITE\n'+FS_GND);
   R3.pr.skyFull=glProg(gl,VS_SKY,FS_SKY);R3.pr.skyLite=glProg(gl,VS_SKY,'#define LITE\n'+FS_SKY);R3.pr.tex=glProg(gl,VS_TEX,FS_TEX);R3.pr.cpt=glProg(gl,VS_CPT,FS_CPT);R3.pr.shadow=glProg(gl,VS_LIT,FS_SHADOW);R3.pr.water=glProg(gl,VS_WATER,FS_WATER);R3.ext=gl.getExtension('ANGLE_instanced_arrays');R3.pr.inst=glProg(gl,VS_INST,FS_LIT.replace('varying vec3 vN;','varying vec3 vN;varying float vA;').replace('gl_FragColor=vec4(c,uAlpha);','gl_FragColor=vec4(c,uAlpha*vA);'));   // (2.9.2) the vegetation, instanced; (2.12) its alpha from the vertex shader, to the coverage
+  R3.pr.bld=glProg(gl,VS_BLD,FS_BLD);R3.pr.bld.sway=true;   // (2.33.0) the scenery: aT carries the material
   R3.pr.shd=glProg(gl,VS_SHD,FS_SHD);R3.pr.shd.sway=true;R3.pr.instShd=glProg(gl,VS_INST_SHD,FS_SHD);   // (2.11) the scenery's shadows
   // what this GPU gives us; the far plane follows the depth buffer
   const hp=gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER,gl.HIGH_FLOAT);
@@ -467,12 +509,13 @@ function glInit(canvas){
   console.log('EC135 Flight Dynamics GL:',JSON.stringify(R3.info));
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);
   // sky dome
-  {const b=new MB();const d=gEll([5000,5000,5000],24,12);b.add(d.P,d.N.map(v=>-v),[1,1,1],d.I.slice().reverse());R3.m.sky=b.upload(gl)[0];}
+  {const b=new MB();const d=gEll([5000,5000,5000],12,6);b.add(d.P,d.N.map(v=>-v),[1,1,1],d.I.slice().reverse());R3.m.sky=b.upload(gl)[0];}   // (2.33.0: 144 triangles instead of 576; the shader takes the direction per pixel, so the dome's facets do not show)
   // terrain: warped grid, fine near the pad (10 m), 30 m at 500 m, 75 m at 3 km, out to the hazy hills at 7 km (2.9; was 4 km)
   {const N=250;const P=[],Nn=[],C=[],I=[];const w=u=>7000*Math.sign(u)*u*u;
     const gN=(n,e)=>{const d=0.5,hn=(groundH(n+d,e)-groundH(n-d,e))/(2*d),he=(groundH(n,e+d)-groundH(n,e-d))/(2*d);return vnorm([-hn,-he,-1]);};
     for(let j=0;j<=N;j++)for(let i=0;i<=N;i++){const n=w(j/N*2-1),e=w(i/N*2-1);const hgt=groundH(n,e),nn=gN(n,e);P.push(n,e,-hgt);Nn.push(nn[0],nn[1],nn[2]);
-      let fd=forestD(n,e);if(fd>0.4&&treeBlocked(n,e))fd=0;C.push(fd*(1-sm(420,500,hgt)),0,0);}   // (2.9.2) the forest's density for the floor under the trees (the shader's own noise was not the trees')
+      let ao=1;if(hgt>45){let m=0;for(let k=0;k<6;k++)m+=groundH(n+220*Math.cos(k*1.0472),e+220*Math.sin(k*1.0472));ao=lerp(1,clamp(1-(m/6-hgt)/110,0.74,1.10),sm(45,90,hgt));}   // (2.33.0) the relief's own shade, baked: a hollow among higher ground darker, a ridge lighter (the land within 220 m against the place)
+      let fd=forestD(n,e);if(fd>0.4&&treeBlocked(n,e))fd=0;C.push(fd*(1-sm(420,500,hgt)),ao,0);}   // (2.9.2) the forest's density for the floor under the trees (the shader's own noise was not the trees')
     const blocks=[],K=10,bs=N/K;   // (2.9.2) in blocks with a bounding sphere each (10 x 10 since 2.10): the blocks behind the camera are not drawn, the far ones get the light shader
     for(let bj=0;bj<K;bj++)for(let bi=0;bi<K;bi++){const I0=I.length;let lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];
       for(let j=bj*bs;j<(bj+1)*bs;j++)for(let i=bi*bs;i<(bi+1)*bs;i++){const a=j*(N+1)+i;I.push(a,a+1,a+N+1,a+1,a+N+2,a+N+1);for(const v of [a,a+N+2])for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],P[v*3+k]);hi[k]=Math.max(hi[k],P[v*3+k]);}}
@@ -488,7 +531,8 @@ function glInit(canvas){
 function gfxLite(){return (GFX.mode=gfxEffective())==='light';}   // from the setting itself, so a change of cfg.gfx takes effect on the next frame
 function buildScenery(gl){
   const b=new MB(),rng=makeRng(3);const hAt=(n,e)=>-terrainH(n,e);
-  const wGround=p=>[-groundH(p[0],p[1]),1];b.wDefault=wGround;R3.parked=[];R3.houses=[];   // (2.11) every piece carries the ground's z under its vertices, for its shadow; the parked cars and the houses are listed for 86_life.js
+  const wGround=p=>[-groundH(p[0],p[1]),b.mat||1];b.wDefault=wGround;   // (2.33.0) b.mat: the material of what is added (FS_BLD)
+  R3.parked=[];R3.houses=[];   // (2.11) every piece carries the ground's z under its vertices, for its shadow; the parked cars and the houses are listed for 86_life.js
   R3.veg=vegList();let nT=0;for(const v of R3.veg)if(v.kind==='pine'||v.kind==='broad')nT++;   // (2.9.2) the vegetation, drawn instanced (drawForest)
   // control tower (the tower camera sits in its cab)
   {const c=gCone(0,2.2,-11,1.8,10);b.add(c.P,c.N,[0.75,0.74,0.70],c.I,{R:UPX,T:[-70,55,hAt(-70,55)]});
@@ -519,7 +563,7 @@ function buildScenery(gl){
   R3.chimneys=[];
   for(let i=0;i<16;i++){const n=300+rng()*140,e=480+rng()*220;if(Math.abs(n-280)<14)continue;const z=hAt(n,e),w=5+rng()*3,l=6+rng()*4,hh=3+rng()*1.5;const R=rotZ(rng()<0.5?0:Math.PI/2);
     if(R3.chimneys.length<3){const ch=gBox([0,0,-hh-w*0.7-0.2],[0.35,0.35,0.8]);b.add(ch.P,ch.N,[0.55,0.32,0.25],ch.I,{T:[n,e,z]});R3.chimneys.push([n,e,z-hh-w*0.7-1.1]);}   // (2.9) three that smoke
-    const hb=gBox([0,0,-hh/2],[l,w,hh/2]);b.add(hb.P,hb.N,[0.80+0.1*rng(),0.76,0.68],hb.I,{R,T:[n,e,z]});const rf=gRoof(l+0.4,w+0.4,-hh,-hh-w*0.7);b.add(rf.P,rf.N,[0.55+0.2*rng(),0.25,0.20],rf.I,{R,T:[n,e,z]});
+    b.mat=4;const hb=gBox([0,0,-hh/2],[l,w,hh/2]);b.add(hb.P,hb.N,[0.80+0.1*rng(),0.76,0.68],hb.I,{R,T:[n,e,z]});b.mat=1;const rf=gRoof(l+0.4,w+0.4,-hh,-hh-w*0.7);b.add(rf.P,rf.N,[0.55+0.2*rng(),0.25,0.20],rf.I,{R,T:[n,e,z]});
     house(b,n,e,R,l,w,i%3===0,i%2===0);}   // (2.11) a garden with a fence behind, every third a car beside it
   {const z=hAt(400,600);const ch=gBox([0,0,-4],[8,5,4]);b.add(ch.P,ch.N,[0.82,0.80,0.74],ch.I,{T:[400,600,z]});const rf=gRoof(8.4,5.4,-8,-12);b.add(rf.P,rf.N,[0.4,0.4,0.42],rf.I,{T:[400,600,z]});
     const tw=gBox([9.5,0,-9],[2,2,9]);b.add(tw.P,tw.N,[0.82,0.80,0.74],tw.I,{T:[400,600,z]});const sp=gCone(0,2.4,-9,0.0,4);b.add(sp.P,sp.N,[0.35,0.35,0.38],sp.I,{R:UPX,T:[409.5,600,z-18]});
@@ -529,9 +573,8 @@ function buildScenery(gl){
   buildHamlet(b,hAt);   // (2.11) the second settlement, on the north-south road
   b.fresh();
   // hospital with the rooftop pad (the plateau the physics sees is in BUILDINGS)
-  for(const bd of BUILDINGS){const z=-groundH(bd.n,bd.e);const bx=gBox([0,0,-bd.h/2],[bd.w,bd.l,bd.h/2]);b.add(bx.P,bx.N,[0.78,0.76,0.72],bx.I,{T:[bd.n,bd.e,z]});
-    for(let f=1;f<bd.h/3.2;f++){const band=gBox([0,0,-f*3.2],[bd.w+0.05,bd.l+0.05,0.5]);b.add(band.P,band.N,[0.35,0.42,0.50],band.I,{T:[bd.n,bd.e,z]});}
-    const wing=gBox([bd.w+12,0,-5],[12,bd.l,5]);b.add(wing.P,wing.N,[0.78,0.76,0.72],wing.I,{T:[bd.n,bd.e,z]});
+  for(const bd of BUILDINGS){const z=-groundH(bd.n,bd.e);b.mat=2;const bx=gBox([0,0,-bd.h/2],[bd.w,bd.l,bd.h/2]);b.add(bx.P,bx.N,[0.80,0.78,0.74],bx.I,{T:[bd.n,bd.e,z]});
+    const wing=gBox([bd.w+12,0,-5],[12,bd.l,5]);b.add(wing.P,wing.N,[0.80,0.78,0.74],wing.I,{T:[bd.n,bd.e,z]});b.mat=1;
     if(bd.pad){const pd=gDisc(0,11,32);b.add(pd.P,pd.N,[0.22,0.22,0.24],pd.I,{T:[bd.n,bd.e,z-bd.h-0.12]});const rg=gDisc(9.5,10.5,32);b.add(rg.P,rg.N,[0.95,0.95,0.92],rg.I,{T:[bd.n,bd.e,z-bd.h-0.20]});
       const hb=gBox([0,0,-bd.h-0.20],[2.2,0.35,0.02]);b.add(hb.P,hb.N,[0.95,0.95,0.92],hb.I,{T:[bd.n,bd.e,z]});for(const y of [-1.8,1.8]){const bb=gBox([0,y,-bd.h-0.20],[0.35,2.0,0.02]);b.add(bb.P,bb.N,[0.95,0.95,0.92],bb.I,{T:[bd.n,bd.e,z]});}
       for(let i=0;i<8;i++){const a=i/8*2*Math.PI;const l=gBox([13*Math.cos(a),13*Math.sin(a),-bd.h-0.6],[0.1,0.1,0.6]);b.add(l.P,l.N,[1.0,0.85,0.2],l.I,{T:[bd.n,bd.e,z]});}
@@ -541,13 +584,65 @@ function buildScenery(gl){
   // wind turbine towers (the rotors are drawn live)
   R3.turbines=[[900,-700],[1010,-560],[1120,-420]];
   for(const [n,e] of R3.turbines){const z=hAt(n,e);tube(b,[n,e,z],[n,e,z-60],2.2,1.3,[0.90,0.90,0.90],10);}
-  // jetty on the lake
-  {const z=1.5;tube(b,[-300,520,hAt(-300,520)],[-330,530,z-0.6],0.5,0.5,[0.45,0.35,0.25],4);}
-  buildWorld29(b,hAt);buildFarms(b,hAt);
+  // (the jetty: buildExtras, 2.33.0; until 2.32 a beam lay on the lake's bed, 40 m from the shore the 2.10 lake has)
+  buildWorld29(b,hAt);buildFarms(b,hAt);buildExtras(b,hAt);
   R3.m.scene=b.upload(gl);R3.nTrees=nT;R3.m.river=buildRivers(gl);
-  const wb=new MB();const ws=gCone(0,0.35,2.6,0.12,8,false);wb.add(ws.P,ws.N,[1.0,0.45,0.05],ws.I);R3.m.sock=wb.upload(gl)[0];
-  const tb=new MB();const nac=gBox([0,0,0],[3.6,1.4,1.4]);tb.add(nac.P,nac.N,[0.9,0.9,0.9],nac.I,{T:[-1.5,0,0]});for(let k=0;k<3;k++){const bl=gBox([0,0,-14.5],[0.25,0.7,14.5]);tb.add(bl.P,bl.N,[0.92,0.92,0.92],bl.I,{R:rotX(k*2*Math.PI/3),T:[2.4,0,0]});}R3.m.turbine=tb.upload(gl)[0];
+  const wb=new MB();const ws=gCone(0,0.35,2.6,0.12,8,false);wb.add(ws.P,ws.N,[1.0,0.45,0.05],ws.I);R3.sockT=lifeTpl(wb);   // (2.33.0) the windsock's and the turbine rotor's shapes, drawn with all that moves (86_life.js)
+  const tb=new MB();const nac=gBox([0,0,0],[3.6,1.4,1.4]);tb.add(nac.P,nac.N,[0.9,0.9,0.9],nac.I,{T:[-1.5,0,0]});for(let k=0;k<3;k++){const bl=gBox([0,0,-14.5],[0.25,0.7,14.5]);tb.add(bl.P,bl.N,[0.92,0.92,0.92],bl.I,{R:rotX(k*2*Math.PI/3),T:[2.4,0,0]});}R3.turbT=lifeTpl(tb);
 }
+/* (2.33.0) More to see, all of it low and drawn only (not in the physics, as the village and the farms):
+   - at the field: two high-wing aircraft and a glider parked in front of the hangars, a tanker at the fuel station;
+   - on the lake: a jetty from the shore with a boathouse and four moored boats, three racing marks; the camp site
+     on a meadow at the north-west shore (tents, caravans, cars);
+   - on the farmland: round bales on every stubble field (where the ground shader paints stubble: fieldAt), a herd
+     at each farm, greenhouses at two of them; a field of solar panels north-east of the town;
+   - south of the village the sports field's goals and its club house (the pitch is the ground shader's);
+   - in the town: eight wall colours instead of five. */
+function buildExtras(b,hAt){const rng=makeRng(83),box=(c,h,col,M)=>{const g=gBox(c,h);b.add(g.P,g.N,col,g.I,M);};
+  // the parked aircraft: fuselage, high wing, tail, gear (8 m long, 10.8 m span); the glider (15 m span)
+  const plane=(n,e,psi,trim)=>{const R=rotZ(psi),T=[n,e,hAt(n,e)],W=[0.93,0.93,0.90],M={R,T};
+    box([0.35,0,-1.30],[1.35,0.56,0.58],W,M);{const c=gCone(1.7,0.60,2.75,0.24,8);b.add(c.P,c.N,W,c.I,{R,T:[n,e,T[2]-1.25]});const t=gCone(0,0.55,3.9,0.10,8);b.add(t.P,t.N,W,t.I,{R:mmul(R,rotZ(Math.PI)),T:[n+mrot(R,[-1.0,0,0])[0],e+mrot(R,[-1.0,0,0])[1],T[2]-1.32]});}
+    box([0.55,0,-1.98],[0.78,5.4,0.07],W,M);for(const y of [-5.0,5.0])box([0.55,y,-1.985],[0.80,0.42,0.075],trim,M);box([0.9,0,-1.62],[0.62,0.50,0.26],[0.16,0.20,0.26],M);   // the wing, its tips, the windscreen
+    box([-4.45,0,-1.38],[0.42,1.75,0.04],W,M);box([-4.5,0,-2.0],[0.50,0.04,0.66],trim,M);box([0.2,0,-1.02],[1.6,0.575,0.06],trim,M);
+    box([2.80,0,-1.25],[0.03,0.95,0.07],[0.12,0.12,0.12],M);for(const [x,y] of [[1.9,0],[-0.15,-1.15],[-0.15,1.15]]){box([x,y,-0.22],[0.22,0.07,0.22],[0.08,0.08,0.08],M);box([x,y*0.8,-0.60],[0.04,0.04,0.30],[0.7,0.7,0.7],M);}};
+  const glider=(n,e,psi)=>{const R=rotZ(psi),T=[n,e,hAt(n,e)],W=[0.96,0.96,0.95],M={R,T};const c=gCone(0.6,0.36,1.9,0.10,8);b.add(c.P,c.N,W,c.I,{R,T:[n,e,T[2]-0.62]});box([-0.1,0,-0.62],[0.75,0.33,0.34],W,M);
+    const t=gCone(0,0.30,4.6,0.07,6);b.add(t.P,t.N,W,t.I,{R:mmul(R,rotZ(Math.PI)),T:[n+mrot(R,[-0.8,0,0])[0],e+mrot(R,[-0.8,0,0])[1],T[2]-0.66]});
+    box([0.05,0,-0.98],[0.42,7.5,0.045],W,{R:mmul(R,rotX(0.06)),T});box([-5.2,0,-1.75],[0.26,1.3,0.03],W,M);box([-5.1,0,-1.25],[0.40,0.03,0.55],W,M);box([0.5,0,-0.9],[0.42,0.24,0.10],[0.25,0.35,0.45],M);};
+  b.fresh();plane(-96,112,0.08,[0.75,0.12,0.10]);plane(-97,129,-0.05,[0.10,0.25,0.60]);glider(-99,146,0.3);
+  {const n=-62,e=-88,z=hAt(n,e),M={R:rotZ(1.2),T:[n,e,z]};box([0,0,-1.55],[2.6,1.15,1.05],[0.80,0.80,0.78],M);box([3.3,0,-1.25],[0.75,1.1,0.85],[0.85,0.55,0.10],M);for(const [x,y] of [[2.9,1.0],[2.9,-1.0],[-1.6,1.0],[-1.6,-1.0]])box([x,y,-0.4],[0.42,0.14,0.4],[0.08,0.08,0.08],M);}   // the tanker
+  // the lake: the jetty from the shore, the boathouse, the moored boats, the racing marks
+  b.fresh();{const L=TERRAIN.lake,th=-11*DEG,c=Math.cos(th),sn=Math.sin(th);const r=L.r*(0.8+0.4*vnoise(2.2+c*1.4,3.7+sn*1.4))+13;   // the water's edge on this bearing, as the ground shader draws it (FS_GND: the shore's radius and some 13 m)
+    const at=d=>[L.n+(r+d)*c,L.e+(r+d)*sn],zw=-(L.h+0.4),wood=[0.50,0.40,0.28],[n0,e0]=at(3),[n1,e1]=at(-27),psi=Math.atan2(sn,c),Rj=rotZ(psi);
+    box([0,0,0],[15.2,0.9,0.07],wood,{R:Rj,T:[(n0+n1)/2,(e0+e1)/2,zw-0.55]});for(let d=2;d>=-27;d-=4.8)for(const sd of [-0.85,0.85]){const [pn,pe]=at(d);tube(b,[pn-sn*sd,pe+c*sd,zw+0.6],[pn-sn*sd,pe+c*sd,zw-0.8],0.09,0.09,wood,5);}
+    {const [hn,he]=at(11),z=hAt(hn,he),M={R:Rj,T:[hn,he,z]};box([0,0,-1.5],[3.6,2.6,1.5],[0.55,0.36,0.26],M);const rf=gRoof(4.0,3.0,-3.0,-4.5);b.add(rf.P,rf.N,[0.30,0.31,0.33],rf.I,M);box([-3.62,0,-1.1],[0.03,1.6,1.1],[0.35,0.24,0.18],M);}
+    const hulls=[[0.92,0.92,0.90],[0.15,0.30,0.55],[0.70,0.15,0.12],[0.90,0.80,0.30]];
+    for(let i=0;i<4;i++){const d=-6-i*5.5,sd=i%2?2.4:-2.4,[pn,pe]=at(d),T=[pn-sn*sd,pe+c*sd,zw],R=mmul(Rj,rotZ(i%2?0.12:-0.10)),h=gBox([0,0,-0.30],[2.1,0.80,0.30]);b.add(h.P,h.N,hulls[i],h.I,{R,T});
+      const bow=gCone(2.1,0.80,3.2,0.05,4);b.add(bow.P,bow.N,hulls[i],bow.I,{R:mmul(R,rotX(Math.PI/4)),T:[T[0],T[1],T[2]-0.30]});box([0,0,-0.62],[1.9,0.66,0.03],[0.62,0.52,0.38],{R,T});if(i<2)box([0.5,0,-3.0],[0.05,0.05,2.6],[0.75,0.72,0.66],{R,T});}
+    for(const a of [0.6,2.7,4.6]){const g=gEll([0.55,0.55,0.55],8,6);b.add(g.P,g.N,[0.95,0.42,0.08],g.I,{T:[L.n+95*Math.cos(a),L.e+70*Math.sin(a),zw-0.25]});}}
+  // the camp site: tents, caravans, a flag
+  b.fresh();{const C=CAMP,cols=[[0.85,0.30,0.15],[0.20,0.45,0.70],[0.92,0.78,0.20],[0.30,0.60,0.35],[0.85,0.50,0.15],[0.55,0.25,0.55],[0.20,0.55,0.60],[0.90,0.90,0.85]];
+    const mea=(n,e)=>{const f=fieldAt(n,e);return f.kind==='meadow'&&f.safe&&!inWater(n,e);};   // on the meadow only (the ground shader's fields)
+    for(let i=0;i<14;i++){const a=i/14*2*Math.PI+0.3*rng(),r=7+13*rng(),n=C.n+r*Math.cos(a),e=C.e+r*Math.sin(a),s=0.8+0.5*rng(),t=gRoof(1.7*s,1.2*s,0,-1.5*s);if(!mea(n,e))continue;b.add(t.P,t.N,cols[i%8],t.I,{R:rotZ(rng()*3.14),T:[n,e,hAt(n,e)]});}
+    for(const [dn,de,ps] of [[14,-12,0.4],[17,-3,0.5],[-16,8,2.0]]){const n=C.n+dn,e=C.e+de;if(!mea(n,e))continue;const M={R:rotZ(ps),T:[n,e,hAt(n,e)]};box([0,0,-1.45],[2.7,1.1,1.0],[0.93,0.93,0.90],M);box([0,1.11,-1.6],[1.0,0.02,0.35],[0.20,0.25,0.30],M);box([0,0,-0.3],[0.35,1.0,0.3],[0.1,0.1,0.1],M);R3.parked.push([n+5.5*Math.cos(ps+0.3),e+5.5*Math.sin(ps+0.3),ps,groundH(n,e)]);}
+    tube(b,[C.n,C.e,hAt(C.n,C.e)],[C.n,C.e,hAt(C.n,C.e)-6],0.05,0.04,[0.85,0.85,0.85],5);box([0,0.75,-5.5],[0.02,0.7,0.45],[0.85,0.15,0.12],{T:[C.n,C.e,hAt(C.n,C.e)]});}
+  // the sports field: goals, the club house
+  b.fresh();{const F=SPORT,z=hAt(F.n,F.e),wh=[0.94,0.94,0.92];for(const sg of [-1,1]){const e=F.e+sg*F.l/2;for(const dn of [-3.66,3.66])tube(b,[F.n+dn,e,hAt(F.n+dn,e)],[F.n+dn,e,hAt(F.n+dn,e)-2.44],0.06,0.06,wh,5);box([F.n,e,hAt(F.n,e)-2.44],[3.72,0.06,0.06],wh);}
+    const M={T:[F.n+F.w/2+13,F.e,hAt(F.n+F.w/2+13,F.e)]};b.mat=4;box([0,0,-1.6],[4,9,1.6],[0.84,0.80,0.70],M);b.mat=1;const rf=gRoof(9.4,4.4,-3.2,-4.9);b.add(rf.P,rf.N,[0.50,0.27,0.22],rf.I,{R:rotZ(Math.PI/2),T:M.T});
+    for(let i=0;i<4;i++)R3.parked.push([F.n+F.w/2+13,F.e+16+i*3,0,groundH(F.n+F.w/2+13,F.e+16+i*3)]);}
+  // the solar field: rows of panels facing south, each on the ground under it
+  b.fresh();{const n0=-1850,e0=-650;for(let i=0;i<9;i++)for(let j=0;j<7;j++){const n=n0-32+i*8,e=e0-30+j*10,z=hAt(n,e);box([0,0,-1.1],[1.25,4.6,0.04],[0.10,0.14,0.30],{R:rotY(-0.45),T:[n,e,z]});}}
+  // the farmland: bales on the stubble, by 750 m tiles (each a chunk, culled by itself)
+  {const seen=new Set(),tiles=new Map(),str=[0.80,0.70,0.42];
+   for(let n=-1500;n<=1500;n+=22.5)for(let e=-1500;e<=1500;e+=22.5){const f=fieldAt(n,e),k=f.n0+','+f.e0;if(seen.has(k))continue;seen.add(k);if(f.kind!=='stubble'||!f.safe||!fieldOpen(f.n0+f.sn/2,f.e0+f.se/2))continue;
+     const tk=Math.floor(n/750)+','+Math.floor(e/750);if(!tiles.has(tk))tiles.set(tk,[]);for(let i=0;i<Math.round(f.sn*f.se/420);i++){const bn=f.n0+6+rng()*(f.sn-12),be=f.e0+6+rng()*(f.se-12);if(fieldOpen(bn,be))tiles.get(tk).push([bn,be,f.rowsE?Math.PI/2:0]);}}
+   for(const L of tiles.values()){b.fresh();for(const [n,e,a] of L){const c=gCone(-0.62,0.66,0.62,0.66,6),C=[];for(let v=0;v<c.P.length/3;v++){const k=0.86+0.2*rng();C.push([str[0]*k,str[1]*k,str[2]*k]);}b.add(c.P,c.N,C,c.I,{R:rotZ(a+(rng()-0.5)*0.3),T:[n,e,hAt(n,e)-0.64]});}}}
+  // the farms: a herd on the nearest meadow, greenhouses at two
+  {let gi=0;for(const f of farmSites().concat([{n:390,e:-90,a:0,herd:true},{n:-540,e:-560,a:0,herd:true}])){b.fresh();let hn=null;   // (and two herds out on the pasture near the field)
+    for(let t=0;t<300&&!hn;t++){const a=rng()*6.28,r=42+rng()*(40+t*0.4),n=f.n+r*Math.cos(a),e=f.e+r*Math.sin(a);const fa=fieldAt(n,e);if(fieldOpen(n,e)&&fa.kind==='meadow'&&fa.safe&&n>fa.n0+10&&n<fa.n0+fa.sn-10&&e>fa.e0+10&&e<fa.e0+fa.se-10)hn=[n,e];}
+     if(hn)for(let i=0;i<9;i++){const n=hn[0]+(rng()-0.5)*24,e=hn[1]+(rng()-0.5)*24;if(!fieldOpen(n,e)||fieldAt(n,e).kind!=='meadow')continue;const M={R:rotZ(rng()*6.28),T:[n,e,hAt(n,e)]},k=rng(),hide=k<0.4?[0.42,0.26,0.15]:k<0.75?[0.88,0.86,0.80]:[0.14,0.13,0.12];
+       box([0,0,-1.0],[0.95,0.30,0.34],hide,M);box([1.05,0,-1.12],[0.26,0.16,0.18],k<0.75&&k>=0.4?[0.14,0.13,0.12]:hide,M);for(const x of [0.65,-0.65])box([x,0,-0.33],[0.10,0.24,0.33],[hide[0]*0.7,hide[1]*0.7,hide[2]*0.7],M);}
+     if(!f.herd&&gi++%4===1){const R=rotZ(f.a);for(let i=0;i<3;i++){const q=mrot(R,[-14+i*9,42,0]),n=f.n+q[0],e=f.e+q[1];if(forestD(n,e)>0.45||inWater(n,e)||ngSurface(n,e)==='paved')continue;const M={R,T:[n,e,hAt(n,e)]};box([0,0,-1.1],[3.6,11,1.1],[0.70,0.82,0.84],M);const rf=gRoof(11.2,3.8,-2.2,-3.5);b.add(rf.P,rf.N,[0.78,0.88,0.90],rf.I,{R:mmul(R,rotZ(Math.PI/2)),T:M.T});}}}}
+  b.fresh();}
 /* 2.9: the bridge, the town (blocks, glass towers, the high-rise pad, the crane), the second power line's
    pylons with marker balls, the cones of the slope site */
 function roofPad(b,n,e,z){const pd=gDisc(0,11,32);b.add(pd.P,pd.N,[0.22,0.22,0.24],pd.I,{T:[n,e,z-0.12]});const rg=gDisc(9.5,10.5,32);b.add(rg.P,rg.N,[0.95,0.95,0.92],rg.I,{T:[n,e,z-0.20]});
@@ -560,21 +655,26 @@ function buildWorld29(b,hAt){
    for(const de of [-26,-8,8,26]){const z=hAt(280,380+de);const pr=gBox([280,380+de,(z-0.6)/2],[4.2,0.7,Math.abs(z-0.6)/2+0.3]);b.add(pr.P,pr.N,[0.62,0.61,0.58],pr.I);}}
   b.fresh();
   // the town
-  {const z=-TERRAIN.town.h,walls=[[0.82,0.78,0.70],[0.78,0.74,0.66],[0.86,0.83,0.76],[0.74,0.70,0.64],[0.80,0.62,0.52]];
+  {const z=-TERRAIN.town.h,walls=[[0.82,0.78,0.70],[0.78,0.74,0.66],[0.86,0.83,0.76],[0.74,0.70,0.64],[0.80,0.62,0.52],[0.62,0.36,0.28],[0.66,0.70,0.74],[0.88,0.80,0.60]];   // (2.33.0) eight: brick, blue-grey and ochre too
    for(const bd of TOWN_B){const T=[bd.n,bd.e,z],c=bd.c===undefined?0.5:bd.c;
      if(bd.kind==='mast'){const Y=[0.95,0.74,0.10];const m=gBox([0,0,-bd.h/2],[0.9,0.9,bd.h/2]);b.add(m.P,m.N,Y,m.I,{T});
        const jb=gBox([0,19,-bd.h-0.6],[0.6,19,0.6]);b.add(jb.P,jb.N,Y,jb.I,{T});const cj=gBox([0,-6,-bd.h-0.6],[0.6,6,0.6]);b.add(cj.P,cj.N,Y,cj.I,{T});
        const cw=gBox([0,-10,-bd.h-0.2],[1.4,2,1.6]);b.add(cw.P,cw.N,[0.55,0.55,0.55],cw.I,{T});const cab=gBox([1.3,0.8,-bd.h+1.2],[0.9,0.9,1.0]);b.add(cab.P,cab.N,[0.85,0.85,0.82],cab.I,{T});
        const tp=gCone(0,1.2,-5,0.1,4);b.add(tp.P,tp.N,Y,tp.I,{R:UPX,T:[bd.n,bd.e,z-bd.h-1.2]});
        tube(b,[bd.n,bd.e+30,z-bd.h],[bd.n,bd.e+30,z-24],0.04,0.04,[0.15,0.15,0.15],3);const hk=gBox([0,30,-23.6],[0.4,0.4,0.4]);b.add(hk.P,hk.N,[0.85,0.2,0.1],hk.I,{T});continue;}
-     const tower=bd.kind==='tower',wall=tower?[0.60+0.12*c,0.63+0.1*c,0.66+0.08*c]:walls[Math.min(4,Math.floor(c*5))];
-     const bx=gBox([0,0,-bd.h/2],[bd.w,bd.l,bd.h/2]);b.add(bx.P,bx.N,wall,bx.I,{T});
-     for(let f=0;(f+0.55)*3.2+(tower?1.0:0.55)<=bd.h-0.3;f++){const band=gBox([0,0,-(f+0.55)*3.2],[bd.w+0.04,bd.l+0.04,tower?1.0:0.55]);b.add(band.P,band.N,tower?[0.28+0.06*c,0.36+0.05*c,0.45]:[0.26,0.28,0.31],band.I,{T});}
+     const tower=bd.kind==='tower',wall=tower?[0.60+0.12*c,0.63+0.1*c,0.66+0.08*c]:walls[Math.min(7,Math.floor(c*8))];
+     b.mat=tower?3:2;const bx=gBox([0,0,-bd.h/2],[bd.w,bd.l,bd.h/2]);b.add(bx.P,bx.N,wall,bx.I,{T});b.mat=1;   // (2.33.0) the windows in the shader (FS_BLD), no longer a box per floor
      const rc=[wall[0]*0.78,wall[1]*0.78,wall[2]*0.78];   // the roof, flat at h as the physics sees it, and a low parapet round its edge (none round a pad)
      const rf=gBox([0,0,-bd.h-0.02],[bd.w,bd.l,0.03]);b.add(rf.P,rf.N,[0.46,0.46,0.47],rf.I,{T});
      if(!bd.pad)for(const [cn,ce,sn,se] of [[bd.w,0,0.15,bd.l],[-bd.w,0,0.15,bd.l],[0,bd.l,bd.w,0.15],[0,-bd.l,bd.w,0.15]]){const pw=gBox([cn,ce,-bd.h-0.45],[sn,se,0.45]);b.add(pw.P,pw.N,rc,pw.I,{T});}
      if(bd.pad)roofPad(b,bd.n,bd.e,z-bd.h);
-     else if(bd.w>6&&bd.l>6){const mc=gBox([bd.w*0.3*(c-0.5),bd.l*0.2,-bd.h-1.1],[Math.min(3,bd.w*0.3),Math.min(2.5,bd.l*0.25),1.1]);b.add(mc.P,mc.N,[0.55,0.56,0.57],mc.I,{T});}}}
+     else if(bd.w>6&&bd.l>6){const mc=gBox([bd.w*0.3*(c-0.5),bd.l*0.2,-bd.h-1.1],[Math.min(3,bd.w*0.3),Math.min(2.5,bd.l*0.25),1.1]);b.add(mc.P,mc.N,[0.55,0.56,0.57],mc.I,{T});}}
+   /* (2.33.0) the town's trees, in its mesh (no draw call of their own; the triangles the floors' bands were): eight in every park
+      (a block without a building), a row along both sides of two streets */
+   {const T=TERRAIN.town,tr=makeRng(89),tree=(n,e,sc)=>{const k=0.85+0.3*tr(),hu=tr(),col=[0.20*k*(1+0.3*hu),0.39*k,0.13*k*(1-0.25*hu)],t=gCone(0,0.2*sc,-2.6*sc,0.13*sc,3,false);b.add(t.P,t.N,[0.30,0.22,0.14],t.I,{R:UPX,T:[n,e,z]});
+       const cr=gCrown([2.7*sc,2.6*sc,2.5*sc*(0.9+0.4*tr())],6,3,0.14,tr,col);b.add(cr.P,cr.N,cr.C,cr.I,{T:[n,e,z-4.6*sc]});};
+    for(let n=T.n0+5;n<T.n1-40;n+=64)for(let e=T.e0+5;e<T.e1-40;e+=64){const bn=n+27,be=e+27;if(TOWN_B.some(q=>Math.abs(q.n-bn)<30&&Math.abs(q.e-be)<30))continue;for(let i=0;i<8;i++)tree(bn+(tr()-0.5)*42,be+(tr()-0.5)*42,0.9+0.7*tr());}
+    for(let m=10;m<T.n1-T.n0;m+=21){if(m%64<10||m%64>54)continue;for(const d of [-6.6,6.6]){tree(T.n0+64*2+d,T.e0+m,0.62+0.12*tr());tree(T.n0+m,T.e0+64*8+d,0.62+0.12*tr());}}}}
   b.fresh();
   // the line across the river valley: lattice pylons (square frustums), cross-arms, orange marker balls mid-span on the middle wire
   {const V=[[1180,-260],[1160,-20],[1140,220],[1120,460],[1100,700]];
@@ -609,7 +709,7 @@ function gCrown(r,sa,sb,amp,rng,col){   // ellipsoid with its poles up and down,
     if(j===0)n=[0,0,-1];else if(j===sb)n=[0,0,1];
     else{n=vnorm(vcross(vsub(G[j+1][i],G[j-1][i]),vsub(G[j][(i+1)%sa],G[j][(i+sa-1)%sa])));if(vdot(n,p)<0)n=vscl(n,-1);}
     P.push(p[0],p[1],p[2]);N.push(n[0],n[1],n[2]);
-    const sh=0.62+0.22*(0.5-0.5*n[2])+0.16*clamp(-p[2]/r[2],-1,1);C.push([col[0]*sh,col[1]*sh,col[2]*sh]);}
+    const sh=(0.60+0.24*(0.5-0.5*n[2])+0.18*clamp(-p[2]/r[2],-1,1))*(amp>0?0.93+0.14*rng():1);C.push([col[0]*sh,col[1]*sh,col[2]*sh]);}   // (2.33.0) lighter above, darker under the crown, and from clump to clump
   for(let j=0;j<sb;j++)for(let i=0;i<sa;i++){const b=j*(sa+1)+i;I.push(b,b+1,b+sa+1,b+1,b+sa+2,b+sa+1);}
   return {P,N,C,I};}
 /* Rocks and reeds (2.9), meshed with the trees in their tiles: boulders in groups of one to four on the
@@ -674,7 +774,7 @@ function house(b,n,e,R,l,w,car,shed){const z=-groundH(n,e),T=[n,e,z],fl=10,fw=w+
   R3.houses.push([n,e]);if(car){const q=mrot(R,[0,w+2.6,0]),psi=Math.atan2(R[3],R[0]);R3.parked.push([n+q[0],e+q[1],psi,groundH(n+q[0],e+q[1])]);}}
 function buildHamlet(b,hAt){const rng=makeRng(37),H=HAMLET;b.fresh();
   const put=(n,e,facing,i)=>{const w=4.5+rng()*2,l=5.5+rng()*2.5,hh=3.0+rng()*1.3,R=rotZ(facing),z=hAt(n,e),T=[n,e,z];
-    const hb=gBox([0,0,-hh/2],[l,w,hh/2]);b.add(hb.P,hb.N,[0.78+0.14*rng(),0.74+0.06*rng(),0.66],hb.I,{R,T});const rf=gRoof(l+0.4,w+0.4,-hh,-hh-w*0.65);b.add(rf.P,rf.N,[0.45+0.3*rng(),0.26,0.21],rf.I,{R,T});
+    b.mat=4;const hb=gBox([0,0,-hh/2],[l,w,hh/2]);b.add(hb.P,hb.N,[0.78+0.14*rng(),0.74+0.06*rng(),0.66],hb.I,{R,T});b.mat=1;const rf=gRoof(l+0.4,w+0.4,-hh,-hh-w*0.65);b.add(rf.P,rf.N,[0.45+0.3*rng(),0.26,0.21],rf.I,{R,T});
     if(i%4===1){const ch=gBox([0,0,-hh-w*0.65-0.2],[0.3,0.3,0.7]);b.add(ch.P,ch.N,[0.55,0.32,0.25],ch.I,{T});}
     house(b,n,e,R,l,w,i%3===1,i%2===1);};
   let i=0;for(let n=650;n<=775;n+=25,i++)put(n,-255,Math.PI,i);   // east of the road, facing it (their gardens eastward)
@@ -696,7 +796,7 @@ function farmSites(){if(FARMS)return FARMS;const F=[],rng=makeRng(23);
 function nearFarm(n,e,r){for(const f of farmSites())if(Math.hypot(f.n-n,f.e-e)<r)return true;return false;}
 function buildFarms(b,hAt){const rng=makeRng(31);
   for(const f of farmSites()){b.fresh();const R=rotZ(f.a),z=hAt(f.n,f.e),T=[f.n,f.e,z];
-    const hw=4.5+rng(),hl=5.5+1.5*rng(),hh=3.2+0.6*rng();const hb=gBox([0,0,-hh/2],[hl,hw,hh/2]);b.add(hb.P,hb.N,[0.84+0.08*rng(),0.78,0.68],hb.I,{R,T});const hr=gRoof(hl+0.4,hw+0.4,-hh,-hh-hw*0.75);b.add(hr.P,hr.N,[0.55+0.15*rng(),0.28,0.22],hr.I,{R,T});
+    const hw=4.5+rng(),hl=5.5+1.5*rng(),hh=3.2+0.6*rng();b.mat=4;const hb=gBox([0,0,-hh/2],[hl,hw,hh/2]);b.add(hb.P,hb.N,[0.84+0.08*rng(),0.78,0.68],hb.I,{R,T});b.mat=1;const hr=gRoof(hl+0.4,hw+0.4,-hh,-hh-hw*0.75);b.add(hr.P,hr.N,[0.55+0.15*rng(),0.28,0.22],hr.I,{R,T});
     const bw=4.5,bl=8+2*rng(),bh=4.2;const bb=gBox([-hl-bl-6,0,-bh/2],[bl,bw,bh/2]);b.add(bb.P,bb.N,[0.62,0.55,0.45],bb.I,{R,T});const br=gRoof(bl+0.5,bw+0.5,-bh,-bh-bw*0.6);b.add(br.P,br.N,[0.40,0.40,0.42],br.I,{R,T});
     const sh=gBox([0,hw+9,-1.6],[6,3,1.6]);b.add(sh.P,sh.N,[0.50,0.46,0.40],sh.I,{R,T});const sr=gRoof(6.4,3.4,-3.2,-4.6);b.add(sr.P,sr.N,[0.45,0.42,0.40],sr.I,{R,T});   // a shed
     {const q=mrot(R,[hl+4,-hw-1,0]);R3.parked.push([f.n+q[0],f.e+q[1],f.a+Math.PI/2,groundH(f.n+q[0],f.e+q[1])]);}   // (2.11) a car in the yard
@@ -704,7 +804,7 @@ function buildFarms(b,hAt){const rng=makeRng(31);
 function vegList(){const V=[],L=TERRAIN.lake,rr=makeRng(5),CS=30,G=new Map(),B=new Map();
   const cell=(M,n,e,f)=>{const i=Math.floor((n+3000)/CS),j=Math.floor((e+3000)/CS),k=i*1000+j;let v=M.get(k);if(v===undefined){v=f(i*CS-3000+CS/2,j*CS-3000+CS/2);M.set(k,v);}return v;};
   const GR=new Map(),grad=(n,e)=>cell(GR,n,e,(a,b)=>{const g0=groundH(a,b);return [(groundH(a+8,b)-g0)/8,(groundH(a,b+8)-g0)/8];});   // (2.11) the ground's gradient per 30 m cell, for the shadows' plane
-  const add=(n,e,g,s,kind,o)=>{const gr=grad(n,e),pk=Math.floor(clamp((gr[0]+2)/4,0,1)*4095)*4096+Math.floor(clamp((gr[1]+2)/4,0,1)*4095);V.push(Object.assign({n,e,z:-g,s,kind,rot:rr()*6.2832,kxy:0.88+0.24*rr(),bright:0.85+0.3*rr(),ph:rr(),rank:o&&o.single?0:ngHash(n*0.37+1.3,e*0.61+2.9),gr:pk},o||{}));};   // rank: which are dropped first with distance (a hash of the place, so the random stream is as it was)
+  const add=(n,e,g,s,kind,o)=>{const gr=grad(n,e),pk=Math.floor(clamp((gr[0]+2)/4,0,1)*4095)*4096+Math.floor(clamp((gr[1]+2)/4,0,1)*4095);V.push(Object.assign({n,e,z:-g,s,kind,rot:rr()*6.2832,kxy:0.88+0.24*rr(),bright:0.80+0.40*rr(),ph:rr(),rank:o&&o.single?0:ngHash(n*0.37+1.3,e*0.61+2.9),gr:pk},o||{}));};   // rank: which are dropped first with distance (a hash of the place, so the random stream is as it was)
   for(const [lo,hi,SP,inner] of [[-1500,1500,9,0],[-2700,2700,12,1500]])
     for(let n=lo;n<=hi;n+=SP)for(let e=lo;e<=hi;e+=SP){if(inner&&Math.abs(n)<inner&&Math.abs(e)<inner)continue;
       const jn=n+(rr()-0.5)*SP*0.8,je=e+(rr()-0.5)*SP*0.8,u=rr(),v=rr(),w=rr();
@@ -718,7 +818,7 @@ function vegList(){const V=[],L=TERRAIN.lake,rr=makeRng(5),CS=30,G=new Map(),B=n
       const con=clamp(0.35+0.8*(g-150)/300+(vnoise(jn/240+3.7,je/240+9.1)-0.5)*0.9,0,1),pine=v<con;
       const H=(11+6*vnoise(jn/90+4.4,je/90+1.1))*(1-0.3*sm(380,470,g))*(0.88+0.24*w)*(edge?0.8:1)*(inner?1.08:1);
       const st=vnoise(jn/170+7.7,je/170+2.3),birch=!pine&&g<160&&st>0.62&&rr()<0.5;   // (2.10) stands of birches on the low ground
-      add(jn,je,g,pine?H/8.7:H/7.0,pine?'pine':'broad',{kz:pine?0.85+0.4*rr():0.8+0.5*rr(),hue:birch?0.6+0.4*rr():(st-0.5)*1.6+(rr()-0.5)*0.5,trunk:birch?1:0});}
+      add(jn,je,g,pine?H/8.7:H/7.0,pine?'pine':'broad',{kz:pine?0.85+0.4*rr():0.8+0.5*rr(),hue:birch?0.6+0.4*rr():!pine&&ngHash(jn*0.91+3.1,je*0.73+7.7)<0.05?1.7+0.9*ngHash(je*0.57,jn*0.43):(st-0.5)*1.6+(rr()-0.5)*0.5,trunk:birch?1:0});}   // (2.33.0) one broadleaf in twenty a yellow-green of its own (by its place, the random stream as it was)
   for(const f of farmSites())for(let i=0;i<4;i++){const a=f.a+i*1.5708+0.6,r=17+6*rr(),n=f.n+r*Math.cos(a),e=f.e+r*Math.sin(a);add(n,e,groundH(n,e),1.2+0.5*rr(),'broad',{single:true,kz:0.9+0.3*rr(),hue:(rr()-0.5)*0.6});}   // (2.10) the trees round the farms
   const sr=makeRng(3);
   for(let i=0;i<220;i++){const n=(sr()*2-1)*1400,e=(sr()*2-1)*1400,s=0.9+sr()*0.8;if(Math.hypot(n,e)<260||inLake(n,e)||treeBlocked(n,e)||forestD(n,e)>0.5||nearFarm(n,e,30)||nearHamlet(n,e,25))continue;add(n,e,groundH(n,e),s,'broad',{single:true,kz:0.85+0.4*sr(),hue:(sr()-0.5)*0.8});}   // single trees in the fields
@@ -732,7 +832,24 @@ function vegList(){const V=[],L=TERRAIN.lake,rr=makeRng(5),CS=30,G=new Map(),B=n
   for(const t of N){const g=groundH(t.n,t.e);
     if(t.kind==='rock')add(t.n,t.e,g+0.62*0.45*t.s-t.sl*0.5*t.s,t.s,'rock',{kxy:t.river?1.3:0.9+0.2*rr(),bright:t.dark*(t.river?1.13:1),rank:clamp(1-(t.s-0.3)/1.8,0,0.99)});   // sunk into the slope; the large ones kept furthest
     else add(t.n,t.e,g,t.s,'reed');}
+  vegExtras(add,makeRng(61));   // (2.33.0) after all the rest, with a random stream of their own: what stood before stands where it did
   return V;}
+/* (2.33.0) More kinds of trees from the two shapes there are, by each instance's own proportions and colour (no new
+   shape, so no new draw call): poplars (a broadleaf 2.4 times as tall as wide) in an avenue along the east-west road
+   and in a row at every farm; an orchard of small round trees in rows beside each farm; a ring of trees round the
+   sports field and the camp site by the lake. Drawn only, as the single trees in the fields (the physics knows the
+   forests' crowns, 10_atmo.js canopyH). The town's trees are part of its mesh (buildWorld29). */
+function vegExtras(add,rr){const ok=(n,e)=>!inWater(n,e)&&ngSurface(n,e)!=='paved'&&forestD(n,e)<0.50;
+  const poplar=(n,e)=>add(n,e,groundH(n,e),1.05+0.25*rr(),'broad',{single:true,kz:2.2+0.5*rr(),kxy:0.50+0.10*rr(),hue:0.5+0.5*rr(),bright:0.95+0.2*rr()});
+  for(let e=-1380;e<=-430;e+=21)for(const dn of [-9.5,9.5]){const n=280+dn,ee=e+(rr()-0.5)*2;if(ok(n,ee)&&forestD(n,ee)<0.45)poplar(n,ee);}   // the avenue west of the crossroads
+  for(let e=760;e<=1380;e+=21)for(const dn of [-9.5,9.5]){const n=280+dn,ee=e+(rr()-0.5)*2;if(ok(n,ee)&&forestD(n,ee)<0.45)poplar(n,ee);}   // and east of the village
+  for(const f of farmSites()){const c=Math.cos(f.a),sn=Math.sin(f.a),at=(x,y)=>[f.n+c*x-sn*y,f.e+sn*x+c*y];
+    for(let i=0;i<5;i++){const [n,e]=at(-34+i*0.4,-22+i*8.5);if(ok(n,e))poplar(n,e);}   // a windbreak behind the barn
+    for(let i=0;i<4;i++)for(let j=0;j<4;j++){const [n,e]=at(24+i*7.5+(rr()-0.5),-34+j*7.5+(rr()-0.5));if(ok(n,e)&&!treeBlocked(n,e))add(n,e,groundH(n,e),0.50+0.14*rr(),'broad',{single:true,kz:0.78+0.2*rr(),hue:0.9+0.8*rr(),bright:1.0+0.2*rr()});}}   // the orchard
+  for(const [cn,ce,hn,he] of [[SPORT.n,SPORT.e,SPORT.w/2+9,SPORT.l/2+9]]){for(let u=-he;u<=he;u+=13)for(const sg of [-1,1]){const n=cn+sg*hn,e=ce+u+(rr()-0.5)*3;if(ok(n,e)&&!treeBlocked(n,e)&&!(sg>0&&Math.abs(u)<14))add(n,e,groundH(n,e),1.0+0.5*rr(),'broad',{single:true,kz:0.9+0.4*rr(),hue:(rr()-0.4)*1.4});}}
+  for(let i=0;i<16;i++){const a=i/16*2*Math.PI+0.2*rr(),r=30+6*rr(),n=CAMP.n+r*Math.cos(a),e=CAMP.e+r*Math.sin(a);if(Math.abs(a-CAMP.gate)<0.5)continue;if(ok(n,e))add(n,e,groundH(n,e),0.9+0.6*rr(),rr()<0.3?'pine':'broad',{single:true,kz:0.9+0.4*rr(),hue:(rr()-0.4)*1.4});}}
+const SPORT={n:190,e:484,w:64,l:100},CAMP={n:-296,e:386,gate:0.9};   // the sports field south of the village (FS_GND paints it), the camp site on a meadow at the lake's north-west shore
+
 /* The shapes, at unit size: a conifer of three tiers (8.7 m), a broadleaf with a lumpy crown and a smaller one
    beside it (7 m), each in three levels of detail (near, to ~900 m, beyond); a bush, a boulder, a clump of reeds. */
 function vegTemplates(gl,lite){const rng=makeRng(17),T={},sway=H=>q=>[Math.pow(clamp(-q[2]/H,0,1),1.5),0];
@@ -741,12 +858,12 @@ function vegTemplates(gl,lite){const rng=makeRng(17),T={},sway=H=>q=>[Math.pow(c
   const pc=[0.10,0.27,0.12],bc=[0.215,0.405,0.135];
   const trunk=(b,h,r0,r1,seg)=>{const t=gCone(0,r0,-h,r1,seg,false);b.add(t.P,t.N,[0.30,0.22,0.14],t.I,{R:UPX},()=>[0,1]);};   // (aT.y = 1: the trunk, for a birch's white)
   {const b=new MB();trunk(b,2.2,0.22,0.15,lite?4:5);
-   for(const [zz,r,hh] of lite?[[1.5,2.1,5.2],[4.0,1.4,3.8]]:[[1.4,2.2,4.4],[3.4,1.75,3.8],[5.5,1.2,3.2]])cone(b,-zz,r*(0.9+0.2*rng()),hh,lite?6:8,pc);T.pine0=up(b);}
+   for(const [zz,r,hh] of lite?[[1.5,2.1,5.2],[4.0,1.4,3.8]]:[[1.4,2.2,4.4],[3.4,1.75,3.8],[5.5,1.2,3.2]])cone(b,-zz,r*(0.9+0.2*rng()),hh,lite||zz>5?6:8,pc);T.pine0=up(b);}   // (2.33.0) the top tier in six facets: with the small crown below, the triangles the new single trees cost
   {const b=new MB();cone(b,-1.4,2.1,8.0,6,pc);T.pine1=up(b);}
   {const b=new MB();cone(b,-1.4,2.1,8.0,4,pc);T.pine2=up(b);}
   {const b=new MB();trunk(b,2.6,0.27,0.17,lite?4:6);
    const cr=gCrown([2.7,2.6,2.4],lite?8:9,5,0.16,rng,bc);b.add(cr.P,cr.N,cr.C,cr.I,{T:[0,0,-4.6]},sway(7));
-   if(!lite){const l=gCrown([2.1,2.0,1.8],6,4,0.18,rng,bc);b.add(l.P,l.N,l.C,l.I,{T:[1.3,0,-3.6]},sway(7));}T.broad0=up(b);}
+   if(!lite){const l=gCrown([2.1,2.0,1.8],5,4,0.18,rng,bc);b.add(l.P,l.N,l.C,l.I,{T:[1.3,0,-3.6]},sway(7));}T.broad0=up(b);}
   {const b=new MB();trunk(b,2.6,0.27,0.17,3);   // (the trunk as near, so a tree changing its shape at 160 m keeps it)
    const cr=gCrown([2.8,2.8,2.6],6,3,0,rng,bc);b.add(cr.P,cr.N,cr.C,cr.I,{T:[0,0,-4.8]},sway(7));T.broad1=up(b);}
   {const b=new MB();const cr=gCrown([2.9,2.9,2.7],4,2,0,rng,bc);b.add(cr.P,cr.N,cr.C,cr.I,{T:[0,0,-4.9]},sway(7));T.broad2=up(b);}
@@ -935,28 +1052,36 @@ function buildAircraft(gl){
   const ph=new MB();const pl=gLoft([[3.4,0.06,0.06,0.2],[2.4,0.7,0.8,0.0],[0.8,0.8,0.9,-0.15],[-1.2,0.6,0.65,-0.25],[-2,0.4,0.4,-0.3],[-6.3,0.15,0.2,-0.4]],10);ph.add(pl.P,pl.N,[0.4,0.7,0.9],pl.I);R3.m.phantom=ph.upload(gl)[0];
 }
 /* ---- cockpit (drawn only in the cockpit view, in its own pass) ----
-   The EC135's right-seat cockpit in body axes (x forward, y right, z down,
-   metres from the CG; the eye sits at H.pilot.eye). The frame is what a
-   pilot judges attitude against: the glareshield line, the windshield
-   centre post and the door posts. Below the panel the lower windshield and
-   the chin windows show the ground right at the skids, the hover pilot's
-   most used view. The instruments are a live texture. Dimensions are
-   estimates from photographs (cabin width ~1.5 m, low glareshield). */
-/* ═══ THE 3D COCKPIT (2.18.1) ═══
-   From the right seat (the eye 1.45 m ahead of the CG, 0.42 m right, 0.35 m up): a padded glareshield with a
-   rounded lip over the instrument panel; the panel carries the flat panel's groups (89_panel.js), the flight
-   instruments straight ahead of the pilot, the CPDS in the middle, the navigation display, the control
-   positions and the rotor state further left; the centre console with the radios under it; the nose with the
-   two chin windows in their frames and the pedals over them; the door with its armrest, the copilot's seat,
-   the pillars as smooth tubes. Rounded boxes (gRBox), a lofted glareshield and swept tubes (gSweep) instead of
-   the plain boxes of 2.0, lit by their own shader (FS_CPT: light from the windows above and ahead, the
-   footwell darker). Right of the panel the lower windscreen shows the ground, as in 2.0. */
-/* (2.19.0) 0.75 mm a nominal pixel: the flight instruments 72 mm across, the size of the real 3-inch ones (at 1 mm the navigation
-   display and the rotor state lay outside the view); the rotor state right of the flight instruments, the panel to y 0.70 */
-const P3_K=0.75,P3_WN=1947,P3_Y0=-0.76,P3_SIX=1573;   // mm a nominal pixel; the panel's width in nominal pixels, its left edge (body y), the flight instruments' centre (nominal x: body y 0.42, ahead of the eye)
-const P3_H=252*P3_K/1000,P3_TOP=[2.20,-0.03],P3_BOT=[2.20-P3_H*Math.sin(18*DEG),-0.03+P3_H*Math.cos(18*DEG)];   // the panel face's top and bottom edge (body x, z): 18° back from the vertical
-const P3_Y1=P3_Y0+P3_WN*P3_K/1000;
-const P3={st:null,key:'',k:0,tw:0,th:0,T:-1};
+   The EC135's cockpit in body axes (x forward, y right, z down, metres from the CG; the eye sits at
+   H.pilot.eye in the right seat). The frame is what a pilot judges attitude against: the glareshield's
+   lip, the windshield's centre post and the door posts. Below the panel the chin windows show the ground
+   right at the skids, the hover pilot's most used view. The instruments are live textures. */
+/* ═══ THE 3D COCKPIT (2.29.0): ALL OF IT ═══
+   Until 2.28 the 3D cockpit was a strip of instruments under a glareshield, a few posts and a seat. Now the
+   whole cabin is there, from photographs of EC135 P2/T2 cockpits (Christoph 2 and 23, OK-NIK, a door view):
+   - the instrument panel as a T at real size (89_panel.js: the pilot's and the copilot's flight
+     instruments on the wings, the CPDS, the standby horizon and the engines' switches in the centre
+     column) under a deep hood with a rounded lip and side cheeks; two eyeball vents;
+   - the centre pedestal running from the column back between the seats down to the floor: the GPS and
+     COM/NAV unit, the autopilot's mode panel (its lamps lit with the modes), the audio panel, the second
+     COM/NAV, the transponder, the fire extinguishing panel, the ADF;
+   - the overhead console between the roof windows with its circuit breakers and switch rows and the
+     rotor brake's handle at its front (pulled down when the brake is on), the green
+     roof windows in their frames, the standby compass at the top of the windshield's centre post;
+   - the A-pillars, the windshield's top bow, the roof rails, the B-pillars; the doors with their
+     windows (the sliding window's frame), the sill and armrest, the lower panel with a pocket and handle;
+   - both seats on their rails (base, cushion, back with side wings, harness), the cyclics between the
+     knees and the collectives beside the seats, moving with the controls; the pedals as before;
+   - the cabin behind: the floor, the walls with the sliding doors' windows, the clamshell doors' windows,
+     the bench; a fire extinguisher by the pilot's door post.
+   The roof sits 0.45 m above the eye (the EC135's cabin is 1.26-1.4 m high), the panel 0.75-0.8 m ahead.
+   Rounded boxes (gRBox), lofted and extruded shapes and swept tubes (gSweep), lit by the cockpit's
+   own shader (FS_CPT). */
+const P3_K=0.75,P3_SIX=1573;   // mm a nominal pixel of the panel's textures; P3_SIX: the flight instruments' centre in panelLayout's old p3 strip (kept for it)
+const PT3={top:[2.25,-0.04],tilt:15*DEG};   // the T's top edge (body x, z) and its lean back from the vertical
+const P3={key:'',k:0,ks:0,tw:0,th:0,aw:0,ah:0,T:-1,To:-1,cv:{},ped:'',L:null};
+/* a point of the panel's plane: px nominal pixels across, py down from the top edge, off metres towards the pilot */
+function ptP(px,py,off){const s=py*PNT.K/1000,c=Math.cos(PT3.tilt),sn=Math.sin(PT3.tilt),o=off||0;return [PT3.top[0]-s*sn-o*c,PNT.Y0+px*PNT.K/1000,PT3.top[1]+s*c-o*sn];}
 // rounded box centred at c with half sizes h and edge radius r (smooth normals; faces as gBox)
 function gRBox(c,h,r){r=Math.max(1e-4,Math.min(r,h[0],h[1],h[2]));const a=h.map(v=>Math.max(0,v-r)),T=[1,0.577,0.268,0],P=[],N=[],I=[];
   const S=a.map(ai=>T.map(t=>-ai-r*t).concat(T.slice().reverse().map(t=>ai+r*t)));
@@ -993,59 +1118,97 @@ function cpTexture(gl,mip){const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_
   const an=gl.getExtension('EXT_texture_filter_anisotropic')||gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic');if(an&&mip)gl.texParameterf(gl.TEXTURE_2D,an.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(4,gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)||1));
   return t;}
 function buildCockpit(gl){
-  const frame=[0.33,0.34,0.37],trim=[0.27,0.28,0.30],shield=[0.075,0.078,0.085],rim=[0.13,0.135,0.145],cons=[0.16,0.165,0.18],floor=[0.105,0.11,0.12],chinRim=[0.40,0.41,0.43],
-    seat=[0.15,0.18,0.25],seatD=[0.11,0.13,0.18],pedalC=[0.13,0.13,0.14],pad=[0.05,0.05,0.055];
+  const C={frame:[0.40,0.43,0.48],trim:[0.45,0.49,0.55],trimD:[0.30,0.33,0.37],hood:[0.052,0.055,0.06],panel:[0.115,0.12,0.13],rim:[0.15,0.155,0.165],
+    cons:[0.15,0.155,0.17],floor:[0.11,0.115,0.12],chinRim:[0.40,0.41,0.43],seat:[0.52,0.58,0.64],seatD:[0.43,0.48,0.54],base:[0.26,0.27,0.29],
+    rail:[0.60,0.62,0.65],strap:[0.07,0.075,0.08],metal:[0.62,0.63,0.65],black:[0.035,0.035,0.04],ceil:[0.60,0.62,0.65],wall:[0.50,0.53,0.58],red:[0.70,0.10,0.08],
+    pedalC:[0.13,0.13,0.14],pad:[0.05,0.05,0.055],grip:[0.06,0.062,0.066]};
   const b=new MB(),add=(g,col,M)=>b.add(g.P,g.N,col,g.I,M);
-  const post=(pts,r,col,seg)=>add(gSweep(cpRound(pts,Math.min(0.08,r*4),4),r,seg||10,false),col||frame);
-  // the frame: A-pillars, the windshield's centre post and top bow, the door posts, the roof rails
+  const post=(pts,r,col,seg)=>add(gSweep(cpRound(pts,Math.min(0.08,r*4),4),r,seg||10,false),col||C.frame);
+  const box=(c,h,r,col,M)=>add(gRBox(c,h,r),col,M);
+  const face=(pts,n,col)=>add(cpPoly(pts,n),col);
+  const loop=(pts,r,col)=>add(gSweep(pts,r,6,true),col||C.frame);
+  // a convex polygon in (x, z) extruded across y from y0 to y1, its faces turned outwards
+  const prismXZ=(poly,y0,y1,col)=>{const n=poly.length,cx=poly.reduce((a,p)=>a+p[0],0)/n,cz=poly.reduce((a,p)=>a+p[1],0)/n;
+    face(poly.map(p=>[p[0],y0,p[1]]),[0,-1,0],col);face(poly.map(p=>[p[0],y1,p[1]]),[0,1,0],col);
+    for(let i=0;i<n;i++){const a=poly[i],c=poly[(i+1)%n];let nx=c[1]-a[1],nz=-(c[0]-a[0]);const l=Math.hypot(nx,nz)||1;nx/=l;nz/=l;if(nx*((a[0]+c[0])/2-cx)+nz*((a[1]+c[1])/2-cz)<0){nx=-nx;nz=-nz;}
+      face([[a[0],y0,a[1]],[c[0],y0,c[1]],[c[0],y1,c[1]],[a[0],y1,a[1]]],[nx,0,nz],col);}};
+  const wallY=(y,x0,x1,z0,z1,sy,col)=>face([[x0,y,z0],[x1,y,z0],[x1,y,z1],[x0,y,z1]],[0,-sy,0],col||C.wall);   // a wall at y facing the centre
+  const wallX=(x,y0,y1,z0,z1,col)=>face([[x,y0,z0],[x,y1,z0],[x,y1,z1],[x,y0,z1]],[1,0,0],col||C.wall);          // a wall at x facing forward
+  const ceil=(x0,x1,y0,y1,z,col)=>face([[x0,y0,z],[x1,y0,z],[x1,y1,z],[x0,y1,z]],[0,0,1],col||C.ceil);
+  const rect=(x0,x1,z0,z1,y,r,col)=>loop([[x0,y,z0],[x1,y,z0],[x1,y,z1],[x0,y,z1]],r,col);
+  const circ=(c,u,v,r,n)=>{const o=[];for(let i=0;i<n;i++){const a=i/n*2*Math.PI;o.push(vadd(c,vadd(vscl(u,r*Math.cos(a)),vscl(v,r*Math.sin(a)))));}return o;};
+
+  /* the frame: the A-pillars along the windshield's sides (the doors hang on them), its top bow, the roof rails, the B-pillars */
   for(const sy of [-1,1]){
-    post([[2.50,0.78*sy,0.40],[2.48,0.80*sy,0.02],[2.18,0.84*sy,-0.62],[1.66,0.80*sy,-1.12]],0.022);
-    post([[0.72,0.82*sy,-1.14],[0.72,0.84*sy,0.50]],0.045);
-    post([[0.72,0.84*sy,-1.14],[1.66,0.80*sy,-1.12]],0.03);
-    // the door: its window down to the armrest, the lower panel, the window's bottom frame running forward to the A-pillar
-    add(gRBox([1.43,0.824*sy,0.45],[0.69,0.014,0.15],0.012),trim);
-    add(gRBox([1.22,0.786*sy,0.305],[0.30,0.032,0.028],0.022),[0.22,0.23,0.25]);
-    post([[0.72,0.828*sy,0.30],[2.12,0.828*sy,0.30],[2.48,0.80*sy,0.385]],0.016,trim,8);
-    // the nose's side under the lower windscreen, from the door to the A-pillar's foot
-    add(cpPoly([[2.10,0.836*sy,0.30],[2.10,0.836*sy,0.585],[2.62,0.80*sy,0.41],[2.49,0.80*sy,0.38]],[0,-sy,0]),trim);
+    post([[2.57,0.79*sy,0.52],[2.53,0.80*sy,0.10],[2.41,0.81*sy,-0.30],[2.19,0.80*sy,-0.60],[1.96,0.78*sy,-0.77]],0.028);
+    post([[1.96,0.78*sy,-0.77],[1.985,0.46*sy,-0.735],[1.995,0.16*sy,-0.675]],0.02);
+    post([[1.96,0.78*sy,-0.77],[1.40,0.79*sy,-0.80],[0.84,0.80*sy,-0.80]],0.03);
+    post([[0.84,0.80*sy,-0.80],[0.84,0.815*sy,-0.20],[0.84,0.825*sy,0.62]],0.042);
+    /* the door: the window's sill and the armrest on it, the bar of the sliding window and its frame, the lower panel with a map pocket and the handle */
+    post([[0.86,0.826*sy,0.30],[2.54,0.806*sy,0.30]],0.016,C.trim,8);
+    post([[0.86,0.822*sy,-0.14],[2.45,0.807*sy,-0.14]],0.011,C.frame,8);
+    post([[1.62,0.82*sy,-0.14],[1.62,0.80*sy,-0.79]],0.010,C.frame,8);
+    face([[0.86,0.834*sy,0.30],[2.54,0.814*sy,0.30],[2.565,0.814*sy,0.52],[0.86,0.834*sy,0.62]],[0,-sy,0],C.trim);
+    box([1.42,0.80*sy,0.312],[0.34,0.032,0.022],0.018,C.trimD);
+    box([1.30,0.822*sy,0.46],[0.22,0.012,0.075],0.008,C.trimD);
+    box([2.12,0.80*sy,0.40],[0.055,0.014,0.012],0.009,C.metal);post([[2.07,0.82*sy,0.40],[2.07,0.80*sy,0.40]],0.008,C.metal,6);
   }
-  post([[2.60,0,0.40],[2.56,0,0.07],[2.22,0,-0.68],[1.82,0,-1.16]],0.016);
-  post([[1.66,-0.80,-1.12],[1.82,0,-1.17],[1.66,0.80,-1.12]],0.02);
-  for(const [x0,x1,y0,y1] of [[0.62,1.68,-0.14,0.14],[0.62,0.95,-0.82,0.82],[0.62,1.68,0.72,0.84],[0.62,1.68,-0.84,-0.72]])add(gRBox([(x0+x1)/2,(y0+y1)/2,-1.20],[(x1-x0)/2,(y1-y0)/2,0.025],0.015),trim);
-  // the glareshield: one profile (x, z) lofted across, the lip rounded (2 cm), its ends rounded in plan
+  /* the windshield's centre post up to the overhead console, the standby compass hanging under its top */
+  post([[2.52,0,-0.045],[2.47,0,-0.28],[2.33,0,-0.50],[2.15,0,-0.62],[1.995,0,-0.655]],0.017);
+  box([2.06,0,-0.585],[0.035,0.042,0.03],0.01,C.black);
+  face([[2.0245,-0.028,-0.60],[2.0245,0.028,-0.60],[2.0245,0.028,-0.572],[2.0245,-0.028,-0.572]],[-1,0,0],[0.82,0.80,0.72]);
+  face([[2.0235,-0.002,-0.603],[2.0235,0.002,-0.603],[2.0235,0.002,-0.569],[2.0235,-0.002,-0.569]],[-1,0,0],[0.8,0.15,0.1]);
+
+  /* the roof: the overhead console's surroundings, the roof windows' frames (their green glass: drawCockpitGlass), the cabin's roof */
+  ceil(1.20,1.99,-0.20,0.20,-0.80);
+  for(const sy of [-1,1]){const [ya,yb]=sy>0?[0.72,0.80]:[-0.80,-0.72],[y0,y1]=sy>0?[0.20,0.72]:[-0.72,-0.20];
+    ceil(1.20,1.97,ya,yb,-0.80);ceil(1.20,1.97,sy>0?0.19:-0.21,sy>0?0.21:-0.19,-0.80);
+    loop([[1.21,y0,-0.803],[1.93,y0,-0.803],[1.93,y1,-0.803],[1.21,y1,-0.803]],0.012,C.frame);}
+  ceil(-1.45,1.21,-0.80,0.80,-0.80);
+  /* the overhead console: a box from the windshield's top back over the seats, its underside sloping, carrying the breakers (its texture) */
+  prismXZ([[1.20,-0.80],[1.995,-0.70],[1.995,-0.605],[1.20,-0.74]],-0.155,0.155,C.cons);
+  for(const sy of [-1,1])post([[1.20,0.155*sy,-0.742],[1.995,0.155*sy,-0.607]],0.006,C.rim,6);
+
+  /* the hood over the panel: one profile (x, z) lofted across, a rounded lip 6 cm thick, its corners rounded back in plan */
   {const prof=[],arc=(cx,cz,r,a0,a1,n)=>{for(let i=0;i<=n;i++){const a=(a0+(a1-a0)*i/n)*DEG;prof.push([cx+r*Math.cos(a),cz+r*Math.sin(a)]);}};
-   prof.push([2.205,-0.031]);arc(2.175,-0.052,0.021,90,270,10);prof.push([2.23,-0.074],[2.265,-0.072]);arc(2.285,-0.058,0.014,270,360,4);prof.push([2.299,-0.02],[2.28,0.0],[2.235,-0.02]);
-   const yL=-0.82,yR=0.76,rc=0.07,ys=[];for(const d of [0,0.004,0.012,0.025,0.042,0.07])ys.push(yL+d);for(let y=yL+0.12;y<yR-0.1;y+=0.1)ys.push(y);for(const d of [0.07,0.042,0.025,0.012,0.004,0])ys.push(yR-d);
+   prof.push([2.53,-0.050],[2.40,-0.072],[2.27,-0.097],[2.15,-0.127]);arc(2.085,-0.105,0.03,270,90,12);prof.push([2.14,-0.064],[2.21,-0.052],[2.255,-0.044],[2.32,-0.036],[2.53,-0.030]);
+   const yL=-0.64,yR=0.64,rc=0.10,ys=[];for(const d of [0,0.004,0.012,0.025,0.042,0.065,0.10])ys.push(yL+d);for(let y=yL+0.16;y<yR-0.12;y+=0.08)ys.push(y);for(const d of [0.10,0.065,0.042,0.025,0.012,0.004,0])ys.push(yR-d);
    const np=prof.length,P=[],N=[],I=[],G=[];
-   for(const y of ys){const d=Math.min(y-yL,yR-y),dx=d<rc?rc-Math.sqrt(Math.max(0,rc*rc-(rc-d)*(rc-d))):0;G.push(prof.map(([px,pz])=>[px+dx*clamp((2.299-px)/0.145,0,1),y,pz]));}
-   const ns=ys.length;for(let j=0;j<ns;j++)for(let i=0;i<np;i++){const p=G[j][i],tp=vsub(G[j][(i+1)%np],G[j][(i-1+np)%np]),ts=vsub(G[Math.min(ns-1,j+1)][i],G[Math.max(0,j-1)][i]);let n=vnorm(vcross(tp,ts));
-     if(vdot(n,[p[0]-2.235,0,p[2]+0.045])<0)n=vscl(n,-1);P.push(p[0],p[1],p[2]);N.push(n[0],n[1],n[2]);}
+   for(const y of ys){const d=Math.min(y-yL,yR-y),dx=d<rc?rc-Math.sqrt(Math.max(0,rc*rc-(rc-d)*(rc-d))):0;G.push(prof.map(([px,pz])=>[px+dx*clamp((2.53-px)/0.45,0,1),y,pz]));}
+   const ns=ys.length,lipI=4+6,nrm=(j,i)=>vnorm(vcross(vsub(G[j][(i+1)%np],G[j][(i-1+np)%np]),vsub(G[Math.min(ns-1,j+1)][i],G[Math.max(0,j-1)][i]))),sg=nrm(ns>>1,lipI)[0]<0?1:-1;   // one sign for all: the lip's front faces the pilot
+   for(let j=0;j<ns;j++)for(let i=0;i<np;i++){const p=G[j][i],n=vscl(nrm(j,i),sg);P.push(p[0],p[1],p[2]);N.push(n[0],n[1],n[2]);}
    for(let j=0;j<ns-1;j++)for(let i=0;i<np;i++){const i2=(i+1)%np;cpQuad(I,P,N,j*np+i,j*np+i2,(j+1)*np+i2,(j+1)*np+i);}
-   add({P,N,I},shield);
-   for(const [j,sy] of [[0,-1],[ns-1,1]]){const s=G[j],c=s.reduce((a,p)=>vadd(a,vscl(p,1/np)),[0,0,0]),P2=[c[0],c[1],c[2]],N2=[0,sy,0],I2=[];   // the ends closed
+   add({P,N,I},C.hood);
+   for(const [j,sy] of [[0,-1],[ns-1,1]]){const s=G[j],c=s.reduce((a,p)=>vadd(a,vscl(p,1/np)),[0,0,0]),P2=[c[0],c[1],c[2]],N2=[0,sy,0],I2=[];
      for(const p of s){P2.push(p[0],p[1],p[2]);N2.push(0,sy,0);}
      for(let i=0;i<np;i++){const a=1+i,q=1+(i+1)%np;if(vdot(vcross(vsub(s[i],c),vsub(s[(i+1)%np],c)),[0,sy,0])>=0)I2.push(0,a,q);else I2.push(0,q,a);}
-     add({P:P2,N:N2,I:I2},shield);}
-   // a seam stitched along the top
-   add(gSweep([[2.21,yL+0.07,-0.0745],[2.21,yR-0.07,-0.0745]],0.0016,4,false),[0.20,0.20,0.22]);}
-  // the panel's rounded rim along its bottom and its ends
-  {const yl=P3_Y0,yr=P3_Y1,[xt,zt]=P3_TOP,[xb,zb]=P3_BOT;
-   add(gSweep(cpRound([[xt+0.004,yl,zt],[xb+0.004,yl,zb],[xb+0.004,yr,zb],[xt+0.004,yr,zt]],0.025,4),0.011,8,false),rim);}
-  // the centre console: a block under the panel, its sloping face with the radios, the long part back between the seats
-  {add(gRBox([1.96,0,0.51],[0.15,0.15,0.11],0.03),cons);
-   for(const sy of [-1,1])add(cpPoly([[1.84,0.149*sy,0.41],[2.14,0.149*sy,0.41],[2.14,0.149*sy,0.18]],[0,sy,0]),cons);   // the sides of the wedge between the block and the sloping face
-   add(cpPoly([[2.14,-0.149,0.41],[2.14,0.149,0.41],[2.14,0.149,0.18],[2.14,-0.149,0.18]],[1,0,0]),cons);
-   const A=[1.80,0.40],B=[2.13,0.165],e1=vnorm([B[0]-A[0],0,B[1]-A[1]]),e3=vcross([0,1,0],e1),L=Math.hypot(B[0]-A[0],B[1]-A[1]),mid=[(A[0]+B[0])/2,0,(A[1]+B[1])/2];
-   const R=[e1[0],0,e3[0], e1[1],-1,e3[1], e1[2],0,e3[2]],th=0.035;add(gRBox([0,0,0],[L/2,0.15,th],0.025),cons,{R,T:vsub(mid,vscl(e3,th))});
-   add(gRBox([1.40,0,0.51],[0.40,0.14,0.11],0.03),cons);
-   for(const [x0,yk] of [[1.62,-0.06],[1.62,0.06],[1.30,0]])add(gRBox([x0,yk,0.395],[0.025,0.018,0.012],0.008),[0.09,0.09,0.10]);   // the switch guards and the parking-brake handle on top
-   const fc=(a,bq)=>vadd(vadd(mid,vscl(e1,a)),vadd([0,bq,0],vscl(e3,0.0012)));
-   R3.m.console=texQuad(gl,[...fc(L/2-0.03,-0.12),...fc(L/2-0.03,0.12),...fc(-L/2+0.03,0.12),...fc(-L/2+0.03,-0.12)],[0,0,1,0,1,1,0,1]);
-   R3.consoleTex=cpTexture(gl,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,consoleTexDraw());gl.generateMipmap(gl.TEXTURE_2D);}
-  // the floor and the nose: flat under the seats, then sloping up to the windscreen's foot with the chin windows in it
-  {add(cpPoly([[0.70,-0.84,0.62],[1.98,-0.84,0.62],[1.98,0.84,0.62],[0.70,0.84,0.62]],[0,0,-1]),floor);
+     add({P:P2,N:N2,I:I2},C.hood);}
+   add(gSweep([[2.135,yL+0.10,-0.1305],[2.135,yR-0.10,-0.1305]],0.0016,4,false),[0.17,0.17,0.19]);   // a seam stitched along its top
+   /* the cheeks: the hood's sides down past the wings, inside and out, their front edge rounded */
+   for(const sy of [-1,1]){const yi=0.618*sy,yo=0.638*sy,pp=[[2.10,-0.078],[2.165,0.215],[2.34,0.245],[2.52,0.205],[2.53,-0.035]];
+     face(pp.map(p=>[p[0],yi,p[1]]),[0,-sy,0],C.hood);face(pp.map(p=>[p[0],yo,p[1]]),[0,sy,0],C.hood);
+     post([[2.10,0.628*sy,-0.082],[2.165,0.628*sy,0.215],[2.34,0.628*sy,0.245]],0.011,C.hood,8);}}
+
+  /* the panel: the T's body behind its textured face (its edges, the fillers out to the cheeks), a rounded rim round the T */
+  {const T=[[0,0],[PNT.W,0],[PNT.W,PNT.WH],[PNT.C1,PNT.WH],[PNT.C1,PNT.H],[PNT.C0,PNT.H],[PNT.C0,PNT.WH],[0,PNT.WH]],dn=[-Math.sin(PT3.tilt),0,Math.cos(PT3.tilt)];
+   for(let i=0;i<T.length;i++){const a=T[i],c=T[(i+1)%T.length],dx=c[0]-a[0],dy=c[1]-a[1],l=Math.hypot(dx,dy),n=vadd(vscl([0,1,0],dy/l),vscl(dn,-dx/l));
+     face([ptP(a[0],a[1],-0.001),ptP(c[0],c[1],-0.001),ptP(c[0],c[1],-0.05),ptP(a[0],a[1],-0.05)],n,C.panel);}
+   const nf=[-Math.cos(PT3.tilt),0,-Math.sin(PT3.tilt)],fill=(x0,x1)=>face([ptP(x0,0,0),ptP(x1,0,0),ptP(x1,PNT.WH,0),ptP(x0,PNT.WH,0)],nf,C.panel);fill(-48,0);fill(PNT.W,PNT.W+48);
+   add(gSweep(cpRound(T.concat([T[0]]).map(([a,c])=>ptP(a,c,0.002)),0.012,4),0.0045,6,false),C.rim);
+   /* the eyeball vents: a ring, the ball, its nozzle */
+   for(const [X,Y] of PNT_VENT){const c0=ptP(X,Y,0),u=[0,1,0];add(gSweep(circ(ptP(X,Y,0.005),u,dn,0.024,20),0.006,8,true),[0.10,0.10,0.11]);
+     box(ptP(X,Y,0.010),[0.019,0.019,0.019],0.019,[0.16,0.165,0.18]);
+     const h=circ(ptP(X+2,Y-1,0.0296),u,dn,0.009,14);face(h,nf,[0.01,0.01,0.012]);}}
+
+  /* the centre pedestal: from the column's foot back between the seats to the floor, its top in two slopes (their textures: pedTexDraw) */
+  prismXZ([[2.159,0.30],[1.98,0.39],[1.98,0.62],[2.159,0.565]],-0.15,0.15,C.cons);
+  prismXZ([[1.98,0.39],[1.34,0.43],[1.34,0.62],[1.98,0.62]],-0.15,0.15,C.cons);
+  for(const sy of [-1,1])post([[2.159,0.15*sy,0.30],[1.98,0.15*sy,0.39],[1.34,0.15*sy,0.43]],0.006,C.rim,6);
+
+  /* the floor (black rubber) from the clamshell doors to the nose, sloping up there to the windshield's foot with the chin windows in it */
+  {face([[-1.45,-0.80,0.62],[1.98,-0.84,0.62],[1.98,0.84,0.62],[-1.45,0.80,0.62]],[0,0,-1],C.floor);
    const SL=0.6957,ts=[0.9487,0,-0.3162],ns=[-0.3162,0,-0.9487],at=(s,y,lift)=>[1.98+ts[0]*s+ns[0]*(lift||0),y,0.62+ts[2]*s+ns[2]*(lift||0)];
-   const strip=(y0,y1)=>add(cpPoly([at(0,y0),at(SL,y0),at(SL,y1),at(0,y1)],ns),floor);
+   const strip=(y0,y1)=>face([at(0,y0),at(SL,y0),at(SL,y1),at(0,y1)],ns,C.floor);
    strip(-0.84,-0.80);strip(-0.18,0.18);strip(0.80,0.84);
    const sdRR=(px,py,hx,hy,r)=>{const qx=Math.abs(px)-(hx-r),qy=Math.abs(py)-(hy-r);return Math.hypot(Math.max(qx,0),Math.max(qy,0))+Math.min(Math.max(qx,qy),0)-r;};
    for(const sy of [-1,1]){const sc=0.34,yc=0.49*sy,hs=0.30,hy=0.27,rr=0.09,s0=0,s1=SL,y0=sy>0?0.18:-0.80,y1=sy>0?0.80:-0.18;
@@ -1053,65 +1216,155 @@ function buildCockpit(gl){
      const inner=[],outer=[];for(const a of angs){const dx=Math.cos(a),dy=Math.sin(a);let lo=0,hi=1;for(let k=0;k<40;k++){const m=(lo+hi)/2;if(sdRR(m*dx,m*dy,hs,hy,rr)<0)lo=m;else hi=m;}inner.push([sc+lo*dx,yc+lo*dy]);
        const tx=Math.abs(dx)<1e-9?1e9:dx>0?(s1-sc)/dx:(s0-sc)/dx,ty=Math.abs(dy)<1e-9?1e9:dy>0?(y1-yc)/dy:(y0-yc)/dy,t=Math.min(tx,ty);outer.push([sc+t*dx,yc+t*dy]);}
      const P=[],N=[],I=[],n=angs.length;for(const [s,y] of inner.concat(outer)){P.push(...at(s,y));N.push(...ns);}
-     for(let i=0;i<n;i++){const i2=(i+1)%n;cpQuad(I,P,N,i,i2,n+i2,n+i);}add({P,N,I},floor);
-     add(gSweep(inner.filter((p,i)=>i%2===0).map(([s,y])=>at(s,y,0.006)),0.011,6,true),chinRim);}}
-  // the copilot's seat (the pilot's own is behind the eye)
-  {const y=-0.45;add(gRBox([1.28,y,0.36],[0.22,0.22,0.06],0.05),seat);
-   add(gRBox([0,0,-0.31],[0.06,0.21,0.31],0.05),seat,{R:rotY(0.18),T:[1.04,y,0.33]});
-   add(gRBox([0,0,-0.69],[0.05,0.12,0.07],0.04),seatD,{R:rotY(0.18),T:[1.04,y,0.33]});
-   add(gRBox([1.28,y,0.47],[0.18,0.18,0.05],0.02),seatD);}
+     for(let i=0;i<n;i++){const i2=(i+1)%n;cpQuad(I,P,N,i,i2,n+i2,n+i);}add({P,N,I},C.floor);
+     add(gSweep(inner.filter((p,i)=>i%2===0).map(([s,y])=>at(s,y,0.006)),0.011,6,true),C.chinRim);}}
+
+  /* the seats on their rails: the base, the cushion with its bolsters, the back leaning 14° with its side wings, the harness. The
+     pilot's own: its back 0.17 m behind the eye, the cushion under it (the pilot has no body) */
+  for(const yc of [0.42,-0.42]){
+    for(const dy of [-0.14,0.14])box([1.46,yc+dy,0.613],[0.52,0.013,0.006],0.004,C.rail);
+    box([1.62,yc,0.535],[0.21,0.16,0.075],0.02,C.base);
+    const Rc=rotY(-0.08),Tc=[1.62,yc,0.40];box([0,0,0],[0.25,0.20,0.05],0.045,C.seat,{R:Rc,T:Tc});
+    for(const s of [-1,1])box([0,s*0.19,-0.035],[0.24,0.03,0.05],0.028,C.seatD,{R:Rc,T:Tc});
+    const Rb=rotY(0.24),Tb=[1.40,yc,0.36];box([0,0,-0.43],[0.05,0.21,0.43],0.045,C.seat,{R:Rb,T:Tb});
+    for(const s of [-1,1]){box([0.025,s*0.205,-0.33],[0.055,0.03,0.30],0.028,C.seatD,{R:Rb,T:Tb});
+      box([0.057,s*0.085,-0.52],[0.004,0.022,0.28],0.003,C.strap,{R:Rb,T:Tb});box([0,s*0.13,-0.045],[0.20,0.022,0.004],0.003,C.strap,{R:Rc,T:vadd(Tc,[0,0,-0.012])});}
+    box([0.06,0,0.0],[0.03,0.03,0.006],0.005,C.metal,{R:Rc,T:vadd(Tc,[0,0,-0.05])});
+    /* the cyclic's boot on the floor, the collective's housing beside the seat */
+    box([1.95,yc,0.60],[0.05,0.05,0.022],0.022,C.black);
+    const yk=yc>0?0.19:-0.69;box([1.22,yk,0.40],[0.07,0.032,0.05],0.02,C.black);}
+  box([0.97,0.69,0.48],[0.05,0.05,0.13],0.045,C.red);box([0.97,0.69,0.33],[0.02,0.02,0.025],0.01,C.black);   // the fire extinguisher by the pilot's door post
+
+  /* the cabin behind: the walls with the sliding doors' windows, the clamshell doors' windows at the back, the bench */
+  for(const sy of [-1,1]){const y=0.80*sy;
+    wallY(y,-1.45,0.84,0.05,0.62,sy);wallY(y,-1.45,0.84,-0.80,-0.55,sy);wallY(y,0.62,0.84,-0.55,0.05,sy);wallY(y,-1.45,-0.70,-0.55,0.05,sy);
+    rect(-0.70,0.62,-0.55,0.05,y*0.99,0.014,C.frame);post([[-0.04,y*0.99,-0.55],[-0.04,y*0.99,0.05]],0.012,C.frame,6);}
+  wallX(-1.45,-0.80,0.80,-0.10,0.62);wallX(-1.45,-0.80,0.80,-0.80,-0.55);wallX(-1.45,-0.80,-0.60,-0.55,-0.10);wallX(-1.45,0.60,0.80,-0.55,-0.10);wallX(-1.45,-0.10,0.10,-0.55,-0.10);
+  for(const [y0,y1] of [[-0.60,-0.10],[0.10,0.60]])loop([[-1.44,y0,-0.55],[-1.44,y1,-0.55],[-1.44,y1,-0.10],[-1.44,y0,-0.10]],0.013,C.frame);
+  box([-1.17,0,0.40],[0.22,0.72,0.06],0.04,C.seat);box([-1.38,0,-0.02],[0.05,0.72,0.37],0.04,C.seat);for(const y of [-0.24,0.24])box([-1.20,y,0.33],[0.20,0.012,0.02],0.006,C.seatD);
+  box([-1.17,0,0.52],[0.20,0.70,0.08],0.02,C.base);
   R3.m.cockpit=b.upload(gl);
-  // glass: the overhead windows' green tint
-  {const g=new MB();for(const sy of [-1,1]){const d=gBox([1.28,0.43*sy,-1.195],[0.33,0.29,0.004]);g.add(d.P,d.N,[0.20,0.45,0.30],d.I);}R3.m.cockpitGlass=g.upload(gl)[0];}
-  // the pedals, the pilot's and the copilot's (linked): those of the left foot and those of the right foot each one mesh at rest, moved with the pedal input
-  {const ped=ys=>{const c=new MB(),a=0.35,Rp=rotY(a);for(const y of ys){const T=[2.17,y,0.45];c.add(...(g=>[g.P,g.N,pedalC,g.I])(gRBox([0,0,0],[0.011,0.045,0.068],0.009)),{R:Rp,T});
-      c.add(...(g=>[g.P,g.N,pad,g.I])(gRBox([0,0,0],[0.004,0.040,0.058],0.003)),{R:Rp,T:vadd(T,mrot(Rp,[-0.013,0,0]))});
-      const foot=vadd(T,mrot(Rp,[0,0,0.066]));const g1=gSweep([foot,[2.215,y,0.545]],0.008,6,false);c.add(g1.P,g1.N,pedalC,g1.I);
-      const g2=gSweep([[2.215,y-0.03,0.548],[2.215,y+0.03,0.548]],0.012,8,false);c.add(g2.P,g2.N,pedalC,g2.I);}
+  /* glass: the roof windows' green tint */
+  {const g=new MB();for(const sy of [-1,1]){const d=gBox([1.57,0.46*sy,-0.806],[0.36,0.26,0.002]);g.add(d.P,d.N,[0.24,0.52,0.36],d.I);}R3.m.cockpitGlass=g.upload(gl)[0];}
+  /* the pedals, the pilot's and the copilot's (linked): those of the left foot and those of the right foot each one mesh at rest, moved with the pedal input */
+  {const ped=ys=>{const c=new MB(),a=0.35,Rp=rotY(a);for(const y of ys){const T=[2.17,y,0.45];c.add(...(g=>[g.P,g.N,C.pedalC,g.I])(gRBox([0,0,0],[0.011,0.045,0.068],0.009)),{R:Rp,T});
+      c.add(...(g=>[g.P,g.N,C.pad,g.I])(gRBox([0,0,0],[0.004,0.040,0.058],0.003)),{R:Rp,T:vadd(T,mrot(Rp,[-0.013,0,0]))});
+      const foot=vadd(T,mrot(Rp,[0,0,0.066]));const g1=gSweep([foot,[2.215,y,0.545]],0.008,6,false);c.add(g1.P,g1.N,C.pedalC,g1.I);
+      const g2=gSweep([[2.215,y-0.03,0.548],[2.215,y+0.03,0.548]],0.012,8,false);c.add(g2.P,g2.N,C.pedalC,g2.I);}
     return c.upload(gl)[0];};
    R3.m.pedals=[[ped([0.28,-0.58]),-1],[ped([0.58,-0.28]),1]];}
-  // the instrument panel's face: a textured quad, the flat panel's groups drawn into it (panel3dDraw)
-  {const yl=P3_Y0,yr=P3_Y1,[xt,zt]=P3_TOP,[xb,zb]=P3_BOT;
-   R3.m.panel=texQuad(gl,[xt,yl,zt, xt,yr,zt, xb,yr,zb, xb,yl,zb],[0,0,1,0,1,1,0,1]);
-   R3.panelCv=typeof document!=='undefined'&&document.createElement?document.createElement('canvas'):null;
-   if(R3.panelCv){R3.panelTex=cpTexture(gl,true);P3.k=0;P3.T=-1;}}
-}
-/* the console's face: the radios and the transponder with their green figures, knobs, the audio panel (drawn once) */
-function consoleTexDraw(){const cv=document.createElement('canvas');cv.width=cv.height=512;const x=cv.getContext('2d');
-  const g=x.createLinearGradient(0,0,0,512);g.addColorStop(0,'#33353a');g.addColorStop(1,'#26282c');x.fillStyle=g;x.fillRect(0,0,512,512);
-  {let sd=11;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};for(let i=0;i<2600;i++){const a=rnd();x.fillStyle=a<0.5?`rgba(255,255,255,${(a*0.06).toFixed(3)})`:`rgba(0,0,0,${((a-0.5)*0.14).toFixed(3)})`;x.fillRect(rnd()*512,rnd()*512,1.5,1.5);}}
-  const knob=(X,Y,r)=>{x.fillStyle='#0d0e10';x.beginPath();x.arc(X,Y,r+3,0,7);x.fill();const kg=x.createRadialGradient(X-r*0.35,Y-r*0.35,1,X,Y,r);kg.addColorStop(0,'#70747b');kg.addColorStop(1,'#202226');x.fillStyle=kg;x.beginPath();x.arc(X,Y,r,0,7);x.fill();
-    x.strokeStyle='rgba(0,0,0,0.5)';x.lineWidth=1;for(let i=0;i<16;i++){const a=i/16*2*Math.PI;x.beginPath();x.moveTo(X+Math.cos(a)*r*0.82,Y+Math.sin(a)*r*0.82);x.lineTo(X+Math.cos(a)*r,Y+Math.sin(a)*r);x.stroke();}};
-  const unit=(Y,h,lab,figs)=>{pnlRR(x,20,Y,472,h,10);x.fillStyle='#16171a';x.fill();x.strokeStyle='rgba(255,255,255,0.12)';x.lineWidth=2;x.stroke();
-    for(const [sx,sy] of [[30,Y+10],[482,Y+10],[30,Y+h-10],[482,Y+h-10]])pnlScrew(x,sx,sy,4);pnlLabel(x,lab,70,Y+18,13,'#9a9ea6');
-    figs.forEach(([t,w],i)=>{const X=44+i*(w+16),Yd=Y+30;pnlRR(x,X,Yd,w,h-48,4);x.fillStyle='#020302';x.fill();x.font='bold 34px "Courier New",monospace';x.textAlign='center';x.textBaseline='middle';x.fillStyle=i?'#4fb85a':'#8af08f';x.fillText(t,X+w/2,Yd+(h-48)/2+1);});
-    knob(430,Y+h/2+6,Math.min(26,h/2-14));};
-  unit(22,116,'COM 1',[['118.700',160],['121.500',160]]);unit(152,106,'NAV 1',[['110.30',140],['113.90',140]]);unit(272,96,'XPDR',[['7000',130],['ALT',90]]);
-  {pnlRR(x,20,382,472,108,10);x.fillStyle='#16171a';x.fill();x.strokeStyle='rgba(255,255,255,0.12)';x.lineWidth=2;x.stroke();pnlLabel(x,'AUDIO',70,398,13,'#9a9ea6');
-   ['COM1','COM2','NAV1','NAV2','ADF','MKR','INT','SPKR'].forEach((t,i)=>{const X=40+(i%4)*112,Y=414+Math.floor(i/4)*36;pnlRR(x,X,Y,96,28,4);x.fillStyle=i===0||i===6?'#3c4a3c':'#33363c';x.fill();x.strokeStyle='rgba(0,0,0,0.6)';x.stroke();pnlLabel(x,t,X+48,Y+14,13,i===0||i===6?'#bfe8bf':'#c8ccd2');});}
+  /* the cyclic (about its foot on the floor) and the collective (about its pivot behind the seat), each one mesh, drawn twice */
+  {const c=new MB(),ca=(g,col,M)=>c.add(g.P,g.N,col,g.I,M);
+   const g=gSweep(cpRound([[0,0,0],[0,0,-0.15],[-0.04,0,-0.28],[-0.10,0,-0.38]],0.05,4),0.012,10,false);ca(g,[0.10,0.10,0.11]);
+   const Rg=rotY(0.17),Tg=[-0.10,0,-0.38];ca(gRBox([0,0,-0.065],[0.021,0.019,0.068],0.016),C.grip,{R:Rg,T:Tg});
+   ca(gRBox([0,0,-0.136],[0.012,0.012,0.006],0.005),[0.30,0.31,0.33],{R:Rg,T:Tg});ca(gRBox([0.022,0,-0.10],[0.008,0.008,0.012],0.006),[0.30,0.31,0.33],{R:Rg,T:Tg});
+   ca(gRBox([-0.018,0.012,-0.11],[0.006,0.006,0.006],0.005),[0.65,0.12,0.08],{R:Rg,T:Tg});
+   R3.m.cyc=c.upload(gl)[0];}
+  {const c=new MB(),ca=(g,col,M)=>c.add(g.P,g.N,col,g.I,M);
+   ca(gSweep([[0,0,0],[0.50,0,-0.11]],0.016,10,false),[0.12,0.12,0.13]);
+   const Rh=rotY(-0.21),Th=[0.52,0,-0.115];ca(gRBox([0.02,0,0],[0.055,0.03,0.032],0.02),C.grip,{R:Rh,T:Th});
+   ca(gRBox([0.04,0,-0.034],[0.008,0.008,0.004],0.003),[0.70,0.12,0.08],{R:Rh,T:Th});ca(gRBox([0.0,0,-0.034],[0.008,0.008,0.004],0.003),[0.85,0.65,0.10],{R:Rh,T:Th});
+   ca(gRBox([0.077,0,0],[0.004,0.022,0.022],0.004),[0.30,0.31,0.33],{R:Rh,T:Th});
+   R3.m.coll=c.upload(gl)[0];}
+  {const c=new MB(),ca=(g,col,M)=>c.add(g.P,g.N,col,g.I,M);   // the rotor brake's handle under the overhead console's front: along it when off, pulled down when on
+   ca(gSweep([[0,0,0],[-0.11,0,-0.019]],0.008,8,false),[0.10,0.10,0.11]);ca(gRBox([-0.128,0,-0.021],[0.026,0.017,0.013],0.010),[0.86,0.68,0.10]);ca(gRBox([-0.128,0,-0.021],[0.006,0.0175,0.0135],0.004),[0.05,0.05,0.05]);
+   R3.m.rbr=c.upload(gl)[0];}
+  /* the textured faces: the T (three quads with the static texture, three with the moving parts over them), the pedestal's two slopes, the overhead's underside */
+  const tq=(r,off)=>{const [x0,y0,w,h]=r;return [...ptP(x0,y0,off),...ptP(x0+w,y0,off),...ptP(x0+w,y0+h,off),...ptP(x0,y0+h,off)];};
+  R3.m.ptS=[[0,0,PNT.C0,PNT.WH],[PNT.C0,0,PNT.C1-PNT.C0,PNT.H],[PNT.C1,0,PNT.W-PNT.C1,PNT.WH]].map(r=>({r,m:texQuad(gl,tq(r,0),[0,0,1,0,1,1,0,1])}));
+  R3.m.ptD=['c','p','o'].map(id=>({id,m:texQuad(gl,tq([0,0,1,1],0.0008),[0,0,1,0,1,1,0,1])}));
+  R3.tq=tq;
+  {const lift=(p,n,d)=>vadd(p,vscl(n,d)),nA=vnorm([-0.09,0,-0.179]),nB=vnorm([-0.04,0,-0.64]),A0=2.159,A1=1.98,B1=1.34,w=0.145;
+   const q=(x0,z0,x1,z1,n)=>[...lift([x0,-w,z0],n,0.001),...lift([x0,w,z0],n,0.001),...lift([x1,w,z1],n,0.001),...lift([x1,-w,z1],n,0.001)];
+   R3.m.pedA=texQuad(gl,q(A0,0.30,A1,0.39,nA),[0,0,1,0,1,1,0,1]);R3.m.pedB=texQuad(gl,q(A1,0.39,B1,0.43,nB),[0,0,1,0,1,1,0,1]);
+   const nO=vnorm([-0.135,0,0.795]),o=(x,y,z)=>lift([x,y,z],nO,0.001),ow=0.148;
+   R3.m.ovh=texQuad(gl,[...o(1.205,-ow,-0.739),...o(1.205,ow,-0.739),...o(1.99,ow,-0.606),...o(1.99,-ow,-0.606)],[0,0,1,0,1,1,0,1]);}
+  R3.ptTex=cpTexture(gl,true);R3.paTex=cpTexture(gl,true);R3.pedTex=cpTexture(gl,true);R3.ovTex=cpTexture(gl,true);
+  if(typeof document!=='undefined'&&document.createElement){R3.panelCv=true;P3.key='';P3.ped='';
+    const ov=cpTexUp(gl,R3.ovTex,ovTexDraw());setUV(R3.m.ovh,0,0,ov[0],ov[1]);}}
+/* a power-of-two texture holding a canvas at its top left; returns the canvas's share of it (u, v) */
+function cpTexUp(gl,tex,cv){let tw=1,th=1;while(tw<cv.width)tw*=2;while(th<cv.height)th*=2;gl.bindTexture(gl.TEXTURE_2D,tex);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,tw,th,0,gl.RGBA,gl.UNSIGNED_BYTE,null);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,cv);gl.generateMipmap(gl.TEXTURE_2D);return [cv.width/tw,cv.height/th,tw,th];}
+function setUV(m,u0,v0,u1,v1){const gl=R3.gl;gl.bindBuffer(gl.ARRAY_BUFFER,m.vt);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([u0,v0,u1,v0,u1,v1,u0,v1]),gl.DYNAMIC_DRAW);}
+function setPos(m,P){const gl=R3.gl;gl.bindBuffer(gl.ARRAY_BUFFER,m.vp);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(P),gl.STATIC_DRAW);}
+/* small drawing helpers for the pedestal and the overhead (canvas units: millimetres) */
+function cpUnit(x,X,Y,w,h,lab){pnlRR(x,X,Y,w,h,4);x.fillStyle='#17181b';x.fill();x.strokeStyle='rgba(255,255,255,0.13)';x.lineWidth=0.8;x.stroke();
+  for(const [sx,sy] of [[X+5,Y+5],[X+w-5,Y+5],[X+5,Y+h-5],[X+w-5,Y+h-5]])pnlScrew(x,sx,sy,1.6);if(lab)pnlLabel(x,lab,X+w/2,Y+7,4.2,'#9a9ea6');}
+function cpKnob(x,X,Y,r){x.fillStyle='#0b0c0e';x.beginPath();x.arc(X,Y,r+1.5,0,7);x.fill();const g=x.createRadialGradient(X-r*0.35,Y-r*0.35,0.5,X,Y,r);g.addColorStop(0,'#7a7e85');g.addColorStop(1,'#1f2125');x.fillStyle=g;x.beginPath();x.arc(X,Y,r,0,7);x.fill();
+  x.strokeStyle='rgba(0,0,0,0.5)';x.lineWidth=0.5;for(let i=0;i<14;i++){const a=i/14*2*Math.PI;x.beginPath();x.moveTo(X+Math.cos(a)*r*0.78,Y+Math.sin(a)*r*0.78);x.lineTo(X+Math.cos(a)*r,Y+Math.sin(a)*r);x.stroke();}}
+function cpSeg(x,t,X,Y,size,col){x.font=`bold ${size}px "Courier New",monospace`;x.textAlign='center';x.textBaseline='middle';x.fillStyle=col||'#7ef08a';x.fillText(t,X,Y);}
+/* the pedestal's top, 300 mm wide, 840 long from the panel back (1.2 px a mm): the GPS with COM/NAV on the steep part; on the
+   long part the autopilot's mode panel (lit with the modes), the audio panel, the second COM/NAV, the transponder, the fire
+   extinguishing panel, the ADF and the ELT */
+function pedTexDraw(){const k=1.2,cv=P3.pedCv||(P3.pedCv=document.createElement('canvas'));cv.width=Math.round(300*k);cv.height=Math.round(840*k);const x=cv.getContext('2d');x.setTransform(k,0,0,k,0,0);
+  const g=x.createLinearGradient(0,0,0,840);g.addColorStop(0,'#26282c');g.addColorStop(1,'#202226');x.fillStyle=g;x.fillRect(0,0,300,840);
+  {let sd=17;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};for(let i=0;i<3000;i++){const a=rnd();x.fillStyle=a<0.5?`rgba(255,255,255,${(a*0.05).toFixed(3)})`:`rgba(0,0,0,${((a-0.5)*0.12).toFixed(3)})`;x.fillRect(rnd()*300,rnd()*840,0.9,0.9);}}
+  // the GPS with COM/NAV (the steep part, 0-200 mm): the screen with a moving-map look, the frequencies, the knobs
+  cpUnit(x,8,10,284,178,null);{pnlRR(x,58,24,170,116,3);x.fillStyle='#04070a';x.fill();x.save();pnlRR(x,58,24,170,116,3);x.clip();
+    x.strokeStyle='rgba(80,200,255,0.55)';x.lineWidth=0.8;x.beginPath();x.moveTo(70,130);x.lineTo(140,60);x.lineTo(215,40);x.stroke();x.fillStyle='#e040c0';x.beginPath();x.moveTo(140,82);x.lineTo(135,92);x.lineTo(145,92);x.closePath();x.fill();
+    x.strokeStyle='rgba(120,220,120,0.4)';x.beginPath();x.arc(140,92,40,0,7);x.stroke();cpSeg(x,'GS 0KT',180,34,7,'#e8eef2');cpSeg(x,'TRK 360',100,34,7,'#e8eef2');x.restore();
+    pnlRR(x,14,24,40,116,3);x.fillStyle='#04070a';x.fill();cpSeg(x,'118.70',34,40,7);cpSeg(x,'121.50',34,52,6,'#3fae49');cpSeg(x,'110.30',34,104,7);cpSeg(x,'113.90',34,116,6,'#3fae49');
+    cpKnob(x,258,60,13);cpKnob(x,258,118,13);['CDI','OBS','MSG','FPL','PROC'].forEach((t,i)=>{pnlRR(x,64+i*33,148,28,12,2);x.fillStyle='#2b2d32';x.fill();pnlLabel(x,t,78+i*33,154,4.4,'#d8dbe0');});
+    cpKnob(x,30,160,9);pnlLabel(x,'COM',30,174,4,'#9a9ea6');}
+  // the autopilot's mode panel: SAS, ATT, HDG, ALT, IAS, HOV, VS, lit when on
+  {cpUnit(x,8,206,284,64,'AFCS');const m=[['SAS',cfg.sas!==false],['ATT',!!cfg.attHold],['HDG',!!(AFCS.hdg||cfg.hdgHold)],['ALT',!!AFCS.alt],['IAS',!!AFCS.ias],['HOV',!!AFCS.hov],['VS',!!AFCS.vs]];
+   m.forEach(([t,on],i)=>{const X=16+i*39.5;pnlRR(x,X,222,34,36,3);x.fillStyle='#2a2c31';x.fill();x.strokeStyle='rgba(0,0,0,0.6)';x.stroke();pnlRR(x,X+4,226,26,10,2);x.fillStyle=on?'#7ef08a':'#1d2a1f';x.fill();pnlLabel(x,t,X+17,246,6.4,'#e8eaee');});}
+  // the audio panel
+  {cpUnit(x,8,278,284,70,'AUDIO');['COM1','COM2','NAV1','NAV2','ADF','MKR','INT','SPKR'].forEach((t,i)=>{const X=18+(i%4)*48,Y=292+Math.floor(i/4)*24;pnlRR(x,X,Y,40,18,2);x.fillStyle=i===0||i===6?'#38463a':'#2d3035';x.fill();pnlLabel(x,t,X+20,Y+9,5.4,i===0||i===6?'#bfe8bf':'#d0d3d8');});
+   cpKnob(x,232,304,10);cpKnob(x,266,304,10);cpKnob(x,249,334,8);}
+  // the second COM/NAV and the transponder, green figures
+  const radio=(Y,h,lab,figs)=>{cpUnit(x,8,Y,284,h,lab);figs.forEach(([t,w],i)=>{const X=20+i*(w+10);pnlRR(x,X,Y+16,w,h-26,2);x.fillStyle='#020302';x.fill();cpSeg(x,t,X+w/2,Y+16+(h-26)/2,15,i?'#4fb85a':'#8af08f');});cpKnob(x,262,Y+h/2+4,14);};
+  radio(356,84,'COM / NAV 2',[['121.50',100],['118.70',100]]);radio(448,66,'XPDR',[['7000',90],['ALT',58]]);
+  // the fire extinguishing panel: two guarded switches, the test
+  {cpUnit(x,8,522,284,74,'FIRE EXTING');[['ENG I',60],['ENG II',150]].forEach(([t,X])=>{pnlRR(x,X,538,58,40,3);x.fillStyle='#1a0d0c';x.fill();pnlRR(x,X+14,542,30,30,2);x.fillStyle='#8e1a14';x.fill();x.fillStyle='rgba(255,255,255,0.2)';x.fillRect(X+16,544,26,4);pnlLabel(x,t,X+29,586,5.4,'#e8eaee');});
+   pnlRR(x,232,546,40,22,3);x.fillStyle='#2d3035';x.fill();pnlLabel(x,'TEST',252,557,5.4,'#e8eaee');}
+  // the ADF and the ELT's switch
+  {cpUnit(x,8,604,284,74,'ADF');pnlRR(x,20,620,150,46,2);x.fillStyle='#020302';x.fill();cpSeg(x,'0350.0',95,643,15,'#8af08f');cpKnob(x,206,645,12);cpKnob(x,252,645,12);
+   cpUnit(x,8,684,284,42,'ELT');pnlRR(x,120,698,60,20,3);x.fillStyle='#2d3035';x.fill();pnlLabel(x,'ARM',150,708,5.4,'#e8eaee');x.fillStyle='#5a1712';x.beginPath();x.arc(214,708,6,0,7);x.fill();}
+  // placards and the stowage at the back
+  cpUnit(x,8,732,284,100,null);pnlLabel(x,'MAP STOWAGE',150,782,6,'#6f747c');
   return cv;}
-/* the panel's texture: the flat panel (89_panel.js) laid out for the 3D panel and drawn at about the screen's
-   resolution (1, 1.5 or 2 texels a millimetre) into a texture with mipmaps, so it stays sharp and calm when
-   seen at an angle; redrawn at 30 Hz (15 in light mode) */
-function panel3dK(){const dpr=typeof devicePixelRatio==='number'&&devicePixelRatio>0?devicePixelRatio:1;let f=(R3.h||800)*dpr/2/Math.tan((R3.cam&&R3.cam.fov||1.3)/2)*0.001/0.74;
+function pedKey(){return [cfg.sas!==false,!!cfg.attHold,!!(AFCS.hdg||cfg.hdgHold),!!AFCS.alt,!!AFCS.ias,!!AFCS.hov,!!AFCS.vs].join('');}
+/* the overhead console's underside, 300 mm wide and 800 long (its top edge the rear end, so it reads with the head back): the
+   circuit breakers in their groups, the switch rows towards the windshield, the rotor brake's slot */
+function ovTexDraw(){const k=1.2,cv=document.createElement('canvas');cv.width=Math.round(300*k);cv.height=Math.round(800*k);const x=cv.getContext('2d');x.setTransform(k,0,0,k,0,0);
+  x.fillStyle='#24262a';x.fillRect(0,0,300,800);{let sd=23;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};for(let i=0;i<2800;i++){const a=rnd();x.fillStyle=a<0.5?`rgba(255,255,255,${(a*0.05).toFixed(3)})`:`rgba(0,0,0,${((a-0.5)*0.12).toFixed(3)})`;x.fillRect(rnd()*300,rnd()*800,0.9,0.9);}}
+  const groups=[['ENGINE I',['FADEC','IGN','START','FUEL V','P PUMP','EECU']],['ENGINE II',['FADEC','IGN','START','FUEL V','P PUMP','EECU']],['DC POWER',['BUS 1','BUS 2','ESS 1','ESS 2','SHED 1','SHED 2']],
+    ['AVIONICS',['COM 1','COM 2','NAV 1','NAV 2','XPDR','GPS']],['FLIGHT CTRL',['SAS','AP','TRIM','HYD 1','HYD 2','SERVO']],['INSTRUMENTS',['PFD','ATT','ALT','RAD ALT','HSI','CLOCK']],['LIGHTS',['INST','CABIN','NAV','A-COLL','LDG','SRCH']]];
+  groups.forEach(([g,list],j)=>{const Y=14+j*82;cpUnit(x,8,Y,284,74,g);list.forEach((t,i)=>{const X=30+i*46,Yc=Y+40;x.fillStyle='#0c0d0f';x.beginPath();x.arc(X,Yc,8.5,0,7);x.fill();x.fillStyle='#e8e8e4';x.beginPath();x.arc(X,Yc,6.4,0,7);x.fill();x.fillStyle='#111214';x.beginPath();x.arc(X,Yc,5.2,0,7);x.fill();
+    pnlLabel(x,t,X,Yc+16,4.4,'#d8dbe0');pnlLabel(x,String(5*(1+(i+j)%3)),X,Yc-14,3.8,'#9a9ea6');});});
+  // the switch rows: the lights' dimmers, the wiper, the ventilation, the intercom
+  {const Y=600;cpUnit(x,72,Y,220,90,'LIGHTS · CABIN');['INST','CONSOLE','DOME','CABIN'].forEach((t,i)=>{cpKnob(x,98+i*54,Y+42,10);pnlLabel(x,t,98+i*54,Y+66,4.6,'#d8dbe0');});}
+  {cpUnit(x,8,600,58,188,null);x.fillStyle='#07080a';pnlRR(x,30,612,14,166,5);x.fill();pnlLabel(x,'ROTOR',37,700,4.4,'#ffb300');pnlLabel(x,'BRAKE',37,707,4.4,'#ffb300');pnlLabel(x,'PULL',22,640,4.2,'#c9ccd1');}
+  {const Y=698;cpUnit(x,72,Y,220,90,'MISC');['WIPER','VENT','HTR','ICS'].forEach((t,i)=>{const X=98+i*54;x.fillStyle='#0c0d0f';x.beginPath();x.arc(X,Y+40,7,0,7);x.fill();x.strokeStyle='#c9ccd1';x.lineWidth=3;x.lineCap='round';x.beginPath();x.moveTo(X,Y+40);x.lineTo(X,Y+30);x.stroke();x.lineCap='butt';x.fillStyle='#d8dbe0';x.beginPath();x.arc(X,Y+30,3.2,0,7);x.fill();pnlLabel(x,t,X,Y+62,4.8,'#d8dbe0');});}
+  return cv;}
+/* the panel's resolution: texels a nominal pixel, from the screen's (about 0.75 m to the panel) */
+function panel3dK(){const dpr=typeof devicePixelRatio==='number'&&devicePixelRatio>0?devicePixelRatio:1;let f=(R3.h||800)*dpr/2/Math.tan((R3.cam&&R3.cam.fov||1.3)/2)*0.001/0.78;
   f*=P3_K;return gfxLite()?1:f>1.6?2:f>1.1?1.5:1;}   // texels per nominal pixel
-function panel3dDraw(){const gl=R3.gl,cv=R3.panelCv;if(!cv||!R3.panelTex)return;const k=panel3dK(),L=panelLayout(P3_WN,PNL_H+16,0,true),top=L.t-14;
-  if(k!==P3.k){P3.k=k;cv.width=Math.round(P3_WN*k);cv.height=Math.round((PNL_H+16)*k);P3.tw=1;while(P3.tw<cv.width)P3.tw*=2;P3.th=1;while(P3.th<cv.height)P3.th*=2;
-    gl.bindTexture(gl.TEXTURE_2D,R3.panelTex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,P3.tw,P3.th,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
-    const U=cv.width/P3.tw,V=cv.height/P3.th;gl.bindBuffer(gl.ARRAY_BUFFER,R3.m.panel.vt);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([0,0,U,0,U,V,0,V]),gl.DYNAMIC_DRAW);}
-  const x=cv.getContext('2d');x.setTransform(1,0,0,1,0,0);
-  const c0=PANEL.cache,k0=PANEL.key;PANEL.cache=P3.st;PANEL.key=P3.key;const st=panelStatic(L,k);P3.st=PANEL.cache;P3.key=PANEL.key;PANEL.cache=c0;PANEL.key=k0;   // its own cache: the flat panel's stays as it is
-  x.drawImage(st,0,0);x.setTransform(k,0,0,k,0,-top*k);panelSix(x,L,k);panelCpds(x,L);
-  if(cfg.hud){hudCtl(x,L.ctl.cx,L.ctl.cy);coachCtlCues(x,L.ctl.cx,L.ctl.cy);hudNav(x,L.nav.plan.cx,L.nav.plan.cy,L.nav.plan.R,L.nav.prof);if(L.rot)hudDisc(x,L.rot.cx,L.rot.cy);}   // the trainer's screens, as in the flat panel only with the HUD on
-  x.setTransform(1,0,0,1,0,0);
-  gl.bindTexture(gl.TEXTURE_2D,R3.panelTex);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,cv);gl.generateMipmap(gl.TEXTURE_2D);}
-/* The cockpit has its own near plane of 2 cm, so the frame 0.3-1.5 m from
+/* the T's textures: the static one when the resolution or the profile changes; the moving parts' rectangles at 30 Hz, the
+   copilot's at 10 (15 and 5 in light mode, 4 and 2 in the side views); the pedestal when one of its lamps changes */
+function panel3dTick(){const gl=R3.gl;if(!R3.panelCv||!R3.ptTex)return;const k=panel3dK(),L=panelLayoutT(),key=[k,!!L.real,cfg.hud!==false].join('|'),t=R3.time;
+  if(key!==P3.key){P3.key=key;P3.k=k;P3.ks=Math.min(k,2048/PNT.W);P3.L=L;
+    const st=panelStaticT(L,P3.ks),su=cpTexUp(gl,R3.ptTex,st);P3.tw=su[2];P3.th=su[3];
+    for(const q of R3.m.ptS){const [x0,y0,w,h]=q.r;setUV(q.m,x0*P3.ks/P3.tw,y0*P3.ks/P3.th,(x0+w)*P3.ks/P3.tw,(y0+h)*P3.ks/P3.th);}
+    let aw=1,ah=1;while(aw<L.AW*k)aw*=2;while(ah<L.AH*k)ah*=2;P3.aw=aw;P3.ah=ah;gl.bindTexture(gl.TEXTURE_2D,R3.paTex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,aw,ah,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+    for(const q of R3.m.ptD){const d=L.dyn.find(e=>e.id===q.id),cv=P3.cv[q.id]||(P3.cv[q.id]=document.createElement('canvas'));cv.width=Math.ceil(d.r[2]*k);cv.height=Math.ceil(d.r[3]*k);
+      q.ax=Math.round(d.a[0]*k);q.ay=Math.round(d.a[1]*k);q.d=d;setPos(q.m,R3.tq(d.r,0.0008));setUV(q.m,q.ax/aw,q.ay/ah,(q.ax+cv.width)/aw,(q.ay+cv.height)/ah);}
+    P3.T=P3.To=-1;}
+  const lite=gfxLite(),side=VIEW.side,due=t-P3.T>=0.75/(side?4:lite?15:30)||t<P3.T||P3.T<0,dueO=t-P3.To>=0.75/(side?2:lite?5:10)||t<P3.To||P3.To<0;
+  if(due||dueO){const st=PANEL.tCv,ks=P3.ks;let up=false;if(due)panelN2Step();
+    for(const q of R3.m.ptD){if(q.id==='o'?!dueO:!due)continue;const cv=P3.cv[q.id],x=cv.getContext('2d'),r=q.d.r;x.setTransform(1,0,0,1,0,0);
+      x.drawImage(st,r[0]*ks,r[1]*ks,r[2]*ks,r[3]*ks,0,0,r[2]*k,r[3]*k);x.setTransform(k,0,0,k,-r[0]*k,-r[1]*k);panelDynT(x,P3.L,q.id,k);x.setTransform(1,0,0,1,0,0);
+      gl.bindTexture(gl.TEXTURE_2D,R3.paTex);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.texSubImage2D(gl.TEXTURE_2D,0,q.ax,q.ay,gl.RGBA,gl.UNSIGNED_BYTE,cv);up=true;}
+    if(up){gl.bindTexture(gl.TEXTURE_2D,R3.paTex);gl.generateMipmap(gl.TEXTURE_2D);}if(due)P3.T=t;if(dueO)P3.To=t;}
+  const pk=pedKey();if(pk!==P3.ped){P3.ped=pk;const pu=cpTexUp(gl,R3.pedTex,pedTexDraw()),fa=200/840;setUV(R3.m.pedA,0,0,pu[0],pu[1]*fa);setUV(R3.m.pedB,0,pu[1]*fa,pu[0],pu[1]);}}
+/* The cockpit has its own near plane of 2 cm, so the frame 0.2-1.5 m from
    the eye is sharp without costing the scenery its depth precision (the
    scene's near plane is 1 m). With a 24-bit depth buffer it is drawn
    first, into the front 1 % of the depth range (the scene gets the rest),
    so the ground and the sky behind the panel and the frame are never
    shaded; with 16 bits it is drawn last over a cleared depth buffer, as
-   before 2.3. The panel is redrawn at 30 Hz (15 in light mode). */
+   before 2.3. */
 function cockpitVP(){const c=R3.cam;return m4mul(m4persp(c.fov,R3.w/R3.h,0.02,60),m4view(c.pos,c.f,c.u));}
 function drawCockpit(){
   const gl=R3.gl,R=qmat(S.q);if(!R3.m.cockpit)return;
@@ -1121,19 +1374,25 @@ function drawCockpit(){
      true place, the torque's left pedal in the hover stood forward and the right one back, lower in the picture and cut more by
      its bottom edge (the true position: the HUD's pedal bar) */
   for(const [m,sg] of R3.m.pedals)drawMesh(pr,m,m4model(R,vadd(S.pos,mrot(R,[0.06*clamp(S.ctl.ped-TRIM.ped,-1,1)*sg,0,0]))));
-  if(R3.panelCv){if(!P3.k||R3.time-P3.T>=0.75/(VIEW.side?4:gfxLite()?15:30)||R3.time<P3.T){panel3dDraw();P3.T=R3.time;}drawTexMesh(R3.m.panel,R3.panelTex,M);}
-  if(R3.m.console)drawTexMesh(R3.m.console,R3.consoleTex,M);
+  /* (2.29.0) the cyclics lean with the stick (11.5° at full travel), the collectives rise with the lever (±8.6° about its middle) */
+  const Rc=mmul(R,mmul(rotY(-0.20*clamp(S.ctl.lon,-1,1)),rotX(0.20*clamp(S.ctl.lat,-1,1)))),Rk=mmul(R,rotY(0.30*(clamp(S.ctl.col,0,1)-0.5)));
+  for(const yc of [0.42,-0.42])drawMesh(pr,R3.m.cyc,m4model(Rc,vadd(S.pos,mrot(R,[1.95,yc,0.60]))));
+  for(const yk of [0.19,-0.69])drawMesh(pr,R3.m.coll,m4model(Rk,vadd(S.pos,mrot(R,[1.22,yk,0.36]))));
+  {const tb=S.eng.brake?1:0,dt=clamp(R3.time-(P3.bt===undefined?R3.time:P3.bt),0,0.2);P3.bt=R3.time;P3.brk=approach(P3.brk===undefined?tb:P3.brk,tb,dt*2.5);   // the rotor brake's handle, pulled down 40° when on
+   drawMesh(pr,R3.m.rbr,m4model(mmul(R,rotY(0.70*P3.brk)),vadd(S.pos,mrot(R,[1.955,-0.112,-0.600]))));}
+  if(R3.panelCv){panel3dTick();for(const q of R3.m.ptS)drawTexMesh(q.m,R3.ptTex,M);for(const q of R3.m.ptD)drawTexMesh(q.m,R3.paTex,M);
+    drawTexMesh(R3.m.pedA,R3.pedTex,M,0.92);drawTexMesh(R3.m.pedB,R3.pedTex,M,0.92);drawTexMesh(R3.m.ovh,R3.ovTex,M,0.75);}
   R3.vp=keep;
 }
-function drawTexMesh(m,tex,M){const gl=R3.gl,pr=R3.pr.tex;gl.useProgram(pr.p);
+function drawTexMesh(m,tex,M,shade){const gl=R3.gl,pr=R3.pr.tex,sh=shade||1;gl.useProgram(pr.p);
   gl.bindBuffer(gl.ARRAY_BUFFER,m.vp);gl.enableVertexAttribArray(pr.a.aP);gl.vertexAttribPointer(pr.a.aP,3,gl.FLOAT,false,0,0);
   gl.bindBuffer(gl.ARRAY_BUFFER,m.vt);gl.enableVertexAttribArray(pr.a.aT);gl.vertexAttribPointer(pr.a.aT,2,gl.FLOAT,false,0,0);
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.ib);gl.uniformMatrix4fv(pr.u.uMVP,false,m4mul(R3.vp,M));gl.uniform1f(pr.u.uAlpha,1);gl.uniform3fv(pr.u.uTint,(R3.ambC||[1,1,1]).map(v=>0.55+0.45*Math.min(1,v)));
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.ib);gl.uniformMatrix4fv(pr.u.uMVP,false,m4mul(R3.vp,M));gl.uniform1f(pr.u.uAlpha,1);gl.uniform3fv(pr.u.uTint,(R3.ambC||[1,1,1]).map(v=>(0.55+0.45*Math.min(1,v))*sh));
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.uniform1i(pr.u.uTex,0);gl.disable(gl.CULL_FACE);gl.drawElements(gl.TRIANGLES,m.n,gl.UNSIGNED_SHORT,0);gl.enable(gl.CULL_FACE);
   gl.disableVertexAttribArray(pr.a.aT);}
-function drawCockpitGlass(){   // the overhead windows' tint, transparent: after the scene
+function drawCockpitGlass(){   // the roof windows' tint, transparent: after the scene
   const gl=R3.gl;if(!R3.m.cockpitGlass)return;const keep=R3.vp;R3.vp=cockpitVP();
-  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);drawMesh(R3.pr.lit,R3.m.cockpitGlass,m4model(qmat(S.q),S.pos),0.45);gl.depthMask(true);gl.disable(gl.BLEND);
+  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);drawMesh(R3.pr.lit,R3.m.cockpitGlass,m4model(qmat(S.q),S.pos),0.55);gl.depthMask(true);gl.disable(gl.BLEND);
   R3.vp=keep;}
 /* ---- near the ground: rotor-wash particles ----
    The surface types come from the ground shader's own hash, replicated
@@ -1154,6 +1413,16 @@ const NG={parts:null,pBuf:null,cBuf:null,n:0};
 function ngHash(x,y){const F=Math.fround,fr=v=>v-Math.floor(v);x=((x%4096)+4096)%4096;y=((y%4096)+4096)%4096;
   let a=F(fr(F(x*F(0.1031)))),b=F(fr(F(y*F(0.1030)))),c=F(fr(F(x*F(0.0973))));
   const dd=F(F(a*F(b+33.33))+F(b*F(c+33.33))+F(c*F(a+33.33)));a=F(a+dd);b=F(b+dd);c=F(c+dd);return fr(F(F(a+b)*c));}
+/* (2.33.0) The field the ground shader paints at a place (FS_GND: 90 m cells, whole, halved or quartered, each piece its
+   crop by a hash): its kind, its corner and size, the direction of its rows. For what stands on the fields (the bales on
+   the stubble, the tractor on the ploughed land, the herds on the meadows). */
+function gndHash(x,y){const F=Math.fround,fr=v=>F(v-Math.floor(v));x=F(x);y=F(y);x=F(x-4096*Math.floor(x/4096));y=F(y-4096*Math.floor(y/4096));   // the shader's h(), step by step in single precision (ngHash takes its arguments in double: one hash in seven comes out different)
+  let a=fr(F(x*F(0.1031))),b=fr(F(y*F(0.1030))),c=fr(F(x*F(0.0973)));const k=F(33.33),dd=F(F(F(a*F(b+k))+F(b*F(c+k)))+F(c*F(a+k)));a=F(a+dd);b=F(b+dd);c=F(c+dd);return fr(F(F(a+b)*c));}
+function fieldAt(n,e){const cn=Math.floor(n/90),ce=Math.floor(e/90),sp=gndHash(cn+1.9,ce+1.9),kn=sp<0.3?1:sp<0.5?2:sp<0.7?1:2,ke=sp<0.5?1:2;
+  const pn=Math.floor((n/90-cn)*kn),pe=Math.floor((e/90-ce)*ke),qn=cn*4+pn,qe=ce*4+pe,r1=gndHash(qn+0.3,qe+0.3),r2=gndHash(qn+3.7,qe+3.7);
+  const far=(v,T)=>v>0.012&&v<0.988&&T.every(t=>Math.abs(v-t)>0.012),safe=far(sp,[0.3,0.5,0.7])&&far(r1,[0.40,0.55,0.67,0.75,0.83,0.92]);   // safe: no threshold within reach of a GPU's rounding (a product fused or not moves the hash by some thousandths)
+  return {r1,r2,safe,n0:cn*90+pn*90/kn,e0:ce*90+pe*90/ke,sn:90/kn,se:90/ke,rowsE:r2<0.5,kind:r1<0.40?'meadow':r1<0.55?'green':r1<0.67?'grain':r1<0.75?'stubble':r1<0.83?'maize':r1<0.92?'plough':'fallow'};}
+function fieldOpen(n,e){const g=groundH(n,e);return g<55&&g>0.3&&forestD(n,e)<0.47&&Math.hypot(groundH(n+4,e)-g,groundH(n,e+4)-g)/4<0.10&&!treeBlocked(n,e,6)&&!inWater(n,e)&&ngSurface(n,e)!=='paved'&&!nearFarm(n,e,40)&&!nearHamlet(n,e,30)&&Math.hypot(n-380,e-590)>160;}   // open farmland: low, not steep, no forest, road, water or settlement
 function ngSurface(n,e){   // what the ground shader paints here: 'paved', 'water', 'grass', 'crop', 'plough'
   const seg=(px,py,ax,ay,bx,by)=>{const pax=px-ax,pay=py-ay,bax=bx-ax,bay=by-ay;const t=clamp((pax*bax+pay*bay)/(bax*bax+bay*bay),0,1);return Math.hypot(pax-bax*t,pay-bay*t);};
   if(seg(n,e,-900,-150,-100,-150)<10.5||seg(n,e,-100,-150,-40,-150)<5.5||seg(n,e,-40,-150,-40,-50)<5.5||(Math.abs(n)<40.5&&Math.abs(e)<60.5)||seg(n,e,-1500,-300,1500,-300)<4||seg(n,e,280,-1500,280,1500)<4)return 'paved';
@@ -1205,7 +1474,7 @@ function drawMesh(pr,m,M,alpha=1,parts){const gl=R3.gl;gl.useProgram(pr.p);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.ib);
   gl.uniformMatrix4fv(pr.u.uMVP,false,m4mul(R3.vp,M));if(pr.u.uM)gl.uniformMatrix4fv(pr.u.uM,false,M);
   gl.uniform3fv(pr.u.uSun,R3.sun);gl.uniform3fv(pr.u.uCam,R3.cam.pos);if(pr.u.uAlpha)gl.uniform1f(pr.u.uAlpha,alpha);
-  gl.uniform3fv(pr.u.uFog,R3.fog);if(pr.u.uSpec)gl.uniform1f(pr.u.uSpec,R3.spec||0);if(pr.u.uWash)gl.uniform4fv(pr.u.uWash,R3.wash||[0,0,0,1]);if(pr.u.uT)gl.uniform1f(pr.u.uT,R3.time);if(pr.u.uCloud)gl.uniform1f(pr.u.uCloud,cfg.cloud);if(pr.u.uWind)gl.uniform2fv(pr.u.uWind,R3.windXY||[0,0]);if(pr.u.uFogK)gl.uniform1f(pr.u.uFogK,R3.fogK||0.00026);if(pr.u.uSunC)gl.uniform3fv(pr.u.uSunC,R3.sunC||[1,1,1]);if(pr.u.uAmbC)gl.uniform3fv(pr.u.uAmbC,R3.ambC||[1,1,1]);if(pr.u.uZen)gl.uniform3fv(pr.u.uZen,R3.zen||[0.30,0.48,0.82]);
+  gl.uniform3fv(pr.u.uFog,R3.fog);if(pr.u.uSpec)gl.uniform1f(pr.u.uSpec,R3.spec||0);if(pr.u.uWash)gl.uniform4fv(pr.u.uWash,R3.wash||[0,0,0,1]);if(pr.u.uT)gl.uniform1f(pr.u.uT,R3.time);if(pr.u.uCloud)gl.uniform1f(pr.u.uCloud,cfg.cloud);if(pr.u.uWind)gl.uniform2fv(pr.u.uWind,R3.windXY||[0,0]);if(pr.u.uNight)gl.uniform1f(pr.u.uNight,R3.night||0);if(pr.u.uFogK)gl.uniform1f(pr.u.uFogK,R3.fogK||0.00026);if(pr.u.uSunC)gl.uniform3fv(pr.u.uSunC,R3.sunC||[1,1,1]);if(pr.u.uAmbC)gl.uniform3fv(pr.u.uAmbC,R3.ambC||[1,1,1]);if(pr.u.uZen)gl.uniform3fv(pr.u.uZen,R3.zen||[0.30,0.48,0.82]);
   if(pr.u.uNoise){gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,R3.noiseTex);gl.uniform1i(pr.u.uNoise,1);gl.activeTexture(gl.TEXTURE0);}
   if(pr.u.uShore){gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,R3.shoreTex);gl.uniform1i(pr.u.uShore,2);gl.activeTexture(gl.TEXTURE0);}
   if(parts){for(const b of parts)gl.drawElements(gl.TRIANGLES,b.n,gl.UNSIGNED_SHORT,b.o);}else gl.drawElements(gl.TRIANGLES,m.n,gl.UNSIGNED_SHORT,0);}
@@ -1213,13 +1482,9 @@ function drawMesh(pr,m,M,alpha=1,parts){const gl=R3.gl;gl.useProgram(pr.p);
    view-projection in R3 (cam, vp). */
 function sceneVisible(P){return R3.m.scene.filter(m=>sphereVisible(P,m.c,m.r));}   // (2.12) the scene's chunks in view
 function drawStatics(cpos,lite,dt,rmax){const gl=R3.gl,P=frustumPlanes(R3.vp);   // rmax: the cars within it only, no boat or birds (the chin windows)
-  for(const m of sceneVisible(P))drawMesh(R3.pr.lit,m,M4I);
+  for(const m of sceneVisible(P))drawMesh(R3.pr.bld,m,M4I);
   drawForest(P,cpos,lite,rmax);   // (2.9.2) trees, bushes, rocks, reeds
-  {const w=S.wind,ws=Math.hypot(w[0],w[1]);const az=ws>0.2?Math.atan2(w[1],w[0]):WIND.dir*DEG+Math.PI;const droop=lerp(65*DEG,3*DEG,clamp(ws/7,0,1));   // windsock: points downwind, droops when calm
-    const Rm=mmul(rotZ(az),rotY(-droop));for(const [n,e,hp] of R3.socks){if(!sphereVisible(P,[n,e,-terrainH(n,e)-hp],6))continue;drawMesh(R3.pr.lit,R3.m.sock,m4model(Rm,[n,e,-terrainH(n,e)-hp]));}}   // (2.12.8) only those in view
-  {const w=S.wind,ws=Math.hypot(w[0],w[1]);const az=ws>0.5?Math.atan2(-w[1],-w[0]):WIND.dir*DEG;R3.turb+=dt*clamp(ws/6,0.15,1)*1.3;   // wind turbines: face the wind, turn with it
-    for(const [n,e] of R3.turbines){if(!sphereVisible(P,[n,e,-terrainH(n,e)-60],75))continue;drawMesh(R3.pr.lit,R3.m.turbine,m4model(mmul(rotZ(az),rotX(R3.turb)),[n,e,-terrainH(n,e)-60]));}}
-  lifeDraw(dt,rmax);}   // cars, the boat, birds (86_life.js)
+  lifeDraw(dt,rmax);}   // cars, the boat, birds, the windsocks and the turbines' rotors (86_life.js)
 function drawGround(cpos,lite){const gl=R3.gl;
   {const g=R3.m.ground,P=frustumPlanes(R3.vp),R=[[],[]];let cur=null,cls=-1;   // (2.9.2) only the ground's blocks in view; (2.10) those beyond ~900 m with the light shader (a pixel covers over a metre there: none of the fine detail is left to see); consecutive blocks of a kind in one call
    for(const b of g.blocks){const k=!sphereVisible(P,b.c,b.r)?0:(lite||Math.hypot(b.c[0]-cpos[0],b.c[1]-cpos[1],b.c[2]-cpos[2])-b.r>900)?2:1;
@@ -1238,9 +1503,8 @@ function drawShadows(cpos,lite,A,near){const gl=R3.gl,{R,rt,st,hubW,Rh}=A;   // 
   if(stc){gl.enable(gl.STENCIL_TEST);gl.stencilFunc(gl.EQUAL,0,0xff);gl.stencilOp(gl.KEEP,gl.KEEP,gl.INCR);gl.depthMask(false);}else gl.depthFunc(gl.LESS);
   const shd=(m,Mm,a)=>drawMesh(R3.pr.shadow,m,m4mul(Sh,Mm),a);
   {const sv=R3.sun;R3.sun=R3.shSun;const P=frustumPlanes(R3.vp);   // (2.11) the scenery's shadows first: the buildings, the turbines' rotors, the cars near by, the trees
-   for(const m of sceneVisible(P))drawMesh(R3.pr.shd,m,M4I,0.42);
-   {const w=S.wind,ws=Math.hypot(w[0],w[1]);const az=ws>0.5?Math.atan2(-w[1],-w[0]):WIND.dir*DEG;for(const [n,e] of R3.turbines){if(Math.hypot(n-cpos[0],e-cpos[1])>(near?300:900))continue;R3.pr.shd.aTconst=[-terrainH(n,e),1];drawMesh(R3.pr.shd,R3.m.turbine,m4model(mmul(rotZ(az),rotX(R3.turb)),[n,e,-terrainH(n,e)-60]),0.42);}}
-   if(typeof lifeShadows==='function')lifeShadows((m,M,zg)=>{R3.pr.shd.aTconst=[zg,1];drawMesh(R3.pr.shd,m,M,0.42);},cpos,near?Math.min(400,near):400);
+   for(const m of sceneVisible(P)){const a=0.42*clamp((2600-(Math.hypot(m.c[0]-cpos[0],m.c[1]-cpos[1],m.c[2]-cpos[2])-m.r))/600,0,1);if(a>0.01)drawMesh(R3.pr.shd,m,M4I,a);}   // (2.33.0) fading out from 2 to 2.6 km: further off, in the haze, they were drawn (the town's 20 000 triangles from the field) and not seen
+   if(typeof lifeShadows==='function')lifeShadows();   // the cars near by and the turbines' rotors (86_life.js)
    R3.pr.shd.aTconst=null;drawForestShadows(P,cpos,lite,near?50:undefined);R3.sun=sv;}
   shd(R3.m.body,m4model(R,S.pos),al);shd(R3.m.hub,m4model(Rh,hubW),al);
   for(let k=0;k<rt.N;k++){const psi=st.psi+2*Math.PI*k/rt.N;const a=Math.atan2(-rt.s*Math.sin(psi),-Math.cos(psi));shd(R3.m.blade,m4model(mmul(Rh,mmul(rotZ(a),rotY(st.beta[k]))),hubW),al);}
@@ -1341,27 +1605,38 @@ function cameraUpdate(dt){
   const kf=Math.min(1,dt/0.12);lk.yaw+=((lk.yawT||0)-lk.yaw)*kf;lk.pitch+=((lk.pitchT||0)-lk.pitch)*kf;
   aprStep(dt);   // (2.12) the approach view's state, in every view (switching to the cockpit finds it current)
   if(cfg.view==='cockpit'){
-    c.pos=vadd(S.pos,mrot(R,H.pilot.eye));
+    /* (2.29.0) in the 3D cockpit the head leans when it turns far: forward and towards the side it looks to, up to 0.10 and
+       0.15 m at 140°, past its own seat's back to the cabin behind (the eye turning on the spot saw the seat's wing) */
+    let eye=H.pilot.eye;if(cfg.panel3d){const ln=sm(1.3,2.4,Math.abs(lk.yaw||0));if(ln>0)eye=vadd(eye,[0.10*ln,0.15*ln*Math.sign(lk.yaw),0.02*ln]);}
+    c.pos=vadd(S.pos,mrot(R,eye));
     // head yaw about the body vertical, then pitch; the line of sight looks down so that the bottom of the view sits ~36° below (the flight displays), see cockpitFov
     const fv=cockpitFov(R3.w/Math.max(1,R3.h),APR.k);
     const cy=Math.cos(lk.yaw),sy=Math.sin(lk.yaw),el=fv.down-lk.pitch,ce=Math.cos(el),se=Math.sin(el);
     c.f=mrot(R,[ce*cy,ce*sy,se]);c.u=mrot(R,[se*cy,se*sy,-ce]);c.fov=fv.v;c.gaze=fv.down;   // gaze: the line of sight's angle under the nose line (the panel's lift, 89_panel.js)
   }else if(cfg.view==='chase'){
-    const vN=mrot(R,S.vb);const fast=Math.hypot(vN[0],vN[1])>12;
-    const want=c.lockPsi!==undefined?c.lockPsi:fast?Math.atan2(vN[1],vN[0]):psi;   // lockPsi: fixed camera azimuth (screenshots)
-    c.chasePsi+=wrapPi(want-c.chasePsi)*Math.min(1,dt*1.5);
-    const az=c.chasePsi+lk.yaw,elv=clamp(0.32+lk.pitch,-0.05,1.3),dist=25;   // look around orbits the camera
+    /* (2.31.2) A fixed camera. Until 2.31.1 it swung from the heading to the flight path above 12 m/s, followed both with
+       a lag of a second and the position with a quarter of one, and a look around sprang back on release: it moved by
+       itself and could not be foreseen. Now it stands still relative to the aircraft: 25 m away, 18° above, behind it,
+       turning with the heading only (not with the pitch, the roll or the flight path). Look around (C, the right mouse
+       button, the controller's look) carries it round the aircraft, all the way, and up and down; let go and it stays
+       there. 2 again puts it back behind. The look's own values are spent here each frame, so the cockpit's head is not
+       turned by them; the glances (Q, E) are the cockpit's. */
+    if(c.lastView!=='chase'){lk.yawT=lk.pitchT=0;}   // a turned head from the cockpit does not carry the camera along
+    if(lk.on){c.chaseYaw=wrapPi((c.chaseYaw||0)+(lk.yawT||0));c.chaseEl=clamp((c.chaseEl===undefined?0.32:c.chaseEl)+(lk.pitchT||0),-0.05,1.3);}
+    lk.yawT=lk.pitchT=lk.yaw=lk.pitch=0;
+    const base=c.lockPsi!==undefined?c.lockPsi:psi;   // lockPsi: a fixed camera azimuth in the world (screenshots)
+    const az=base+(c.chaseYaw||0),elv=c.chaseEl===undefined?0.32:c.chaseEl,dist=25;
     const back=[-Math.cos(az)*Math.cos(elv)*dist,-Math.sin(az)*Math.cos(elv)*dist,-Math.sin(elv)*dist];
     const tgt=vadd(S.pos,back);
-    const hg=terrainH(tgt[0],tgt[1]);if(tgt[2]>-hg-1.5)tgt[2]=-hg-1.5;
-    c.chasePos=c.chasePos?vadd(c.chasePos,vscl(vsub(tgt,c.chasePos),Math.min(1,dt*4))):tgt;
-    c.pos=c.chasePos;c.f=vnorm(vsub(vadd(S.pos,[0,0,-1.5]),c.pos));c.u=[0,0,-1];c.fov=55*DEG;
+    const hg=terrainH(tgt[0],tgt[1]);if(tgt[2]>-hg-1.5)tgt[2]=-hg-1.5;   // not under the ground
+    c.pos=tgt;c.f=vnorm(vsub(vadd(S.pos,[0,0,-1.5]),c.pos));c.u=[0,0,-1];c.fov=55*DEG;
   }else if(cfg.view==='orbit'&&c.orbit){   // fixed camera relative to the aircraft (screenshots): body-frame offset, looking at the CG
     c.pos=vadd(S.pos,mrot(qmat(S.q),c.orbit));c.f=vnorm(vsub(vadd(S.pos,c.orbitAt||[0,0,0]),c.pos));c.u=[0,0,-1];c.fov=(c.orbitFov||40)*DEG;
   }else{
     c.pos=[-70,55,-(terrainH(-70,55)+12.6)];const d=vsub(S.pos,c.pos);const dist=vlen(d);
     c.f=vnorm(d);c.u=[0,0,-1];c.fov=clamp(2*Math.atan(22/dist),8*DEG,60*DEG);
   }
+  c.lastView=cfg.view;
 }
 /* The cockpit's field of view. A flat screen looked at from an arm's length
    spans 40-60 degrees; the wider the projection beyond that, the more the
@@ -1423,7 +1698,8 @@ function skyState(){const t=clamp(cfg.tod===undefined?11:cfg.tod,5.5,20.5),x=cla
   const k=sm(1*DEG,30*DEG,el),L=(a,b)=>[0,1,2].map(i=>a[i]+(b[i]-a[i])*k),vis=clamp(cfg.vis||12,1,25),mist=sm(9,1.5,vis);
   R3.sunC=L([1.0,0.50,0.26],[1.0,0.97,0.92]).map(v=>v*(0.55+0.45*k)*(1-0.35*mist));R3.ambC=L([0.62,0.60,0.74],[0.97,0.99,1.03]).map(v=>v*(0.72+0.28*k));
   const fog=L([0.88,0.64,0.50],[0.74,0.80,0.88]);R3.fog=fog.map((v,i)=>lerp(v,[0.78,0.80,0.83][i]*(0.75+0.25*k),mist));
-  R3.zen=L([0.20,0.27,0.52],[0.30,0.48,0.82]).map((v,i)=>lerp(v,R3.fog[i]*0.95,mist*0.85));R3.fogK=3/(vis*1000);}
+  R3.zen=L([0.20,0.27,0.52],[0.30,0.48,0.82]).map((v,i)=>lerp(v,R3.fog[i]*0.95,mist*0.85));R3.fogK=3/(vis*1000);
+  R3.night=sm(13*DEG,4*DEG,el);}   // (2.33.0) dusk and dawn: the windows and the lights come on as the sun goes under 13°
 function render(dt){
   const gl=R3.gl,cv=R3.canvas;R3.time+=dt;R3.dtF=dt;
   drsStep(dt);
@@ -1462,6 +1738,7 @@ function render(dt){
   drawShadows(c.pos,lite,{R,rt,st,hubW,Rh});
   ngDraw(dt);   // downwash particles (after the sky, which would otherwise paint over them)
   lifeSmoke(dt);   // the chimneys' smoke (86_life.js)
+  lifeLights();   // (2.33.0) the aircraft's lights, and at dusk the field's, the town's, the cars' and the obstacles'
   // rotor disc blur at the tip-path plane, Fenestron blur, the phantom, the tutor's target, the prediction
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.disable(gl.CULL_FACE);
   if(st.Om>15){let b0=0,bc=0,bs=0;for(let k=0;k<rt.N;k++){const psi=st.psi+2*Math.PI*k/rt.N;b0+=st.beta[k];bc+=st.beta[k]*Math.cos(psi);bs+=st.beta[k]*Math.sin(psi);}

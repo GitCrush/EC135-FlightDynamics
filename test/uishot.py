@@ -9,8 +9,8 @@ OUT=ROOT/'docs'/'screenshots';OUT.mkdir(parents=True,exist_ok=True)
 FAKEPAD='''(()=>{const pad={index:0,id:'GameSir G7 Pro (XInput STANDARD GAMEPAD)',mapping:'standard',connected:true,timestamp:0,
   axes:[0.12,-0.02,0.35,-0.18],buttons:Array.from({length:17},(_,i)=>({value:i===0?1:0,pressed:i===0}))};
   navigator.getGamepads=()=>[pad,null,null,null];})();'''
-COMMON='''()=>{const w=document.getElementById('welcome');if(w)w.style.display='none';if(REPLAY.on)replayStop();UI.paused=false;UI.debrief=null;for(const k in DEV.keys)DEV.keys[k]=false;HUD.keysT0=-1e9;profileApply('beginner');cfg.mass=2500;cfg.view='cockpit';cfg.apr='off';cfg.aprChin=false;cfg.hud=true;cfg.gfx='full';R3.soft=false;const inc=document.getElementById('inc');inc.textContent='';inc.dataset.t='';HUD.incText='';refreshTexts();cfg.sound=false;cfg.tod=11;cfg.vis=12;cfg.cloud=0.4;
-  coachSet('off');COACH.legendT=-1e9;UI.freeze=false;R3.cam.lockPsi=undefined;afcsOffAll();apMenuShow(false);SCOPE.fix=null;guideReset();window.run=(sec,fn)=>{for(let i=0;i<sec/DT;i++){if(fn)fn(i*DT);inputStep(DT);tutorStep(DT);afcsStep(DT);coachStep(DT);step(DT);}};}'''
+COMMON='''()=>{const w=document.getElementById('welcome');if(w)w.style.display='none';document.body.classList.remove('welcoming');UI.started=true;if(REPLAY.on)replayStop();UI.paused=false;UI.debrief=null;for(const k in DEV.keys)DEV.keys[k]=false;HUD.keysT0=-1e9;profileApply('beginner');cfg.mass=2500;cfg.view='cockpit';cfg.apr='off';cfg.aprChin=false;cfg.hud=true;cfg.gfx='full';R3.soft=false;const inc=document.getElementById('inc');inc.textContent='';inc.dataset.t='';HUD.incText='';refreshTexts();cfg.sound=false;cfg.tod=11;cfg.vis=12;cfg.cloud=0.4;
+  coachSet('off');COACH.legendT=-1e9;UI.freeze=false;R3.cam.lockPsi=undefined;R3.cam.chaseYaw=0;R3.cam.chaseEl=0.32;afcsOffAll();apMenuShow(false);SCOPE.fix=null;guideReset();window.run=(sec,fn)=>{for(let i=0;i<sec/DT;i++){if(fn)fn(i*DT);inputStep(DT);tutorStep(DT);afcsStep(DT);coachStep(DT);step(DT);}};}'''
 SHOTS=[
  ('cockpit-hover','''()=>{startExercise('free');placeAt(0,0,3,205*DEG,0);trimNow(6);cfg.view='cockpit';S.vb[1]+=0.6;run(2);UI.freeze=true;}'''),
  ('approach-view','''()=>{startExercise('free');placeAt(-55,-25,22,24*DEG,18);trimNow(6);cfg.view='cockpit';run(0.5);cfg.apr='on';cfg.aprChin=true;cameraUpdate(1/30);APR.k=1;APR.ack=true;for(let i=0;i<120;i++)cameraUpdate(1/30);predStep(true);render(1/60);hudDraw(1/60);UI.freeze=true;}'''),
@@ -22,7 +22,8 @@ SHOTS=[
  ('downwash-spray','''()=>{startExercise('free');placeAt(-450,520,3.0,30*DEG,0);trimNow(6);cfg.hud=false;cfg.view='orbit';R3.cam.orbit=[-8,-18,-5];R3.cam.orbitAt=[0,0,1.5];R3.cam.orbitFov=55;run(0.3);for(let i=0;i<30;i++)render(1/30);UI.freeze=true;}'''),
  ('chase-hover','''()=>{startExercise('free');cfg.view='chase';R3.cam.chasePos=null;R3.cam.lockPsi=S.eul[2]+0.75;R3.cam.chasePsi=R3.cam.lockPsi;run(1.5);UI.freeze=true;}'''),
  ('tutor-calm-hover','''()=>{tutorStart(3);tutorSetStep(1);cfg.view='cockpit';run(1);UI.freeze=true;}'''),
- ('coach-cue','''()=>{startExercise('free');cfg.view='cockpit';coachSet('cues');COACH.legendT=-1e9;run(2);S.vb[1]-=2.2;S.vb[0]+=0.6;run(1.4);UI.freeze=true;}'''),
+ ('hover-cues','''()=>{startExercise('free');cfg.view='cockpit';coachSet('cues');COACH.legendT=-1e9;run(2);S.vb[1]-=1.6;S.vb[0]+=0.8;run(1.2);UI.freeze=true;}'''),
+ ('coach-cue','''()=>{startExercise('free');cfg.view='cockpit';coachSet('arrows');COACH.legendT=-1e9;run(2);S.vb[1]-=2.2;S.vb[0]+=0.6;run(1.4);UI.freeze=true;}'''),
  ('retreating-blade-stall','''()=>{cfg.mass=2910;uiReset('cruise');cfg.view='chase';R3.cam.chasePos=null;R3.cam.lockPsi=S.eul[2]-0.9;R3.cam.chasePsi=R3.cam.lockPsi;
     AP.on=true;AP.mode='cruise';AP.ias=140;AP.alt=S.alt;AP.hdg=S.eul[2];for(let i=0;i<30/DT;i++){const o=apStep(DT);IN.col=o.col;IN.lon=o.lon;IN.lat=o.lat;IN.ped=o.ped;step(DT);}
     AP.on=false;const b={...IN};for(let i=0;i<1.6/DT;i++){IN.lon=b.lon-0.3;IN.col=b.col;IN.lat=b.lat;IN.ped=b.ped;step(DT);}UI.freeze=true;window.__stall=S.rot.stall;}'''),
@@ -54,6 +55,10 @@ SHOTS=[
  ('world-canopy','''()=>{startExercise('free');placeAt(120,-760,60,0,0);trimNow(4);cfg.hud=false;cfg.view='orbit';R3.cam.orbit=[-25,-10,-30];R3.cam.orbitAt=[25,10,40];R3.cam.orbitFov=70;run(0.3);render(1/60);hudDraw(1/60);UI.freeze=true;}'''),
  ('world-fields','''()=>{startExercise('free');placeAt(-200,410,40,45*DEG,0);trimNow(4);cfg.hud=false;cfg.view='orbit';R3.cam.orbit=[-60,-60,-55];R3.cam.orbitAt=[80,80,25];R3.cam.orbitFov=62;run(0.3);render(1/60);hudDraw(1/60);UI.freeze=true;}'''),
  ('world-village','''()=>{cfg.tod=16;startExercise('free');placeAt(400,600,60,0,0);trimNow(4);cfg.hud=false;cfg.view='orbit';R3.cam.orbit=[-30,-20,-70];R3.cam.orbitAt=[0,0,60];R3.cam.orbitFov=60;run(0.3);render(1/60);hudDraw(1/60);UI.freeze=true;}'''),
+ ('world-dusk','''()=>{cfg.tod=19.7;cfg.vis=14;cfg.cloud=0.5;startExercise('free');placeAt(-2200,-1380,45,250*DEG,0);trimNow(4);cfg.hud=false;cfg.view='chase';R3.cam.chaseYaw=0;R3.cam.chaseEl=0.32;run(0.3);for(let i=0;i<300;i++){R3.time+=0.05;lifeSmoke(0.05);}render(1/60);hudDraw(1/60);UI.freeze=true;}'''),
+ ('world-farm','''()=>{cfg.tod=15;startExercise('free');placeAt(380,-1520,60,45*DEG,0);trimNow(4);cfg.hud=false;cfg.view='chase';R3.cam.chaseYaw=0;R3.cam.chaseEl=0.7;run(0.3);render(1/60);hudDraw(1/60);UI.freeze=true;}'''),
+ ('world-camp','''()=>{cfg.tod=15;startExercise('free');placeAt(-350,330,30,45*DEG,0);trimNow(4);cfg.hud=false;cfg.view='chase';R3.cam.chaseYaw=0;R3.cam.chaseEl=0.5;run(0.3);R3.time=20;render(1/60);hudDraw(1/60);UI.freeze=true;}'''),
+ ('world-sports','''()=>{startExercise('free');placeAt(150,380,60,60*DEG,0);trimNow(4);cfg.hud=false;cfg.view='chase';R3.cam.chaseYaw=0;R3.cam.chaseEl=0.6;run(0.3);render(1/60);hudDraw(1/60);UI.freeze=true;}'''),
  ('world-hamlet','''()=>{cfg.tod=15;startExercise('free');placeAt(720,-300,40,0,0);trimNow(4);cfg.hud=false;cfg.view='orbit';R3.cam.orbit=[-60,40,-35];R3.cam.orbitAt=[30,0,25];R3.cam.orbitFov=60;run(0.3);render(1/60);hudDraw(1/60);UI.freeze=true;}'''),
  ('debrief','''()=>{startExercise('free');cfg.view='cockpit';run(8);
     AP.on=true;AP.mode='hover';AP.auto=false;AP.posN=S.pos[0];AP.posE=S.pos[1];AP.hdg=S.eul[2];apBumpless(AP);const g=terrainH(S.pos[0],S.pos[1]);

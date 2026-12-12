@@ -4,7 +4,7 @@ const cfg={
   mass:2500, cgx:0.0, dT:0, qnh:1013,             // aircraft & atmosphere
   sas:true, attHold:true, hdgHold:true, hoverAssist:false, assistK:1, cycLaw:'auto',   // stability augmentation (training aids); assistK blends hover assist with the raw stick; cycLaw: above 45 kt rate command (2.13.1) or attitude command
   kbdCol:'metered', kbdPed:'heading', pedRate:25,            // keyboard pilot models; yaw rate per pedal key, °/s
-  mouse:true, mouseMode:'stick', mouseTravel:1600, mouseCurve:'linear', mouseButtons:'look', pedSet:'auto', padDead:0.06, padCurve:'mild', padCyc:'normal', padColSpd:'normal', padPed:'rate', padLook:'both',   // px of mouse movement for full stick (real stick: 80 mm lateral, 108 mm longitudinal per side)
+  mouse:true, handFeel:true, mouseMode:'stick', mouseTravel:1600, mouseCurve:'linear', mouseButtons:'look', pedSet:'auto', cockpitOnly:false, realPanel:false, padDead:0.06, padCurve:'mild', padCyc:'normal', padColSpd:'normal', padPed:'rate', padLook:'both',   // px of mouse movement for full stick (real stick: 80 mm lateral, 108 mm longitudinal per side)
   view:'cockpit', hud:true, rotorDisc:true, fpm:true, predict:true,predictT:'auto', sound:true,volume:70, cloud:0.4,tod:11,vis:12,apr:'off',
   engFail:'none',
   profile:'beginner', weather:'calm',   // (2.14) the setup's profile and weather preset ('custom' once a setting differs)
@@ -126,7 +126,14 @@ function step(dt){
   /* ---- Fuselage, empennage, gear, gravity ---- */
   const va=vsub(S.vb,S.windB);
   const fu=fuselage(H.fus,va,S.rho,st.T,S.om,st.chi);
-  const sb=stabiliser(H.fus,S.vb,S.om,S.windB,S.rho,st.lam0,st.Om*rt.R,st.mu);
+  /* (2.32.0) the downwash at the stabiliser beyond the 1 g wake (H.fus.stab.kw): the induced velocity is proportional to the thrust
+     at a given airspeed, so the thrust above the weight adds vi·(T-W)/T; it reaches the stabiliser after the time the air takes to
+     travel there (a lag of |x|/V). The 1 g part is in the stabiliser's incidence; above 25-45 kt only (below, the wake model in
+     stabiliser() has the whole of it). */
+  let dwx=0;{const sb=H.fus.stab,V=Math.hypot(va[0],va[2]),f=sb.kw?sm(25*KT,45*KT,V):0;
+    if(f>0){const W=S.m*9.81,vi=st.lam0*st.Om*rt.R,tgt=sb.kw*f*2*vi/Math.max(st.T,0.3*W)*(st.T-W),tau=Math.max(0.03,Math.abs(sb.x)/Math.max(V,10));
+      S.dwS=S.dwS===undefined?tgt:S.dwS+(tgt-S.dwS)*Math.min(1,dt/tau);dwx=S.dwS;}else S.dwS=0;}
+  const sb=stabiliser(H.fus,S.vb,S.om,S.windB,S.rho,st.lam0,st.Om*rt.R,st.mu,dwx);
   const fi=fin(H.fus,S.vb,S.om,S.windB,S.rho,rt.s);
   const ge=gearStep(H.gear,S,R);
   const gB=mrotT(R,[0,0,9.81*m]);

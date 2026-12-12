@@ -9,14 +9,14 @@ Realism hunt (docs/REALISM_AUDIT.md, from 2.23.0)
   are still to do.
 - The campaign for the assisted levels (their guards differ: the laws act there by design, so G1
   becomes "no step the pilot did not make"), and for the mouse and keyboard chains.
-- Low-level and ground-handling flights in the campaign (lift-off, landing, slope, taxi), which the
-  robot pilot avoids today.
+- Slope landings and taxiing in the campaign (low flight, lift-offs and touchdowns are in since
+  2.25.2).
 
 For a next iteration (a larger model change)
-- Pitch bandwidth 2.85 against 1.84 rad/s (KNOWN). The phase delay is matched since 2.16.0 (an
-  equivalent delay of 25 ms in the pitch channel: 93 ms against 92). The bandwidth itself needs a
-  source: DLR's identified derivatives (Seher-Weiss, JAHS 2019) as numbers, or the inflow /
-  wake-to-tail lag modelled and checked against them.
+- Pitch bandwidth 2.55 against 1.84 rad/s (KNOWN; 2.85 until 2.31, the stabiliser in the rotor's
+  wake took a part of it in 2.32.0). The phase delay is matched since 2.16.0 (an equivalent delay
+  of 25 ms in the pitch channel: 95 ms against 92). The rest needs a source: DLR's identified
+  derivatives (Seher-Weiss, JAHS 2019) as numbers.
 - Retreating blade stall: the limit matches (VAL since 2.3, peak C_T/sigma 0.175 against 0.176);
   the roll-off in the stall is about 1.7 times the expected bank. The retreating tip sits at 16° in
   the 1 g trim at 140 kt: radial inflow variation and tip relief are not modelled.
@@ -58,16 +58,17 @@ Trainer
   to show how much the far end depends on corrections still to come; the wind turbines along the
   path are not checked (the ground, the roofs, the canopy and the wires are: the model's own crash
   checks, since 2.9).
-- Cockpit panel: the copilot's side (left) is not drawn; the P2+ panel's lower row (clock, standby
-  instruments, switches) is left out for room.
+- Flat cockpit panel: the copilot's side and parts of the P2+ panel's lower row are left out for room
+  (the 3D cockpit has the whole panel since 2.29.0).
 - Phantom for more exercises (quick stop, pedal turns), scoring against it.
 - Slope-landing critical angle displayed.
 
 Scene
-- Cockpit: the instrument panel is a flat texture; bezels, knobs and the overhead console
-  in 3D; a canopy reflection at low sun.
+- Cockpit (3D since 2.29.0): the instrument panel is one plane; bezels and knobs in 3D, switches
+  that work by clicking them; a canopy reflection at low sun.
 - Downwash: snow and sand surfaces; rotor-tip vortices in humid air.
-- Runway numbers, night lighting (a HAPI at the field pad since 2.15).
+- Runway numbers; night (the lights come on at dusk since 2.33.0, the day ends at 19:30; a HAPI
+  at the field pad since 2.15).
 - The world (2.9): no gusts round the town's towers (the wind follows the terrain since 2.17.1);
   no rain, no cloud to fly into; traffic on the roads does not stop for anything.
 - Approach view (2.12): the chin windows' outline is an estimate from photographs. The menu's

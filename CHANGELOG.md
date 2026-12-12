@@ -1,5 +1,196 @@
 # Changelog
 
+## 2.33.0 — 2026-12-09 · More to see at the same cost
+
+Asked for: better graphics, more elements and variety, without a loss of performance. Measured in twelve views with the
+browser's software renderer (best of 13 frames each, summed): frame time 2694 → 2560 ms (−5 %), draw calls 1916 → 1815
+(−5 %), triangles 2.980 → 2.964 million (−0.5 %); no view slower. On a graphics card the numbers differ, the direction
+should not: fewer calls, no more triangles, one texture fetch less on the ground.
+
+- **Buildings have windows.** Drawn in the shader by floor and bay instead of a box per floor: panes of their own shade,
+  a glint of the sun, eight wall colours in the town; the houses of the village, the hamlet and the farms too.
+- **Dusk and dawn.** As the sun goes under 13° the windows light up and the lights come on: runway, taxiway, pads, 462
+  street lamps, houses, cars, the red obstacle lights on turbines, pylons, crane and stack. The aircraft's beacon,
+  position lights and landing light are on whenever it runs.
+- **Sky.** The clouds are lit from where the sun stands (a bright and a shaded flank), their rims light up against the
+  sun; the cirrus overhead no longer shows its lattice.
+- **Land and water.** The mountains' hollows shaded and their rock in beds; the lake with shallows at the shore and a
+  glittering sun path; a sports field south of the village.
+- **Trees.** Poplars in an avenue along the east-west road and as windbreaks at the farms, orchards, parks and street
+  trees in the town, one broadleaf in twenty a yellow-green, a wider range of greens.
+- **New in the landscape.** Two parked aircraft and a glider at the hangars, a tanker; a jetty with a boathouse and four
+  boats, a second sailing boat, racing marks, a camp site on the lake; bales on the stubble, a tractor ploughing with its
+  dust, herds, greenhouses, a solar field; a hot-air balloon. All drawn only, as the village and the farms.
+- **Where the cost went.** All that moves (cars, windsocks, turbine rotors, boats) is one draw call instead of up to
+  forty; the lake's noise is fetched only at the lake; the scenery's shadows fade out beyond 2 km; the sky dome has a
+  quarter of its triangles.
+- Fixed: the old jetty lay on the lake's bed, 40 m from the shore.
+
+Also in this release:
+
+- The page's title, description and link-preview tags are back; 2.21.0 had lost them.
+- The vortex-ring exercise brief gives the Vuichard technique for this counterclockwise rotor again (right cyclic, left pedal); 2.21.0 had brought back the clockwise directions from before 1.8.
+- The camera's message in an embedded page says to open the page directly, as the published page has no downloaded file.
+- `test/uishot.py` renders the started page: since 2.30.1 the welcome state hid the HUD, the side panel and the coach in every shot. The README's two coach pictures are new, `hover-cues` among the shots.
+- The README, the TODO and `test/README.md` caught up with 2.28 to 2.33 (pitch bandwidth, dusk, the 3D cockpit, the realism suite); a release carries `index.html` as a download.
+
+## 2.32.0 — 2026-12-09 · The hand on the cyclic; the stabiliser in the rotor's wake; a horizon outside
+
+Reported: the roll and the other rotations far too quick, as if the aircraft weighed nothing. Measured first: the roll is the
+EC135's. 1 cm of cyclic gives about 10 °/s of roll in the hover, 63 % of it after 0.21 s, and with the stick back the rate falls to
+a third in 0.18 s (a frictionless body would roll on). At 75 kt the roll bandwidth is 3.6 rad/s against the published 3.7 (Kampa
+et al., ERF 1997), and the roll inertia is 1.6 times the Bo-105's. The bearingless rotor answers at once, without the wind-up of
+an articulated or a teetering rotor; the roll was left as it is. Two things were changed:
+
+- **The hand's pace for the thumb stick and the mouse** (*Controls › Mouse*, on by default). A thumb stick springs back from the
+  stop in a few hundredths of a second and a mouse flicks across the whole travel; a hand on a cyclic cannot. A large quick move
+  is now carried out at a hand's pace (about 25 cm/s at the cyclic, gathered and stopped at 3 m/s²): a thumb let go at the stop
+  brings the cyclic back in 0.21 s instead of 0.11 s. The small corrections of the hover are slower than that and pass with no
+  added lag (more lag would make over-controlling worse, not better).
+- **The thumb stick's curve gentler around the centre** (mild: a third of the travel 8 % of the command instead of 11 %, half
+  20 % instead of 25 %; strong likewise), the stop as before.
+- **The pitch axis was too quick, and a part of that is now physics.** The stabiliser takes 85 % of the free stream's dynamic
+  pressure (it sits in the wake of the cabin, the cowlings and the hub) and, in forward flight, the rotor wake's downwash at it
+  follows the thrust: a pull or a gust adds downwash there and takes part of the stabiliser's restoring lift away (a downwash
+  gradient of about 0.25, the stabiliser lying at the wake's lower edge in cruise). Both are textbook effects the model lacked;
+  neither was fitted. The pitch bandwidth at 75 kt goes from 2.85 to 2.55 rad/s (published 1.84) and M_w at 100 kt from -0.090
+  to -0.050, towards DLR's identified slightly positive M_w (Seher-Weiss, JAHS 2019, Fig. 13). The trims move by less than 0.3°
+  and 2 % of stick. The rest of the gap stays an open deviation: the lead-lag dynamics the model leaves out are already stood in
+  for by the 25 ms delay in pitch and only shape the phase delay; closing the bandwidth would need a stabiliser that hardly
+  works, which the type's designers write the opposite of.
+- **An attitude indicator in the outside views** (requested): in the chase and the tower view under the IAS box, as the
+  panel's (ball and pitch ladder, bank scale and pointer, fixed aircraft); its size follows the room down to the hints' line.
+- In an abrupt pull-up from 140 kt the aircraft now pitches further (2.27 g against 1.87 g); the peak blade loading stays within
+  10 % of the published limit at its advance ratio (1.07).
+
+## 2.31.2 — 2026-12-09 · A fixed chase camera
+
+- **The chase view (`2`) no longer moves by itself (reported: camera moves and jumps, unforeseeable).** Until now it swung
+  from the heading to the flight path above 12 m/s (about 23 kt), followed both with a lag of a second and its position with
+  a quarter of one, and a look around sprang back when let go. Now the camera stands still relative to the aircraft: 25 m
+  behind it and 18° above, turning with its heading only, not with its pitch, its roll or the flight path.
+- **Look around moves it round the aircraft and it stays there.** `C` held, the right mouse button or the controller's
+  look carries it all the way round and up and down; let go and it keeps the place, also through a restart. `2` again
+  puts it back behind. The glances (`Q`, `E`) are the cockpit's and leave it alone.
+
+## 2.31.1 — 2026-12-09 · Speed and altitude in Realistic; the debrief; the sound
+
+- **Realistic shows the airspeed, the altitude and the vertical speed (asked for: no altitude or speed display in the
+  expert level).** The HUD's IAS box, the ALT box (RAD ALT below 250 ft) and the vertical speed scale stay in the cockpit
+  view; only the horizon lines and the heading tape stay out. The panel's instruments alone were too small to read on a
+  screen.
+- **The debrief no longer stays up after a restart (reported).** It is shown for 14 s; after a restart the simulation's
+  clock starts again at 0, so the difference to the old debrief's time stayed negative and it stayed up for minutes. A
+  restart now takes it away.
+- **The sound (asked for: no puff at the start, more variation):**
+  - it fades in over two seconds; until now everything came in within 0.3 s, the whole rush at once;
+  - every source is panned by where it lies from your head or the camera: look left in the cockpit and the Fenestron and
+    the engines behind you are on the left; outside each source has its own distance, and the Fenestron is loudest across
+    its duct;
+  - the turbines spool up audibly with the collective (the whine follows N1's rate);
+  - a rattle of the cabin pulsing with the blade passage through translational lift (15-30 kt), at high speed, under load
+    factor and in vortex ring;
+  - the slap as irregular as the wake it hits, the rotor speed wandering by tenths of a percent, the wind in gusts.
+
+## 2.31.0 — 2026-12-08 · One target point; the brownout approach guidance
+
+- **The hover point and the click-to-fly target are one point (asked for: hold a position or fly to one, simply).** A tap
+  on `M` sets the hover point where you are, the AH-64's bob-up selection (until now it set itself only, after 1.5 s of
+  standing still, which it still does); holding `M` and clicking sets a target elsewhere, as before. Keyboard only.
+- **With the cues on, a target is led to by the approach guidance of the US Army's Brownout Symbology System**, as the 3D-LZ
+  program flew it on the H-60, instead of the gold arrows (asked for: the military aids joined with the simulator, without
+  overloading it):
+  - the landing point: an arrow on the ring with its distance, within about 15 m in the hover the octagon;
+  - the target speed as a half-circle in the velocity vector's scale: from 0.8 NM an even deceleration from 60 kt to 20 kt
+    at 1000 ft, then linear in the distance, off below 5 kt; hold the acceleration cue on it, then on the box;
+  - the target height (6° down to 40 ft at 1000 ft, then twice the ground speed in knots, in feet, down to the 10 ft hover)
+    and the vertical speed to it, as two triangles at the radar altitude.
+  Reached, the target becomes the hover point.
+
+## 2.30.1 — 2026-12-08 · A quiet start; the cues on request
+
+- **The start is quiet (asked for: less text, a clearer start page).** The welcome card says what the simulator is in
+  one line, offers the two ways in (the first lesson, free flight), the level with a line on each, and the controls as
+  keys along its foot. Until the start nothing else is on the screen: no figures over the view, no cards in the side
+  panel, no tabs.
+- **The hover cues only when you switch them on (asked for):** no level has them by default; the coach's *Cues*
+  button (or `K`) brings them in any level. Realistic is without a coach again.
+
+## 2.30.0 — 2026-12-08 · Hover cues after the AH-64; the spoken coach is gone
+
+- **The coach has a third mode, the cues, and they are Realistic's coach (asked for: a display of what the helicopter is
+  starting to do, in place of the motions a pilot feels and a screen cannot give, after the real system).** The AH-64's hover
+  symbology from its helmet display, around a fixed reticle in the middle of the view, in plan view:
+  - **the velocity vector**, the drift over the ground: 6 kt to the ring in the hover mode, 60 kt in the transition mode
+    (above 10 kt, back below 6; gone above 65 kt);
+  - **the acceleration cue**, a circle at the vector's tip: where the vector will be in one second, from the acceleration
+    over the ground and a lead from the roll and pitch rates (Hess and Gorder's predictor, NASA 1988; the production cue is
+    driven the same way). It moves at once with the cyclic, so the drift can be caught before it shows: hold the circle on
+    the reticle and the drift stays, put it opposite the vector and the drift dies away;
+  - **the hover position box**, set where the hover began, moving against the drift;
+  - **the radar altitude** with its 0-200 ft tape and the rate of climb beside it, and **the skid/slip ball**.
+  K now cycles off, arrows (Beginner: what to do) and cues (Realistic: what the helicopter does; Intermediate stays without a
+  coach). In Realistic they also bring the radar altitude into view, which the panel alone made hard to read.
+- **The spoken coach is gone** (too slow and too vague to fly by). Saved settings that had it get the arrows; a saved Realistic gets the cues.
+
+## 2.29.0 — 2026-12-06 · The whole cockpit in 3D
+
+- **The 3D cockpit is the whole cabin now, not a strip of instruments (asked for: the entire cockpit, all around, with its
+  instruments, as realistic as possible).** Built from photographs of EC135 P2/T2 cockpits (Christoph 2 and 23, OK-NIK, a
+  door view):
+  - **the instrument panel as a T at real size** (1.17 m across, 0.75 mm a texel, 0.75-0.8 m from the eye) under a deep hood
+    with a rounded lip and side cheeks: the pilot's 3" flight instruments straight ahead with the master warning and caution,
+    the 2" triple tachometer and the clock beside them; the copilot's own set on the left wing (in Beginner and Intermediate
+    the navigation display and the rotor state sit there); the centre column with the EMER OFF switches, the warning unit,
+    the CAD (in the trainer's profiles the control positions) over the VEMD, the standby horizon, the engines' main switches
+    (their levers show OFF, IDLE or FLIGHT as the engines stand), the FADEC's training selector, GEN I, BAT MSTR, GEN II, the
+    fuel pumps and the light switches; two eyeball vents;
+  - **the centre pedestal** from the column back between the seats to the floor: the GPS with COM/NAV, the autopilot's mode
+    panel (its lamps lit with the modes), the audio panel, the second COM/NAV, the transponder, the fire extinguishing panel,
+    the ADF and the ELT;
+  - **the overhead console** with the circuit breakers in their groups, the light dimmers and switches and the rotor brake's
+    yellow handle (pulled down when the brake is on); the green roof windows in their frames; the standby compass at the top
+    of the windshield's centre post;
+  - **the frame and the doors:** the A-pillars, the windshield's top bow, the roof rails 0.45 m above the eye, the B-pillars;
+    the doors with the sliding window's frame, the sill and armrest, the lower panel with a map pocket and the handle;
+  - **both seats** on their rails with cushion, back, side wings and harness; **the cyclics** between the knees and **the
+    collectives** beside the seats move with the controls (11.5° of stick at full travel, ±8.6° of lever); the pedals as
+    before;
+  - **the cabin behind:** the walls with the sliding doors' windows, the clamshell doors' windows, the bench, a fire
+    extinguisher by the pilot's door post.
+  The instruments stay live: the pilot's wing and the centre column are drawn 30 times a second, the copilot's side 10
+  times, into one texture laid over the static panel (about 2 ms a frame at the usual resolution). The flat panel's
+  cockpit frame (attitude reference lines) follows the new frame. The panel lies in one plane, which keeps the way open for
+  switches that work by clicking them (the next step).
+
+## 2.28.0 — 2026-12-06 · Realistic: the EC135's cockpit; gentler pedals on the stick, a quieter whine
+
+- **Realistic flies with the cockpit the EC135 has (asked for: real cockpit views with their instruments).** The type's
+  baseline panel (Airbus Helicopters, baseline aircraft definition): the CPDS in the middle, made of the CAD (cautions and
+  the fuel quantity) and the VEMD (the FLI, torque, N1 and TOT of each engine); a 2" triple tachometer (rotor and both
+  engines) and a 2" clock; the warning unit; the 3" flight instruments ahead of the pilot; no HUD and no trainer screens.
+  Realistic now has: in the cockpit no figures over the view (no horizon and ladder, heading tape, speed and height boxes,
+  vertical speed scale; the side panel's figures go too), the messages, hints and the autopilot's modes stay; the panel as
+  in the EC135: the CAD where the trainer's control display was, the VEMD with torque per engine instead of the rotor speed,
+  the warning unit with its own captions (FIRE 1 / 2, ROTOR RPM, ENG 1 / 2 OUT, LOW FUEL) instead of the trainer's lamps
+  (VRS, STALL, FEN, GE, Mdd), the triple tachometer and the clock on the pilot-side extension, a blanking plate on the
+  copilot's side. Two settings under Display (*Cockpit: the instruments only*, *The panel as in the EC135*); Beginner and
+  Intermediate keep the HUD and the trainer's screens. A saved Realistic takes both once. The power turbines are not
+  modelled apart: on the tachometer a driving one runs with the rotor, an idling one below it, a stopped one runs down.
+
+- **Pedals on the thumb stick (reported: the turns too aggressive):** in Realistic the stick's deflection now follows a
+  cubic blend, as the cyclic's but stronger (e 0.85 'mild', 0.92 'strong'): half the travel is 0.18 of the pedal (17 °/s of
+  yaw in the hover; was 0.42, 45 °/s), a fifth 0.04 (4 °/s), the stop still the stop. The aircraft's own yaw response is
+  unchanged: 0.1 of pedal gives 9 °/s in the hover, less than a typical helicopter per centimetre of pedal; the thumb's
+  centimetre against the feet's ten made it aggressive. R30.
+- **Sound (reported: nagging):** the turbines' whine sat at the gas generator's shaft frequency, 790 Hz in the hover, an
+  almost pure tone with its octave, 20 dB above everything around it and in the ear's most sensitive range. It is now
+  where a turboshaft's whine comes from, the compressor's blades passing (about 5 kHz at 100 % N1), a narrow band of noise
+  with a faint tone, the shaft only a trace; the start still sweeps it up. In the cockpit the headset takes the highs off
+  from 2.8 kHz (was 3.4); the gearbox's meshes are broader and 2 dB quieter; the noise no longer repeats every four
+  seconds (three buffers of 9.7 to 13.1 s instead of one of 4 s). Measured on recordings of the page: no tonal line left
+  more than 13 dB above its surroundings in the hover (was 19 to 22 dB).
+
 ## 2.27.0 — 2026-12-03 · The gamepad: the pedals on the left stick, the collective on the triggers
 
 - **A new gamepad layout (the pilot's proposal):** with digital triggers (all or nothing) the pedals could be pushed but not
