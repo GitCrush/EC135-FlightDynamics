@@ -11,8 +11,8 @@ const EXERCISES={
   roof:{name:'Rooftop pad',reset:'approach',target:[-260,-420,3],brief:'The hospital pad, 22 m up at 500 m south-west of the field. No ground texture under the nose on short final: fly the approach on the pad markings and the perimeter lights, and keep an escape route until the skids are inside the ring.'},
   confined:{name:'Confined area',reset:'approach',brief:'The tree ring at 340 m to the south-east. A steep approach into it needs power in ground effect it will not have; plan the escape before committing.'},
   auto:{name:'Autorotation',reset:'high',trigger:'engfail',brief:'Both engines fail ten seconds after the reset. Collective down at once, 65-70 kt, NR in the green. Flare at 100 ft, level, cushion with the last of the rotor energy.'},
-  vrs:{name:'Vortex ring state',reset:'high',brief:'Slow to below 15 kt and let the sink pass 800 fpm with power on. When the VRS lamp comes on, recover: forward cyclic decisively with the collective up as power allows (the classical technique Airbus advises). With no room ahead, the Vuichard technique for this counterclockwise rotor: take-off power, right cyclic to a 15–20° bank, left pedal for the heading.'},
-  approach:{name:'Approach with the phantom',reset:'approach',phantom:'approach',brief:'The phantom flies a 6° approach to the pad and terminates in a hover. Fly formation on it. It knows where the power comes in at translational lift.'},
+  vrs:{name:'Vortex ring state',reset:'high',brief:'Slow to below 15 kt and lower the collective until the sink passes about 1000 fpm (below about 800 fpm a vertical descent stays steady and answers the collective). When the VRS lamp comes on, recover: forward cyclic decisively with the collective up as power allows (the classical technique Airbus advises). With no room ahead, the Vuichard technique: take-off power, right cyclic to a 15–20° bank (toward the side the Fenestron pushes on this counterclockwise rotor), left pedal for the heading.'},
+  approach:{name:'Approach with the phantom',reset:'approach',start:[-3400,0,830,0,80],phantom:'approach',brief:'A normal approach from almost 2 nm, 1000 ft above the field, 80 kt, the pad straight ahead. The phantom flies it ahead and to your right: level until the 6° glide path comes down to it, down the path at 70 kt, from about 900 m out slowing steadily to a hover at 10 ft, then a landing. Fly formation on it: keep it where it is in the windscreen, and you end over the H. It knows where the power comes in as the translational lift goes.'},
   peak:{name:'Mountain top (the Kuppe)',reset:'approach',start:[1250,700,380,0,60],target:[2350,700,3],brief:'The rounded summit 1.1 km ahead, 260 m high, with a pad on its flat top and a windsock. Up there the air is thinner and the wind comes over the crest: approach into the wind, a little steeper than usual, and keep the escape downhill in mind. The flanks fall away on all sides: no ground cushion until the last metres.'},
   clearing:{name:'Forest clearing',reset:'hover',start:[200,-220,150,270,30],target:[200,-880,3],brief:'A clearing of some 50 m in the forest 660 m west, beyond the power line along the road (the wires sag to about 9 m between the pylons). Cross the line well above the pylons, then a steep approach into the clearing. The trees stand 11 to 17 m and are obstacles: blades in the crowns end the flight. Above their tops there is no ground cushion, and the downwash recirculates.'},
   hill:{name:'Slope landing on the hill',reset:'approach',start:[1000,-988,120,0,50],target:[1550,-988,0],brief:'The hill 550 m north has a site on its western flank marked by four orange cones, about 8° of slope falling to the west. Land with the nose across the slope (north or south), upslope skid first, then lower the downslope skid as the cyclic goes into the slope.'},
@@ -38,7 +38,7 @@ const MENU=[
     ['Level',[['profile','Level','select',['beginner','intermediate','realistic','custom'],{beginner:'Beginner',intermediate:'Intermediate',realistic:'Realistic',custom:'Custom'}],['profNote','','profnote'],['resetAll','','reset']]],
     ['Stability aids',[['sas','SAS rate damping + trim feedforward','check'],['attHold','Attitude command around trim (centred stick = calm)','check'],['cycLaw','Cyclic in forward flight (attitude aid)','select',['auto','rcah','acah'],{auto:'auto (mouse attitude, stick rate)',rcah:'rate command',acah:'attitude + trim'}],['hdgHold','Heading hold (pedals centred)','check'],['hoverAssist','Hover assist (stick = velocity)  H','check']]],
     ['Coach',[['coachMode','Coach  K','select',['off','arrows','cues'],{off:'off',arrows:'arrows: what to do',cues:'cues: what the helicopter does (hover symbology)'}]]],
-    ['Training displays',[['predict','Predicted path  P','check'],['predictT','Prediction: seconds ahead (auto: 6 in the hover to 30 at speed)','select',['auto','4','8','15','30']],['fpm','Flight path marker  F','check'],['rotorDisc','Rotor-state map','check']]],
+    ['Training displays',[['gpBar','Landing aid below 500 ft, in place of the altitude and V/S (skid height, sink rate, traffic light)','check'],['colBar','Collective lever: its position on a scale, with the position that holds the height','check'],['landPt','Landing point on the ground, with the tilt (below 500 ft)','check'],['predict','Predicted path  P','check'],['predictT','Prediction: seconds ahead (auto: 6 in the hover to 30 at speed)','select',['auto','4','8','15','30']],['fpm','Flight path marker  F','check'],['rotorDisc','Rotor-state map','check']]],
   ]],
   ['controls','Controls',[
     ['Mouse',[['mouse','Mouse cyclic','check'],['handFeel','Hand pace: a quick large move of the mouse or the thumb stick takes the time a hand on the cyclic takes','check'],['mouseButtons','Mouse buttons','select',['look','pedals'],{look:'look (right) · trim (left)',pedals:'pedals'}],['mouseTravel','Mouse travel (px for full stick)','range',300,2500,50,'px'],['mouseCurve','Mouse curve (stick per movement)','select',['linear','mild','strong']]]],
@@ -101,7 +101,7 @@ function profileCheck(){   // a setting changed by hand: the profile and the wea
    saved once a second when something changed, never during a lesson or the performance test (they set
    their own), and read before the setup is built. */
 const PERSIST=['pedSet','mass','cgx','dT','sas','attHold','hdgHold','hoverAssist','cycLaw','kbdCol','kbdPed','pedRate','mouse','handFeel','mouseButtons','mouseTravel','mouseCurve',
-  'view','fov','fov3d','panel3d','cloud','tod','vis','frame','htYaw','htPitch','aprChin','hud','cockpitOnly','realPanel','rotorDisc','fpm','predict','predictT','sound','volume','profile','weather'];
+  'view','fov','fov3d','panel3d','cloud','tod','vis','frame','htYaw','htPitch','aprChin','hud','cockpitOnly','realPanel','rotorDisc','fpm','gpBar','colBar','landPt','predict','predictT','sound','volume','profile','weather'];
 function settingsSnap(){const Wn=windNow(),o={v:9,cfg:{},wind:{dir:WIND.dir,spd:Wn.spd,turb:Wn.turb,gust:Wn.gust},coach:UI.started?coachMode():UI.coachMode};for(const k of PERSIST)if(cfg[k]!==undefined)o.cfg[k]=cfg[k];return o;}
 function settingsSave(){if(TUTOR.on||PT.on||REPLAY.on)return;profileCheck();try{const j=JSON.stringify(settingsSnap());if(j!==UI.savedJ){localStorage.setItem('ec135fd.settings',j);UI.savedJ=j;}}catch(e){}}
 function settingsLoad(){let o=null;try{o=JSON.parse(localStorage.getItem('ec135fd.settings')||'null');}catch(e){}
@@ -187,7 +187,10 @@ function uiSync(){document.querySelectorAll('#menuBody [data-key]').forEach(el=>
   const pn=document.getElementById('profNote');if(pn)pn.textContent=PROFILE_NOTE[cfg.profile]||'';}
 /* The autopilot trims the aircraft in fast time and hands it over: every
    airborne reset starts calm, with stick, pedal and collective at trim. */
-function trimNow(sec){
+/* (2.38.0) opt.settle: at speed, trimmed on until steady (up to 25 s more): two seconds, as the exercises' and lessons' own
+   starts had them, handed the aircraft over still swinging (at 80 kt the nose 11° left, 10° of bank, the ball out).
+   opt.back: then put back where it started, the trim kept (in fast time it flies on some hundred metres) */
+function trimNow(sec,opt){opt=opt||{};const p0=S.pos.slice();
   S.alt=-S.pos[2];S.eul=qtoEuler(S.q);const v=vlen(S.vb);const hover=v<30*KT;AP.on=true;AP.auto=false;AP.mode=hover?'hover':'cruise';AP.ias=v/KT;AP.posN=hover?S.pos[0]:null;AP.posE=hover?S.pos[1]:null;AP.alt=S.alt;AP.hdg=S.eul[2];AP.vN=0;AP.vE=0;AP.pOnly=false;AP.freezeInt=false;apBumpless(AP);   // bumpless: zero integrators drop the collective first, near the limit that sinks into the ring
   /* Position hold first, then pure velocity hold until the aircraft is
      really still: the integrators then hold exactly the zero-acceleration
@@ -196,6 +199,9 @@ function trimNow(sec){
      nothing at the hand-over (the first gust some seconds later), so the aircraft is not handed over in a gust */
   const wk={t:WIND.turb,g:WIND.gust};WIND.turb=0;WIND.gust=0;windReset();
   let o;for(let t=0;t<(sec||8);t+=DT){o=apStep(DT);IN.col=o.col;IN.lon=o.lon;IN.lat=o.lat;IN.ped=o.ped;step(DT);}
+  if(!hover&&opt.settle)for(let t=0;t<25;t+=DT){o=apStep(DT);IN.col=o.col;IN.lon=o.lon;IN.lat=o.lat;IN.ped=o.ped;step(DT);
+    if(t>3&&vlen(S.om)<0.3*DEG&&Math.abs(S.vs)<0.15&&Math.abs(S.ay||0)<0.08&&Math.abs(wrapPi(AP.hdg-S.eul[2]))<1.5*DEG)break;}
+  if(!hover&&opt.back){S.pos[0]=p0[0];S.pos[1]=p0[1];}
   if(hover){for(let t=0;t<20;t+=DT){o=apStep(DT);IN.col=o.col;IN.lon=o.lon;IN.lat=o.lat;IN.ped=o.ped;step(DT);   // keep holding the spot until still and back on it
     if(t>4&&Math.hypot(S.vb[0],S.vb[1])<0.03&&Math.abs(S.vs)<0.03&&vlen(S.om)<0.2*DEG&&Math.hypot(S.pos[0]-AP.posN,S.pos[1]-AP.posE)<0.3)break;}}
   WIND.turb=wk.t;WIND.gust=wk.g;windReset();
@@ -208,31 +214,71 @@ function uiReset(kind){UI.debrief=null;UI.debriefT=0;afcsOff();   // (2.31.1) a 
   else{/* on the ground: find the hover trim for this mass, CG and wind in fast time at 3 m,
           then put the aircraft back on the pad. Lift-off then starts with the right stick. */
     const keepC=IN.col;reset('hover');trimNow(6);reset(kind);SAS.init=false;SAS.mode='';IN.col=keepC;DEV.kbd.col=IN.col;DEV.kbd.psiRef=S.eul[2];S.log=[];}
+  DEV.colPend=0;DEV.colRun=0;DEV.wos=undefined;   // (2.47.0) no step of the lever left over from before
   Object.assign(IN.raw,{col:DEV.kbd.col,lon:0,lat:0,ped:0});}   // the controls as the next frame will read them (the predictor starts from them before that frame)
 function startExercise(key){
   const ex=EXERCISES[key];UI.ex=key;UI.exT=0;UI.trig=false;cfg.resetKind=ex.reset;if(TUTOR.on)tutorStop();uiReset(ex.reset);
-  if(ex.start){const [n,e,hft,psi,kt]=ex.start;placeAt(n,e,hft*FT,psi*DEG,kt);trimNow(kt>30?2:4);cfg.resetKind='ex:'+key;}   // (2.9) a start of its own, trimmed; R repeats it
+  if(ex.start){const [n,e,hft,psi,kt]=ex.start;placeAt(n,e,hft*FT,psi*DEG,kt);trimNow(kt>30?2:4,{settle:true,back:true});cfg.resetKind='ex:'+key;}   // (2.9) a start of its own, trimmed; R repeats it
   document.getElementById('brief').textContent=ex.brief;
   UI.phantom=null;
   if(ex.phantom){const P={S:null,ap:null,in:{col:0.5,lon:0,lat:0,ped:0},kind:ex.phantom};
     const keep=S;
-    if(ex.phantom==='hover'){placeAt(0,20,3,0,0);}else{placeAt(-1100,0,600*FT,0,70);}
-    P.S=S;P.S.phantom=true;S=keep;
-    P.ap={on:true,mode:ex.phantom==='hover'?'hover':'cruise',vN:0,vE:0,ias:70,alt:-P.S.pos[2],vs:0,hdg:0,auto:false,int:{lon:0,lat:0,col:0,ped:0,attL:0,attR:0},out:{col:0.5,lon:0,lat:0,ped:0}};
+    if(ex.phantom==='hover'){placeAt(0,20,3,0,0);P.S=S;}
+    else{/* (2.38.0) the approach: a copy of the pilot's trimmed aircraft, 60 m ahead and 35 m to the right (clear of the windscreen's centre post), so it is in the
+            windscreen from the start (until 2.37 it started 500 m behind the pilot, out of sight from the cockpit, and with
+            Realistic's cockpit-only view never seen); its point the same 60 m ahead and 35 m right of the H */
+      const ps=Math.atan2(-keep.pos[1],-keep.pos[0]),ca=Math.cos(ps),sa=Math.sin(ps),fw=60,rt=35;/* the course: from the start to the H */P.S=structuredClone(keep);P.S.log=[];
+      P.S.pos[0]+=fw*ca-rt*sa;P.S.pos[1]+=fw*sa+rt*ca;P.in={col:keep.ctl.col,lon:keep.ctl.lon,lat:keep.ctl.lat,ped:keep.ctl.ped};
+      P.crs=ps;P.tgt=[fw*ca-rt*sa,fw*sa+rt*ca];P.g0=terrainH(P.tgt[0],P.tgt[1]);P.alt0=P.S.pos[2]*-1;P.level=true;P.wc=0;P.still=0;P.landed=false;}
+    P.S.phantom=true;S=keep;
+    P.ap={on:true,mode:ex.phantom==='hover'?'hover':'cruise',vN:0,vE:0,ias:P.S.ias/KT||70,alt:-P.S.pos[2],vs:0,hdg:P.crs||0,auto:false,posN:null,posE:null,pOnly:false,freezeInt:false,kci:ex.phantom==='approach'?0.03:undefined,thTrim:0,phTrim:0,
+      int:{lon:0,lat:0,col:0,ped:0,attL:0,attR:0},out:{col:0.5,lon:0,lat:0,ped:0}};
+    if(ex.phantom==='approach'){S=P.S;apBumpless(P.ap);S=keep;}   // its autopilot takes the trimmed controls over without a jolt
     UI.phantom=P;}
 }
+/* (2.38.0) The phantom's approach: a normal approach, as a pilot flies it. Level at the start's height until the 6° glide
+   path to its point comes down to it, then down the path; 70 kt on it, and from about 900 m out a steady deceleration
+   (0.75 m/s², the ground speed, so the same in any wind) to a hover at 3 m over its point; the course held by the track
+   over the ground (the crab angle into a crosswind found by itself). After 8 s of a steady hover it lands. Flown in
+   formation, the pilot does the same 60 m behind and 35 m to the left: over the H. */
+const PH_DEC=0.75,PH_GP=Math.tan(6*DEG);
+function phantomApproach(P,dt){const R=qmat(S.q),v=mrot(R,S.vb),ca=Math.cos(P.crs),sa=Math.sin(P.crs);
+  const dn=P.tgt[0]-S.pos[0],de=P.tgt[1]-S.pos[1],along=dn*ca+de*sa,cross=-dn*sa+de*ca,gsA=v[0]*ca+v[1]*sa,hs=S.alt-P.g0-1.3;
+  const gp=3+Math.max(0,along)*PH_GP,vt=Math.sqrt(2*PH_DEC*Math.max(0,along));
+  const vs=()=>clamp(-gsA*PH_GP+(gp-hs)*0.4,S.ias>40*KT?-6:-2.5,2);   // steeper with a tailwind; slow, never more than 500 fpm (the vortex ring)
+  if(P.landing){AP.mode='hover';AP.posN=P.tgt[0];AP.posE=P.tgt[1];AP.hdg=P.crs;AP.alt=null;AP.vs=hs>1?-0.6:-0.35;return;}
+  if(along<10){AP.mode='hover';AP.posN=P.tgt[0];AP.posE=P.tgt[1];AP.hdg=P.crs;AP.alt=P.g0+1.3+3;   // over its point: the hover, then the landing
+    P.still=vlen(v)<1&&Math.abs(hs-3)<1.2?P.still+dt:Math.max(0,P.still-dt);if(P.still>8)P.landing=true;return;}   // steady enough in gusts too
+  if(P.level&&hs>=gp-1)P.level=false;   // the glide path has come down to it
+  if(P.level){AP.alt=P.alt0;}else{AP.alt=null;AP.vs=vs();}
+  if(vt>30*KT||S.ias>35*KT){/* the course by the track: aim at the line ahead, and let the crab angle grow until the track is the one wanted */
+    const trD=P.crs+Math.atan2(cross,Math.max(120,0.25*along)),trk=Math.hypot(v[0],v[1])>3?Math.atan2(v[1],v[0]):P.crs;
+    P.wc=clamp(P.wc+wrapPi(trD-trk)*dt*0.25,-0.4,0.4);AP.mode='cruise';AP.posN=AP.posE=null;AP.hdg=trD+P.wc;
+    AP.ias=Math.min(P.level?80:70,(vt-(S.wind[0]*ca+S.wind[1]*sa))/KT);}   // the airspeed, until the ground speed's deceleration asks for less (later into a headwind)
+  else{const vl=clamp(cross*0.3,-3,3);AP.mode='hover';AP.posN=AP.posE=null;AP.hdg=P.crs;AP.vN=vt*ca-vl*sa;AP.vE=vt*sa+vl*ca;}}
+/* (2.38.0) where the phantom is, in every level (Realistic's cockpit-only view too): a bracket round it with its distance (no name),
+   an arrow at the edge of the view when it is out of the windscreen */
+const PH_COL='#8fd0ff';
+function phantomDraw(x,W,Hh){const P=UI.phantom;if(!P||!P.S||REPLAY.on)return;const p=P.S.pos,d=Math.hypot(p[0]-S.pos[0],p[1]-S.pos[1],p[2]-S.pos[2]);
+  const q=project(p),rel=wrapPi(Math.atan2(p[1]-S.pos[1],p[0]-S.pos[0])-S.eul[2]),on=q&&q[0]>30&&q[0]<W-30&&q[1]>40&&q[1]<Hh-60&&Math.abs(rel)<1.4;
+  const t=guideDist(d);x.save();   // the distance alone: no name in the viewx.font='bold 12px B612,"Arial Narrow",sans-serif';x.lineJoin='round';
+  if(on){const s=clamp(1400/Math.max(d,1),10,60);for(const [cl,w] of [['rgba(8,14,22,0.75)',4],[PH_COL,1.6]]){x.strokeStyle=cl;x.lineWidth=w;x.beginPath();
+      for(const [sx,sy] of [[-1,-1],[1,-1],[1,1],[-1,1]]){x.moveTo(q[0]+sx*s,q[1]+sy*s*0.6-sy*8);x.lineTo(q[0]+sx*s,q[1]+sy*s*0.6);x.lineTo(q[0]+sx*s-sx*8,q[1]+sy*s*0.6);}x.stroke();}
+    x.textAlign='center';x.fillStyle='#0d0c0a';x.fillText(t,q[0]+1,q[1]+s*0.6+17);x.fillStyle=PH_COL;x.fillText(t,q[0],q[1]+s*0.6+16);}
+  else{const sd=Math.sign(rel)||1,X=W/2+sd*(W/2-46),Y=Hh*0.24;for(const [cl,w] of [['rgba(8,14,22,0.8)',5],[PH_COL,2.5]]){x.strokeStyle=cl;x.lineWidth=w;x.beginPath();x.moveTo(X-sd*10,Y-14);x.lineTo(X+sd*4,Y);x.lineTo(X-sd*10,Y+14);x.stroke();}
+    x.textAlign=sd>0?'right':'left';x.fillStyle='#0d0c0a';x.fillText(t,X-sd*16+1,Y+33);x.fillStyle=PH_COL;x.fillText(t,X-sd*16,Y+32);}
+  x.restore();}
 /* The phantom is a second aircraft flown by the autopilot through the
    same physics. It borrows the globals for one step at a time. */
 function phantomStep(dt){
   const P=UI.phantom;if(!P||!P.S)return;
   const keepS=S,keepIn={col:IN.col,lon:IN.lon,lat:IN.lat,ped:IN.ped},keepAp={};for(const k in AP)keepAp[k]=AP[k];
   S=P.S;Object.assign(AP,P.ap);IN.col=P.in.col;IN.lon=P.in.lon;IN.lat=P.in.lat;IN.ped=P.in.ped;
-  // approach script: 6° slope to the pad, then a hover at 3 m
-  if(P.kind==='approach'){const dist=Math.hypot(S.pos[0],S.pos[1]);const slope=Math.tan(6*DEG);
-    if(dist>60){AP.mode='cruise';AP.ias=clamp(dist/12,25,70);AP.alt=null;AP.vs=-(AP.ias*KT)*slope*0.95;if(S.hAGL<dist*slope*0.5)AP.vs=0;}
-    else{AP.mode='hover';AP.vN=-S.pos[0]*0.25;AP.vE=-S.pos[1]*0.25;AP.alt=terrainH(0,0)+3+1.3;AP.hdg=0;}}
-  const o=apStep(dt);IN.col=o.col;IN.lon=o.lon;IN.lat=o.lat;IN.ped=o.ped;
-  step(dt);
+  if(P.kind==='approach')phantomApproach(P,dt);
+  const o=apStep(dt);
+  if(P.landed){IN.col=Math.max(0,IN.col-0.25*dt);IN.ped=o.ped;}   // on the ground: the collective down, the feet on the heading, the stick where it was
+  else{IN.col=o.col;IN.lon=o.lon;IN.lat=o.lat;IN.ped=o.ped;}
+  step(dt);if(P.landing&&S.onGround)P.landed=true;
   P.in={col:IN.col,lon:IN.lon,lat:IN.lat,ped:IN.ped};for(const k in AP)P.ap[k]=AP[k];
   S=keepS;Object.assign(AP,keepAp);IN.col=keepIn.col;IN.lon=keepIn.lon;IN.lat=keepIn.lat;IN.ped=keepIn.ped;
 }
@@ -249,8 +295,9 @@ function engineFailure(kind){if(kind==='restore'){for(const en of S.eng.e){if(en
 /* CSV of the 20-s log: the browser saves it from a blob link. */
 const DL={};
 function dlNote(t){const k=document.getElementById('keys');if(!k)return;k.textContent=t;clearTimeout(DL.tm);DL.tm=setTimeout(refreshTexts,4000);}
-function downloadCSV(){const csv=exportCSV();if(!csv)return;const name='ec135-flight-dynamics-log.csv';
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=name;a.click();}
+function dlFile(name,data,type){   // (2.36.0) any file: the log, the controller mapping
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click();}
+function downloadCSV(){const csv=exportCSV();if(!csv)return;dlFile('ec135-flight-dynamics-log.csv',csv,'text/csv');}
 /* (2.12.3) The performance test (setup, View). At the present place, the simulation held, the view is drawn
    for 2.5 s in each of eight ways: the normal cockpit view and the approach view, the approach view without its
    chin windows and with them at full resolution and in the full shader (2.12.4), both views in light graphics and with half the pixels.
@@ -394,10 +441,22 @@ function pcBuild(){const map=pcEl('pcMap');map.replaceChildren();const rows=pcRo
      s.onchange=()=>s.blur();u.onclick=()=>{const k=s.value;if(PAD.prof[k]){pcCancel();padUse(k);PC.msg='Mapping in use: '+padShort(k||'(none yet)');}u.blur();};
      d.onclick=()=>{const k=s.value;if(!PAD.prof[k]||Object.keys(PAD.prof).length<2){PC.msg='The only mapping stays.';d.blur();return;}
        delete PAD.prof[k];if(PAD.active===k){const g=PAD.pads.find(p=>p&&p.connected&&PAD.prof[p.id]);padUse(g?g.id:Object.keys(PAD.prof)[0]);}else padSave();PC.profSig='';PC.msg='Mapping deleted.';d.blur();};
-     box.append(s,u,d);}}
+     /* (2.36.0) to another controller's name, and as a file */
+     const t=document.createElement('button');t.id='pcProfTake';t.textContent='Give to this controller';t.title='Copy this mapping to the controller connected now (made in another browser or on another computer, the same controller has another name)';
+     const x=document.createElement('button');x.id='pcExport';x.textContent='Export…';x.title='Save every mapping and the controller settings as a file';
+     const im=document.createElement('button');im.id='pcImport';im.textContent='Import…';im.title='Load the mappings of such a file; they are kept in this browser';
+     const fi=document.createElement('input');fi.type='file';fi.accept='.json,application/json';fi.style.display='none';fi.setAttribute('aria-hidden','true');
+     t.onclick=()=>{pcCancel();PC.msg=padTakeOver(s.value);PC.profSig='';t.blur();};
+     x.onclick=()=>{dlFile('ec135-controller-mapping.json',padExportJSON(),'application/json');PC.msg='Exported: every mapping and the settings.';x.blur();};
+     im.onclick=()=>{pcCancel();fi.value='';fi.click();im.blur();};
+     fi.onchange=()=>{const f=fi.files&&fi.files[0];if(!f)return;if(f.size>512e3){PC.msg='Too large for a mapping file.';return;}
+       f.text().then(tx=>{const r=padImportJSON(tx);PC.msg=r.msg;PC.profSig='';}).catch(()=>{PC.msg='The file could not be read.';});};
+     box.append(s,u,t,d,x,im,fi);}}
   PC.built=true;}
 function pcAssign(r){pcCancel();PC.busy=r.key;PC.before=JSON.stringify(pcMapOf(r.key)||null);PC.msg='';PC.t0=performance.now();padPoll();
   if(r.kind==='ax')padLearnStart(r.f);else if(r.kind==='tr')padLearnTStart(r.f);else padLearnBStart(r.f);}
+/* (2.37.0) a controller no template knows: the mapping screen opens and asks for the recommended layout, control by control */
+function pcAutoSetup(id){setTimeout(()=>{if(REPLAY.on||PAD.wiz)return;pcOpen(true);pcCancel();padWizStart();PC.msg='';PC.auto=padShort(id);},300);}
 function pcCancel(){if(PC.busy){PAD.learn=PAD.learnT=PAD.learnB=null;PC.busy=null;}if(PAD.wiz){PAD.wiz=null;PAD.learn=PAD.learnT=PAD.learnB=null;}}
 function pcOpen(on){const el=pcEl('padCfg');if(!el)return;on=!!on;if(on===PC.open)return;
   if(on){PC.fromMenu=!!UI.menu;if(UI.menu)menuShow(false);PC.wasPaused=UI.paused;UI.paused=true;if(DEV.mouse.armed&&document.exitPointerLock)document.exitPointerLock();if(UI.apMenu)apMenuShow(false);if(!PC.built)pcBuild();padPoll();}
@@ -426,9 +485,9 @@ function pcUpdate(force){const now=performance.now();if(!force&&now-PC.lastT<33)
       if(r.kind==='tr'){i.style.left='0';i.style.width=(v*100).toFixed(0)+'%';}else{const l=50+Math.min(0,v)*50;i.style.left=l+'%';i.style.width=(Math.abs(v)*50).toFixed(1)+'%';}}}
   // what the aircraft gets
   const G=pads.length?padSample():{lat:0,lon:0,ped:0,pedT:0,cv:null},o=padPedOut(G.ped,G.pedT),M=PAD.map;
-  let col='—';if(G.colT){const an=padTrigAnalog(M.colU,M.colD);col=an?`${G.colT>0?'up':'down'} ${(G.colT*G.colT*(cfg.padColSpd==='slow'?0.2:cfg.padColSpd==='fast'?0.6:0.36)*(G.colT<0?0.4:0.28)*100).toFixed(1)} %/s`:`${G.colT>0?'up':'down'} (as W / S)`;}
+  let col='—';if(G.colT){const an=padTrigAnalog(M.colU,M.colD);const a=Math.abs(G.colT),f=cfg.padColSpd==='slow'?0.6:cfg.padColSpd==='fast'?1.6:1;col=an?(a<0.15?'held':`${G.colT>0?'up':'down'}: ${a>COL_HOME?'coarse':'fine'}, a press ${(COL_STEP*100).toFixed(1)} %, held ${((a>COL_HOME?COL_COARSE:COL_FINE)*f*100).toFixed(1)} %/s`):`${G.colT>0?'up':'down'} (as W / S)`;}   // (2.47.0) the steps
   else if((M.colU||M.colD)&&!M.col)col='held';
-  if(M.col&&G.cv!==null){if(M.col.mode==='position')col=`lever ${(clamp((G.cv+1)/2,0,1)*100).toFixed(0)} %`;else{const kk=cfg.padColSpd==='slow'?0.2:cfg.padColSpd==='fast'?0.6:0.36,r=Math.sign(G.cv)*G.cv*G.cv*kk*(G.cv<0?0.4:0.28)*100;col=Math.abs(r)<0.05?'held':`${r>0?'up':'down'} ${Math.abs(r).toFixed(1)} %/s`;}}
+  if(M.col&&G.cv!==null){if(M.col.mode==='position')col=`lever ${(clamp((G.cv+1)/2,0,1)*100).toFixed(0)} %`;else{const kk=cfg.padColSpd==='slow'?0.2:cfg.padColSpd==='fast'?0.6:0.36,r=Math.sign(G.cv)*G.cv*G.cv*kk*0.28*100;col=Math.abs(r)<0.05?'held':`${r>0?'up':'down'} ${Math.abs(r).toFixed(1)} %/s`;}}
   const ped=o.rate!==undefined?(Math.abs(o.rate)<0.1?'heading held':`turning ${o.rate>0?'right':'left'} ${Math.abs(o.rate).toFixed(1)} °/s`):`pedal ${(o.pos*100).toFixed(0)} %`;
   const L=DEV.look,look=L.on&&L.pad?(L.padToggled?'on (clicked: click again to end)':'on while held'):(padBtnOn('glanceL')?'glance left':padBtnOn('glanceR')?'glance right':'off');
   const f2=v=>(v>=0?'+':'−')+Math.abs(v).toFixed(2);
@@ -444,8 +503,10 @@ function pcUpdate(force){const now=performance.now();if(!force&&now-PC.lastT<33)
       p.buttons.forEach((b,i)=>{const s=raw.children[c++],n=names('b'+p.index+':'+i);if(!s)return;s.textContent=`${pk}B${i}`+(n?' '+n:'');s.title=n;s.classList.toggle('on',b.value>0.5||b.pressed);});}}
   else{raw.replaceChildren();raw.dataset.sig='';}
   // status and the options' values
-  pcEl('pcMsg').textContent=PAD.wiz?`Step ${PAD.wiz.i+1} of ${PAD.wiz.steps.length}: ${PAD.wiz.pending?'let go, then: ':''}${PAD.wiz.steps[PAD.wiz.i][2]} …`:PC.trigDigital&&!PC.msg?'A trigger sends only on / off: switch its hair-trigger mode off and its trigger stop to full travel (a GameSir G7 Pro: M + that trigger for 2 s).':PC.msg;
+  if(PC.auto&&!PAD.wiz){PC.msg=`${PC.auto} set up in the recommended layout. Done (Esc) to fly; Export… keeps it as a file.`;PC.auto=null;}
+  pcEl('pcMsg').textContent=PAD.wiz?`${PC.auto?'New controller, the recommended layout · ':''}Step ${PAD.wiz.i+1} of ${PAD.wiz.steps.length}: ${PAD.wiz.pending?'let go, then: ':''}${PAD.wiz.steps[PAD.wiz.i][2]} … (Space skips, Esc stops)`:PC.trigDigital&&!PC.msg?'A trigger sends only on / off: switch its hair-trigger mode off and its trigger stop to full travel (a GameSir G7 Pro: M + that trigger for 2 s).':PC.msg;
   pcEl('pcWiz').textContent=PAD.wiz?'Stop setting up':'Set up step by step';
+  {const k=pcEl('pcSkip');if(k){const v=PAD.wiz?'':'none';if(k.style.display!==v)k.style.display=v;}}
   for(const k of ['padCurve','padCyc','padColSpd','pedSet','padPed','padLook']){const s=pcEl('pcO_'+k);if(s&&document.activeElement!==s)s.value=cfg[k];}
   {const s=pcEl('pcO_padKind');if(s&&document.activeElement!==s)s.value=padKind();}
   {const r=pcEl('pcO_padDead');if(r&&document.activeElement!==r)r.value=cfg.padDead;pcEl('pcO_padDeadV').textContent=' '+(+cfg.padDead).toFixed(2);}
@@ -469,10 +530,18 @@ function pcDraw(G,o){const cv=pcEl('pcCv');if(!cv)return;const x=cv.getContext('
 
 function pcWire(){const e=pcEl;if(!e('padCfg'))return;e('pcClose').onclick=()=>pcOpen(false);
   e('pcLoad').onclick=()=>{const v=e('pcPreset').value;pcCancel();DEV.padMap=v;padPreset(v);PAD.pair={};PC.msg='Template loaded: this controller’s mapping starts from it.';e('pcLoad').blur();};
+  {const k=e('pcSkip');if(k)k.onclick=()=>{padWizSkip();k.blur();};}
   e('pcWiz').onclick=()=>{if(PAD.wiz){pcCancel();PC.msg='Setting up stopped.';}else{pcCancel();padWizStart();}e('pcWiz').blur();};
-  window.addEventListener('keydown',ev=>{if(!PC.open)return;if(ev.code==='Escape'){ev.preventDefault();ev.stopImmediatePropagation();if(PC.busy||PAD.wiz){pcCancel();PC.msg='Stopped.';}else pcOpen(false);return;}
+  window.addEventListener('keydown',ev=>{if(!PC.open)return;if(ev.code==='Escape'){ev.preventDefault();ev.stopImmediatePropagation();if(PC.busy||PAD.wiz){pcCancel();PC.msg=PC.auto?'Stopped: what was set so far stays; Set up step by step goes on, Load template takes a template.':'Stopped.';PC.auto=null;}else pcOpen(false);return;}
+    if(ev.code==='Space'&&PAD.wiz){ev.preventDefault();ev.stopImmediatePropagation();padWizSkip();return;}   // (2.37.0) a control it has not: the next
     if(ev.target&&ev.target.tagName==='INPUT')return;ev.stopImmediatePropagation();},true);   // nothing else reaches the aircraft while it is open
-  if(location.hash==='#controller')setTimeout(()=>pcOpen(true),400);}
+  if(location.hash==='#controller')setTimeout(()=>pcOpen(true),400);
+  /* (2.36.0) a mapping file dropped anywhere on the page is imported, as by Import…: in a private window, whose storage is gone
+     when it closes, one drag at the start brings the mapping back */
+  window.addEventListener('dragover',ev=>{const dt=ev.dataTransfer;if(dt&&Array.from(dt.types||[]).includes('Files'))ev.preventDefault();});
+  window.addEventListener('drop',ev=>{const f=ev.dataTransfer&&ev.dataTransfer.files&&ev.dataTransfer.files[0];if(!f)return;ev.preventDefault();
+    if(!/\.json$/i.test(f.name)||f.size>512e3){dlNote('Only a controller mapping file (.json) can be dropped here');return;}
+    f.text().then(tx=>{const r=padImportJSON(tx);dlNote(r.msg);PC.msg=r.msg;PC.profSig='';}).catch(()=>dlNote('The file could not be read.'));});}
 function padPanelBuild(root){
   root.innerHTML='';const st=document.createElement('div');st.id='padStatus';st.className='note';root.appendChild(st);
   {const row=document.createElement('div');row.className='row';const ob=document.createElement('button');ob.textContent='Controller mapping…';ob.title='Every function, what it is on, what the aircraft gets (also: #controller after the file name)';ob.style.cssText='border-color:var(--amber);color:var(--amber)';ob.onclick=()=>{ob.blur();pcOpen(true);};row.appendChild(ob);root.appendChild(row);}   // (2.19.0)
@@ -599,7 +668,7 @@ function welcomeLevels(){const box=document.getElementById('wLevel');if(!box)ret
    velocity and rates for the few milliseconds between two messages, so it does not judder. It aims itself beside this view
    (its middle the main view's half width plus its own half width to the side, the same gaze down), and is aimed by dragging in
    it, its field of view set by the wheel. Every extra window draws the scene again: by default in light graphics at 30 frames a
-   second, the instrument panel in it 4 times a second, so an integrated GPU can feed two. The keys and the controller
+   second, the instrument panel in it 4 times a second, so an integrated GPU (Vega 7) can feed two. The keys and the controller
    work in it as here (it passes them on), and clicking into it does not pause the flight. */
 const VIEW={side:null,wins:{},msg:null,rxT:0,helloT:0,padT:0,last:0,lastDraw:0,n:0,focusT:-1e9,padIn:null,padInT:-1e9,
   yaw:0,pitch:0,fov:90,frame:true,q:'light',barT:0,drag:null,p0:null,q0:null,psi0:0};
@@ -724,8 +793,10 @@ function boot(){
     ['eFail',()=>engineFailure('one')],['eBoth',()=>engineFailure('both')],['eRestore',()=>engineFailure('restore')],['eTail',()=>engineFailure('tail')],['csv',downloadCSV],['replay',()=>{REPLAY.on?replayStop():replayStart();}]])document.getElementById(id).onclick=fn;
   startExercise('free');UI.trig=false;
   document.getElementById('exercise').value='free';
-  const ts=document.getElementById('tutorSel');LESSONS.forEach((L,i)=>{const op=document.createElement('option');op.value=String(i);op.textContent=(i+1)+' · '+L.title;ts.appendChild(op);});
+  const ts=document.getElementById('tutorSel');{let grp=null,gname=null;LESSONS.forEach((L,i)=>{const ch=L.chapter||'The basics: hover and the controls';if(ch!==gname){gname=ch;grp=document.createElement('optgroup');grp.label=ch;ts.appendChild(grp);}   // (2.34.0) the lessons by chapter
+    const op=document.createElement('option');op.value=String(i);op.textContent=(i+1)+' · '+L.title;grp.appendChild(op);});}
   document.getElementById('tutorStart').onclick=()=>{tutorStart(parseInt(ts.value));document.getElementById('tutorStart').blur();};
+  {const b=document.getElementById('coachLearn');if(b)b.onclick=()=>{const i=LESSONS.findIndex(L=>L.dark);if(i>=0)tutorStart(i);b.blur();};}   // (2.35.0) the cue trainer's first lesson
   document.getElementById('tutorStop').onclick=()=>tutorStop();
   for(const [id,m] of [['coachOff','off'],['coachArrows','arrows'],['coachCues','cues']])document.getElementById(id).onclick=()=>{coachSet(m);document.getElementById(id).blur();};
   coachSet(UI.coachMode||'arrows');   // (2.16.1) the saved or the level's coach from the first frame
@@ -738,9 +809,9 @@ function boot(){
      keys along the foot; nothing else on the screen until the start */
   const wl=()=>{w.querySelector('h1').textContent='EC135 Flight Dynamics';
     w.querySelector('.lead').textContent='Learn to fly a helicopter, one control at a time.';
-    const c=document.getElementById('wCtl');if(c)c.innerHTML='<span><kbd>Click</kbd> mouse stick</span><span><kbd>W</kbd><kbd>S</kbd> collective</span><span><kbd>A</kbd><kbd>D</kbd> pedals</span><span><kbd>?</kbd> all keys</span><span>gamepad: plug in</span>';
+    const c=document.getElementById('wCtl');if(c)c.innerHTML='<span><kbd>Click</kbd> mouse stick</span><span><kbd>W</kbd><kbd>S</kbd> collective</span><span><kbd>A</kbd><kbd>D</kbd> pedals</span><span><kbd>?</kbd> all keys</span><span>gamepad: plug in (recommended: GameSir G7 Pro)</span>';
     const b=(id,t,s)=>{const e=document.getElementById(id);e.textContent=t;const m=document.createElement('small');m.textContent=s;e.appendChild(m);};
-    b('wTutor','Start lesson 1','13 guided lessons');b('wFree','Fly free','From a trimmed hover');};
+    b('wTutor','Start lesson 1',`${LESSONS.length} guided lessons`);b('wFree','Fly free','From a trimmed hover');};
   wl();
   welcomeLevels();
   const go=()=>{w.style.display='none';document.body.classList.remove('welcoming');UI.started=true;soundStart();coachSet(UI.coachMode||'arrows');};

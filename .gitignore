@@ -5,3 +5,4 @@ test/*.png
 test/*.csv
 __pycache__/
 test/out/
+.hq-cache/

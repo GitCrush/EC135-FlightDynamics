@@ -300,9 +300,76 @@ trees before. The aircraft flies through them.
 
 ### The world (2.9)
 
-**The land.** One function still gives the ground to the physics and the
-mesh (`groundH`, 10_atmo.js), so they never disagree; the mesh reaches 7 km
-(250 x 250 vertices, spaced quadratically from the airfield). Around the
+**The land.** One function gives the ground to the physics and the mesh
+(`groundH`, 10_atmo.js); the mesh reaches 7 km. *(2.50.0)* "So they never
+disagree" was true at the mesh's corners only: it was 250 x 250 vertices
+spaced quadratically from the airfield, cells of 30 m at 500 m and 65 m at
+2.4 km, straight between their corners, and everything else stood on the
+function itself. Reported as crowns hanging in the air and houses hovering:
+1.5 to 2.2 km out one tree in eight had its foot more than 0.5 m above the
+drawn ground, the worst 3.4 m, in the hills beyond 10 m. Now:
+`tgLines()` gives the grid's lines (the same north-south and east-west):
+4 m at the pad growing to `TG.LF` = 14 m, 14 m at most out to `TG.RF` =
+3.2 km, where everything stands, then growing to the old spacing by 4 km;
+587 lines each way. `drawnH(n, e)` is the height of the drawn ground: the
+function at the lines (each taken once, on demand), straight between them,
+a cell split as its two triangles are. Trees, bushes, rocks and reeds are
+packed at `drawnH`; the scenery stands on `drawnLow` (the lowest drawn
+ground within 5 m, for a house under its whole footprint: a flat base on a
+slope is let into the ground uphill and stands in the air nowhere), its
+shadows fall on `drawnH`, the cars drive on it. So what stands on the
+ground meets it by construction, on any grid; the grid's fineness is for
+the aircraft, which stays on `groundH` (the drawn ground is within 0.2 m of
+it under 95 % of the trees, 0.4 m under 99 %). The mesh's normals are the
+drawn surface's own. It is drawn in blocks of 36 x 36 cells, each at every
+line, every other or every fourth by its distance from the eye (`TG_LOD` =
+700 and 1600 m; `tgLod`), so 14 m cells cost triangles only near by: some
+30 000 to 60 000 a frame, where the old grid drew 20 000 to 45 000. A skirt
+6 m deep round every block closes what a coarser neighbour leaves open.
+32-bit indices (`OES_element_index_uint`); without them every third line,
+and `drawnH` with it.
+
+*(2.51.0) Cones and trunks.* `gCone(x0, r0, x1, r1)` with `R: UPX` runs up
+for a positive length. Ten pieces gave it negative: every tree's trunk (so it
+stood in the ground under a crown that began 2.9 m up), the tower's shaft,
+the spires, the silo caps, the cones. A test now refuses a negative length.
+`zk(z, k)` in the trees' vertex shader and their shadows' keeps a slender
+tree's trunk (height to width over 1.6: the poplars) from being drawn out
+with its crown.
+
+*(2.51.0) Houses.* `gBuilding(b, T, R, o)` builds one from a spec
+(`houseSpec(rng)`, `barnSpec(l, w, h)`): base, walls, gables, two roof slabs
+with overhang and a ridge, windows (`win`: frame, glass, sill, shutters as
+flat pieces 2 to 6 cm off the wall), door with steps and canopy, chimney.
+Pieces are gathered by material and colour and added once each; every piece
+is wound by the normal it is given (`poly`), which a test holds. `T`'s height
+is `drawnHigh` (the highest drawn ground under the footprint) and the base
+goes 2.5 m down from it. Materials in `FS_BLD` by `aT.y`: 5 roof tiles
+(courses down the slope from the surface's own normal, every other shifted,
+fading to their mean by 190 m), 6 boards, 7 plaster and stone, 8 glass; the
+painted window rows (2 to 4) stay for the buildings not rebuilt yet. Each
+house draws from its own random stream; the streams the old boxes drew from
+are still drawn from, so nothing else in the scenery moved. *(2.52.0)*
+`hangarSpec()` and `gChurch()` build the airfield's hangars, the church
+and the chapel with it (`o.gate`, `o.wins`, `o.roofMat`, `o.plain`).
+
+*(2.56.0) Flat-roofed blocks.* `FS_BLD` materials 9 (a block: window by
+window) and 10 (bands of glass) draw a wall from `u` (along it, world
+metres) and the height over the ground: ground floor `FAC.g0`, floors
+`FAC.fh`, bays `FAC.bw` (`g0r`, `fhr`, `bwr` for the bands). Because the
+bays lie on lines of the world, `blockParts(bd, c)` can place balconies
+and an entrance on them without the shader knowing: centres at
+`(k + 0.5) * FAC.bw`, slabs at `FAC.g0 + f * FAC.fh`. The town's blocks
+(`TOWN_B`) and the hospital (`BUILDINGS`) keep their boxes, which are the
+physics'. Material 8 (glass) is now bounded above.
+
+*(2.53.0) Haze with depth.* The veil was `1 - exp(-dist * uFogK)`. It is
+now `1 - exp(-dist * uFogK * hazeG(eye height, object height))`, `hazeG`
+the mean of `exp(-h / HAZE_H)` (`HAZE_H` = 1200 m) along the line of
+sight: `exp(-hc) * (1 - exp(-d)) / d` with `d` the height difference in
+units of `HAZE_H`, by its series for `|d| < 0.5`. `GLSL_HAZE` carries the
+function into `FS_LIT`, `FS_BLD`, `FS_GND` and `FS_WATER`; a JavaScript
+twin of it is what the tests hold against the summed integral. Around the
 airfield (within 450 m) the ground stays flat; rolling hills of some ±25 m
 come in to 1.4 km; from 1.6 km north the mountains rise, a ridged noise
 (sharp crests, broad valleys) of 250 m at first and 900 m beyond 4 km; a
@@ -1059,10 +1126,30 @@ goes behind buildings, trees and hills):
   tunnel;
 - (2.5 to 2.5.4: a see-through ghost of the aircraft 6 s ahead with a ring
   on the ground below it; left out in 2.6, it was hard to read);
-- the first touchdown: the skids' footprint and a ring, coloured by the
-  sink rate (green below 1.2 m/s, amber, red from the hard-landing limit
-  of 2.4 m/s), with the time and the rate; a red cross and the cause where
-  the model crashes (the prediction stops there).
+- a red cross and the cause where the model crashes (the prediction stops
+  there); the first touchdown is the landing point's (2.42.0), below.
+
+**The landing point (2.42.0).** Below 500 ft, in every level, also with the
+path switched off (then the prediction runs for it alone). It takes the
+place of the footprint, its label and its colours of 2.5 to 2.41.
+
+- *How far ahead:* a touchdown is looked for 10 s ahead in the hover, 30 s
+  from 40 kt, beyond the path's own end; the run stops at the touchdown.
+- *Colour:* the landing aid's traffic light (`gpNow`), in the plan view,
+  the profile and the band's end too. Until 2.41 it was the sink rate at
+  the predicted touchdown: red through most of a good approach.
+- *Tilt:* the attitude less the one in which the aircraft stands still.
+  That one is learned while slow (below 20 kt): the attitude corrected by
+  the horizontal acceleration it gives (a/g), over 6 s, so it is right in
+  an acceleration too and follows the wind and the loading. Measured
+  (2500 kg, in ground effect): calm 3.3° left, 3.1° nose up; 12 kt from
+  the right 2.4° left, from the left 4.0°.
+- *From the seat* the glareshield's top is 15.6° under the nose line: in the
+  hover the ground comes into view about 4.7 eye heights ahead, 8 m with
+  the skids on the ground, 20 m from 8 ft. A touchdown nearer than that is
+  drawn just beyond it, straight ahead, the ring broken, 3.5 times as long
+  as wide (seen at 8° to 12° it then looks half as high as wide).
+- *The cross* only for a crash without a touchdown before it, or within 5 s.
 
 **Anchored in the world, eased (2.5.2).** Everything above is drawn from
 samples that belong to moments of the clock (every 0.1 s, 0.2 s beyond an
@@ -1945,14 +2032,184 @@ now, from photographs of EC135 P2/T2 cockpits (Christoph 2 and Christoph 23, OK-
 panel's top edge 0.80 m ahead and 0.31 m under the eye (21° down), leaning back 15°; the hood's lip 0.6 m ahead and
 0.2 m under the eye, at 19°, as before. The seats' backs 0.17 m behind the eye.
 
-**The panel** (89_panel.js `panelLayoutT`, `panelStaticT`, `panelDynT`) is one plane in the shape of a T, 1560 by 470
-nominal pixels at 0.75 mm: the wings 320 high, the centre column (480 wide) running down to the pedestal. Its texture
-comes in two parts:
+**The flight displays (2.44.0).** The 3D panel is fitted as the P2+ with the FCDS: a PFD over an ND ahead of each
+pilot (`fcdsPfd`, `fcdsNd`; active areas 164 × 128 nominal pixels, 123 × 96 mm; the SMD45's are 127 × 102), five 2"
+standby instruments in a row above the centre (clock, airspeed, horizon, altimeter, triple tachometer), under them the
+CAD with the switch unit below it and the VEMD's two screens. Everything drawn is the model's state: attitude, IAS,
+barometric and radar height, vertical speed (and in the trainer's profiles the predicted one, `PRED.vsTr`), heading, the
+AFCS's modes, the lateral specific force for the slip indicator; on the ND the ground speed, the wind and the bearing
+and distance to the origin; on the VEMD's lower screen OAT, pressure and density altitude from `atmo` and the mass.
+The pilot's moving rectangle shrank from 486 × 252 to 236 × 292 nominal pixels, so a frame costs no more than before.
+Until 2.45 the plate was the round-instrument fit's T (1.17 m wide, measured from photographs of that fit); the FCDS
+panel in the photographs is about 0.82 m wide (its centre section 0.355 m, as ours). The flat 2D panel keeps the round
+instruments.
+
+**The panel at the aircraft's width (2.46.0).** `PNT` is now 1080 by 470 nominal pixels (0.81 m), centred: the column
+300 to 780 as before in width, each wing 300 px (0.225 m). A display unit with its lamps is 258 px wide, so a wing holds
+it and a margin; the registration went under the pilot's lamps, the limitations' placard is the one on the column's top.
+The vents cannot sit beside the displays any more; as in the aircraft they are under the NDs beside the column, and the
+wings are deeper there: `panelOutlineT()` gives the plate's ten corners, the wings 320 px high at the outer edge (as
+before) and 404 over the 92 px beside the column, the lower edge sloping between. The picture's outline, the body's
+edges, the rim and the texture's meshes (the wings are pentagons, `texPoly`) all come from it. The hood is 7.5 cm wider
+than the plate on each side (±0.48 m, was ±0.64), its cheeks and the fillers follow. The trainer's two screens stand one
+over the other in the left wing and are drawn smaller (`L.nav.s` 0.79, `L.rot.s` 0.72) with a placard saying what they
+are. What it does to the view: the pilot's eye is 0.42 m from the centre line, the displays' middle at 0.30 m (12 cm
+inboard, about 9° at the panel's distance; straight ahead until 2.45), the hood's end 6 cm outboard of the eye. To the
+right of it the view runs down to the door's sill; with the wide plate the hood covered it to 22 cm outboard of the eye.
+The lobes under the NDs take 6 cm of the view beside the pedestal.
+
+**The high-quality build (2.48.0, experimental).** Two builds from one tree: `build.py` concatenates `src/NN_*.js`
+into `index.html` and the same text plus `src/hq/NN_*.js` into `index-hq.html`. A test takes the high-quality modules
+and the title out of the second file and compares the rest with the first. The tests' harness loads `src/NN_*.js`
+only (`loadFull({hq:true})` adds the others for their own tests). The classic renderer's one hook is the last line
+of `glInit`: `if(typeof hqInit==='function')hqInit(gl)`.
+- *Why it adds to the classic renderer instead of replacing it.* The renderer is some 1900 lines the rest hangs on:
+  the cockpit's meshes and the panel's textures, the landing point, the wash, the HUD's `project()`, the dynamic
+  resolution. A second renderer on a library would have to do all of that again before showing anything new, and
+  would then need every later change twice. So the high-quality build keeps WebGL 1 for now and replaces or adds
+  one thing at a time; WebGL 2 comes when a step needs it (shadow maps with depth comparison, texture arrays).
+- *The contents (2.50.0).* `assets/` is in the repository, ready to use: one script a picture
+  (`assets/ground/grass_c.js` is `HQ_ASSETS.file("ground/grass_c","data:image/jpeg;base64,...")`) and
+  `assets/manifest.js` naming them with each colour map's mean. A page opened from the disk may not read a file
+  beside it (and a picture it shows from there may not become a texture), but it may load a script from there:
+  `hqAsset(name)` adds the script, takes the data URL it hands over, decodes it and drops the text. So
+  `index-hq.html` is opened with a double click, like the single file: no server (2.48.0 shipped a start script),
+  no folder to pick, nothing to build after cloning. A level's contents are fetched when it is first wanted
+  (`hqGroundPrepare`, `hqVegPrepare`; `hqApply` keeps drawing what it draws until they are there), so the page
+  starts with the classic graphics at once and a level never drawn costs no download. `tools/hq_assets.py` makes
+  the folder from `hq/assets.json` (ambientCG, CC0 1.0; the archives cached in `.hq-cache/`, read without
+  unpacking; the foliage maps drawn by the tool) and is run only when the contents change; 7 MB at 1K, a third
+  more than the JPEGs. Why not one file with everything inside: its load time and its size in every version.
+- *The trees (2.50.0, `src/hq/20_veg.js`).* `hqVegSrc` patches the classic instanced program's two shaders as
+  `hqGroundSrc` does the ground's: the vertex shader passes the tree's own frame (`vO`, metres, before the wind
+  moves it) and its own normal, the fragment shader reads a foliage map along the three axes (`hqFol`), at the
+  clump's scale (7.5 m a tile, one mip softer) and near by the leaf's (3 m, fading out from 35 to 110 m). Red is a
+  leaf's brightness (deep ones dark), green how far out the topmost leaf lies: the crown is thinned by it where
+  the surface turns from the eye (`hqCov`, into the alpha the classic fades already send to the multisample
+  coverage), so the outline is leaves and gaps. The sun wraps round the crown (+0.28) and shines through its rim
+  from behind. Trunks, rocks and reeds take the classic branch (`uHqVeg`, set a shape by the hook). `hqVegTemplates`
+  builds the near shapes (to 160 m): a broadleaf of a crown and six lobes (660 triangles, classic 150), a conifer
+  of six lobed, drooping tiers (300), a bush of four clumps. The classic renderer's second hook, in `drawForest`,
+  asks `hqVegTpl(k, mesh, program, lite)` for each shape: it sets the kind and returns the finer mesh where the
+  level has one. Instances, places, ranks, fades and the wind are the classic ones. Levels: low classic trees,
+  medium foliage at one scale on the classic shapes, high and ultra two scales, the finer shapes, leaves moving.
+- *Shadows that fall on things (2.54.0, `src/hq/30_shadow.js`).* `hqPre(lite)`, called by the classic renderer
+  before the aircraft is drawn, renders the scenery chunks (`sceneVisible` against the light's box, a
+  position-only program) and the trees (`drawForest` with `R3.vp` and `R3.pr.inst` exchanged for the light's
+  matrix and a depth-only program built on the classic `VS_INST`, so ranks, fades, sway and shapes are the
+  frame's own) into a 16-bit depth texture (`WEBGL_depth_texture`; unit 14). `hqShadowBox` gives the light's
+  orthographic view-projection: `R3.shSun`, 900 m of depth, the square's middle 0.55 of its half-width ahead of
+  the eye and snapped to whole texels across the light. `hqShadowSrc` patches `FS_LIT` and `FS_BLD` (and the
+  tree shader through `hqVegSrc`) at `float d=max(dot(n,uSun),0.0)*cloudShadow(...)`: `d` is multiplied by
+  `hqShadow(vW, n.sun)`, four samples at 0.6 texel, bias 0.35 m times 1 to 3.5 by the angle to the sun, 1
+  outside the square. `R3.pr.lit` and `R3.pr.bld` are exchanged for the patched programs while a level with
+  shadows is drawn. In the sun's pass `hqVegTpl` hands out the same shapes as in the frame, or a crown would
+  shade its own lobes. Polygon offset 1.5, 3 in the pass; back faces culled as in the frame.
+- *What buildings are made of (2.55.0, `src/hq/40_build.js`).* `hqBldSrc` patches `FS_BLD` at the branch for the
+  materials 5 to 7: roof `texture2D(uHqB0, (u, z / sin pitch) / 2.0 m)`, boards `uHqB1` with the picture turned
+  upright, plaster and stone `uHqB2` at 0.8, each divided by its mean; material 8 (glass) and 2 to 4 take the
+  classic branch. `hqBldSelect` picks the building program by what is on (`m`, `s`, `ms`, or the classic one):
+  `hqShadowSrc` is applied to the same text after `hqBldSrc`. The maps sit on units 8 to 10, which the ground's
+  normal maps also use: `hqWrapDraws` wraps `drawStatics` and `drawGround` to bind each set before its part of
+  the frame (three and four binds), so 16 texture units suffice: 0 to 2 classic, 4 to 11 ground, 12 and 13
+  foliage, 14 the shadow texture.
+- *Quality levels (2.49.0, `src/hq/05_core.js`).* `HQ_TIERS` is the table of levels (classic, low, medium, high,
+  ultra); each entry carries one settings object a feature (`ground:{scales,relief,aniso}` so far). `hqApply(ix)`
+  hands each feature its settings (`hqGroundApply`), which compiles the program for them on first use and keeps it
+  (`HQ.prog`, keyed by the options). `hqChoose('auto'|id)` is the pilot's choice, stored under `ec135fd.hq`.
+  Auto: `hqClass(renderer, soft)` sorts the adapter by its name (software / integrated / discrete / unknown) for
+  the start only; from then on `hqGovStep(G, mean, canUp)` decides once a window of `HQ_GOV.win` = 30 frames:
+  above `late` = 20 ms one level down and a check armed: if the next window is not at least 6 % faster, the level
+  is restored and becomes the floor for `floorS` = 120 s. Below `room` = 17.7 ms for `up` = 5 windows, with the
+  dynamic resolution at full (`DRS.s`), one level up and a check armed: late again and it is taken back and capped
+  for `capS` = 60 s, doubling to 16 times. A level change clears `DRS.win`, so the dynamic resolution judges the
+  new level on its own frames and lowers pixels only when the lowest level left is still late. Paused, or with the
+  performance overlay measuring, the governor holds. `hqProbe(gl)` reads limits and extensions once (and asks
+  `navigator.gpu` for an adapter, which arrives later); `hqReport()` is the text behind "Copy report".
+  The governor is a pure function of its state and one number, and tested as such on simulated machines.
+- *The ground's materials* (`src/hq/10_ground.js`). `hqGroundSrc(FS_GND, relief, scales)` inserts into the classic ground
+  shader at three anchors (after its last uniform, before its fine noise in the full branch, before its light) and
+  refuses when one is missing, so a change to the classic shader fails a test and not a frame. Material weights
+  repeat the classic shader's own: rock by slope and height, forest floor by the trees' density, the paved
+  surfaces. Each colour map is divided by its mean and multiplied in at three tile sizes (2.6, 11, 47 m; the two
+  wider ones turned by 37° and 74°), fading over 25 to 140 m, 90 to 500 m and 350 to 1400 m; the normal maps add
+  their x and y to the ground's normal within the first range. Thirteen texture reads a pixel within 900 m (the
+  far ground keeps the light shader). Texture units 4 to 11; the classic renderer uses 0 to 2. The replaced program
+  is `R3.pr.gndFull`; the chip switches between the classic one, colour only and colour with relief.
+- *Measured* only in software (llvmpipe, 984 by 720): 350 ms a frame classic, 540 ms full. That says the
+  shader runs, not how fast it is on a graphics card; the chip is there to read that on the machine.
+
+**The collective in steps, and the pointer as the lever's set value (2.47.0).** Asked after 2.46.1: with a key the
+collective does nothing for a long time and then shoots off; in the aircraft a lever position sets a value and the
+aircraft follows it with a lag, here the length of a press does not say where the lever ends, and then comes the
+lag: two layers. Measured, both were as described. Layer one, key to lever (2.13.2 to 2.46): 9 % of the rate for
+0.6 s, then a ramp to the full rate by 2 s, so 0.5 s of `W` moved the lever 1.3 %, 1 s 3.2 %, 1.5 s 10.2 %, 2 s 17.7 %
+(`S` 1.8, 4.6, 14.6, 32.6 %); at the release the vertical speed stood at 15, 47, 143, 362 fpm and 8 s after the
+start at 154, 379, 1111, 1804 fpm. Layer two, lever to rate, is the aircraft's and is left alone: a step of 1 % in the
+hover out of ground effect gives 0.16 m/s² at once and 17, 30, 54, 75, 111, 127 fpm after 0.5, 1, 2, 3, 6, 10 s
+(135 in the end, a first-order lag of 3.5 s, the same up and down, twice for 2 %); at 32 kt 75 fpm with 2.35 s, at
+41 kt 64 with 2.0, at 60 kt 63 with 1.85, at 80 kt 62 with 1.75. In ground effect the lever sets a height rather
+than a rate (1 % at 4 ft: 55 fpm after 3 s, none after 8 s).
+- *The steps* (80_input.js, `COL_STEP` 0.005, `COL_DELAY` 0.3 s, `COL_FINE` 0.025/s, `COL_COARSE` 0.10/s,
+  `COL_STEP_COARSE` 0.02): the press makes one step (moved at 10 %/s, so in 0.05 s); held past the delay the lever
+  runs at the fine rate; at the release the distance run is rounded up to whole steps and the rest is moved at the
+  rate it ran at. `Shift` asks for coarse (keys), an analog trigger past 80 % of its travel (70 % back) does;
+  an analog trigger counts as pressed from 15 % (8 % back). On the ground the hold is coarse while the skids carry
+  more than 15 % of the weight (`DEV.wos`, the four skid points' loads over 0.2 s). Raising is still metered at the
+  first limit, the throw-down with the engines out or the rotor under 96 % is as it was, a thumb stick on the
+  collective is still a rate by its deflection (now the same down as up), a joystick's lever a position. The wheel's
+  notch is a step (0.5 %, was 0.4).
+- *The pointer* (90_hud.js): `gpTrend` is the rate now plus the vertical acceleration (over 0.3 s) times the heave
+  lag `gpLead()`, which for a first-order lag is where the rate ends; the lag is tabulated by airspeed from the
+  measurements above (`GP_LEAD`) and scaled by the mass (the damping does not grow with it), clamped to 0.7 to 1.25.
+  After a step of 1 % down in the hover the pointer shows 1.06 of the final rate after 0.6 s (0.78 with the fixed
+  2.5 s of 2.44) and the rate itself 0.14. The marks on its line stand at one to four steps' worth of settled rate
+  (`gpStepFpm`: `GP_GAIN` by airspeed times the step, 68 fpm in the hover, 32 from 41 kt), on the pointer's
+  square-root scale. The foot prints `S.ctl.col`.
+
+**The lever's scale (2.47.1).** Asked after 2.47.0: the rate keeps changing on the display, but nothing shows where
+the collective stands. 2.47.0 had put the lever in the landing aid's foot as a figure of 12 px, gone above 500 ft: a
+number, not a position. `colDraw` (90_hud.js) is a strip of 50 px at the right edge at every height; the altitude box,
+the vertical speed scale and the landing aid stand 56 px further left for it (`HUD.rx`). A scale over the lever's whole
+travel would give a step 0.85 px, so the scale is a window of 10 % (`colScale`: 17 px a per cent in a box of 220 px, a
+step 8.5 px; 3 px in the smallest box): the knob (`S.ctl.col`) moves on it while it is within 3 % of the window's
+middle, beyond that the window follows (`colWindow`), clamped so that it ends at the stops; a jump of more than 8 %
+(a reset, the throw-down) opens it anew. The bracket is `colHoldPos()`: the lever less `gpTrend()` over the settled
+rate a per cent of lever is worth at this speed (`GP_GAIN`), so the lever position at which the pointer would stand on
+the middle mark; over 0.5 s, green within 0.3 % of the knob, an arrow at the window's end when outside it, none on the
+ground. After three steps down in the hover it stands 2.65 steps above the knob within a second and 3.2 when the rate
+has arrived (the gain's table is the hover's 135 fpm a per cent; the flown 10-s value is 127). The tutor's highlight
+`col` points at the strip in the 3D cockpit. `cfg.colBar`, Training displays.
+
+**The hood's lip and the line of sight (2.46.0).** From the eye (x 1.45, z -0.35) the tangent to the underside of the
+lip met the plate 49 px (37 mm) below its top edge: with the displays of 2.44 that hid the upper 38 % of the PFD
+(rows 20 to 148) and the EMER OFF switches on the column's top. `HOOD_LIP` is now a section of 16 mm radius about
+(2.085, -0.119) instead of 30 mm about (2.085, -0.105): the top stays at z = -0.135 (the upper tangent from the eye
+moves by less than 0.1°), the underside rises from the plate's top edge to the lip above that line of sight, and 3 px
+of the plate are hidden. The cheeks' upper front corner went up with it. The static texture is sharper for the same size
+(up to 1.9 texels a pixel in 2048, was 1.31).
+
+**The panel's relief (2.45.0).** The plate's texture is unlit and was a dark grey; it is matte black now (#0b0c0e to
+#15161a), so the displays' bezels (a shade lighter) read against it. What is a unit of its own in the aircraft is
+geometry on top of the texture: `panelReliefT(L, side)` lists the displays' bezels, the lower frames (warning unit,
+switch unit), the rings of the standby instruments, the EMER OFF guards and the brightness knobs in nominal pixels,
+from the same layout the picture is drawn from. `gBezel(outline, profile, …)` sweeps a closed outline (each point with
+its outward direction in the plate's plane) with a profile of [mm in from the outline, mm proud]: flat across each of
+the profile's faces, smooth along the outline. The displays' profile is 0/0, 0.5/5.0, 1.2/5.8, 3.0/5.8, 4.2/1.0; the
+rings' is 2.4 mm wide and 3.6 high, set outside the dials' ticks. Base colours are chosen for the cockpit's light
+(`FS_CPT`): a face towards the pilot gets about 0.36 of its colour, one facing up 0.59, one facing down 0.27, so a
+bezel of 0.37-0.41 shows its top at the texture's bezel shade, its upper wall lighter and its lower wall darker. The
+centre column and the pilot's wing are in the cockpit's mesh; the other wing has a mesh for each fit (`R3.m.relO.real`,
+`.train`), drawn as the profile has it. About 3000 vertices in all.
+
+**The panel** (89_panel.js `panelLayoutT`, `panelStaticT`, `panelDynT`) is one plane in the shape of a T, 1080 by 470
+nominal pixels at 0.75 mm (2.46.0; 1560 until then): the wings 320 high at their outer edge, the centre column (480
+wide) running down to the pedestal. Its texture comes in two parts:
 
 - the static one (the plate, the housings, the dial faces, the bezels, the placards, the switch panels) is drawn once per
-  resolution and profile, at up to 1.31 texels a pixel (2048 wide);
+  resolution and profile, at up to 1.9 texels a pixel (2048 wide);
 - the moving parts are drawn into three rectangles of their own (the pilot's wing, the centre column, the copilot's wing),
-  each first filled with the static picture under it, packed into one atlas texture (1024 by 492 nominal), each uploaded
+  each first filled with the static picture under it, packed into one atlas texture (1024 by 532 nominal), each uploaded
   with `texSubImage2D` at its place and laid over the static one 0.8 mm nearer the eye. The pilot's wing and the centre
   at 30 Hz, the copilot's at 10 Hz (15 and 5 in light mode). Measured in software (headless Chromium): 2 ms a frame at one
   texel a pixel, 8 ms at two.
@@ -1968,6 +2225,18 @@ with side cheeks; the T's body and rim; the pedestal and the overhead console as
 seats, cabin walls and bench as rounded boxes and polygons. The cyclic (about its foot on the floor), the collective
 (about its pivot behind the seat) and the rotor brake's handle are meshes of their own, drawn with a rotation from the
 controls. About 35 000 triangles. The roof windows' green glass is drawn after the scene, transparent.
+
+Proud parts (2.43.0). The pedestal's and the overhead's pictures (`pedTexDraw`,
+`ovTexDraw`, now 2.4 px a mm, 1.2 in light mode) are also the layout of what
+stands proud of them: called with a parts list they run on a context that
+draws nothing (`cpNullCtx`) and report every knob, toggle switch and
+circuit breaker in the picture's millimetres; `buildCockpit` sets a small
+frustum (`gCyl`) on each: 47 knobs, 20 switches, 120 breakers, about
+9000 vertices in the cockpit's static mesh. One source for the picture and
+the relief, so they cannot drift apart. Frame rate measured before and
+after (software rendering, 1500 × 900): 6.0–7.3 and 6.0–6.8 fps, the same
+within its scatter. The pedals are two meshes (the left feet's, the right
+feet's) turned about the carrier's axis by 0.42 rad at full travel.
 
 The flat panel's frame lines (`FRAME_LINES`) follow the new frame.
 
@@ -2049,6 +2318,40 @@ pull term was one-sided, which turned the thrust fluctuations into a steady
 extra inflow. All three are fixed: the curve joins the momentum inflow at
 zero descent, the settling term refers to the collective of the last few
 seconds, the pull term acts both ways.
+
+Where the ring begins (2.41.0). Until 2.40 the ring's own terms (the thrust
+feedback that takes the heave damping, the power settling, the roughness,
+the lamp) hung on the blend weight that carries the inflow from momentum
+theory to Leishman's curve, and that weight rises from the hover on. So a
+vertical descent with the collective held 4 % below the hover's (about
+0.3 vh, 650 fpm) ran away by itself to 1450 fpm, and the lamp came on from
+about 0.2 vh (500 fpm). That is the cautious end of the textbooks' "a
+quarter to a half of vh" without its distinction between the incipient
+ring and the developed one. What is measured and modelled: Johnson's VRS
+model (NASA TP-2005-213477, table 4) leaves momentum theory at 0.2 vh and
+loses the heave damping (the inflow curve's zero slope, his point N) at
+0.45 vh; in flight the ring's upper boundary lies at about a third of vh
+(Taghizad, ONERA, on a Dauphin: about 4 m/s below 20 km/h; Reeder and
+Gustafson, NACA, roughness at 300 fpm and control lost at 500 fpm on a
+light helicopter of much lower disc loading); wind tunnels find roughness
+from 0.23 vh (Yeates) or 0.62 vh (Drees). Now the steady inflow still
+follows Leishman's curve (the power needed in a descent is unchanged), but
+the feedback starts at 0.4 vh and the core at 0.45, both full by 0.6–0.8;
+the roughness starts at 0.3 vh. The indication starts at 0.2 vh: *VRS %*
+from about 0.31 vh, the lamp at about 0.34 vh (some 750 fpm at 2500 kg),
+the developed ring (0.65, about 0.4 vh) for the incident and the coach's
+call to fly out; below the lamp the coach says *VRS onset*. Near the ground the ring's terms fade with the hub between
+three radii and one above the ground, as the wake meets the ground before
+it can roll up (the ground effect takes over). Results (2500 kg,
+`test/qualities.js`): the collective held 3 and 4 % below the hover gives
+steady descents of 0.11 and 0.20 vh with the lamp dark; held 5 % below,
+the descent creeps to about 900 fpm and then runs away into the ring; a
+descent held at 0.3 vh shows 0.18 (no lamp), at 0.6 vh the developed ring
+(0.95); straight down at 0.6 vh to the ground, below 12 ft at most 0.05.
+Scenario E4 (1800 fpm vertical, 2500 kg) after the change: collective
+alone loses 192 m and gets out after 17 s, classical 24 m, Vuichard 23 m;
+at 2910 kg ISA+20 collective alone 307 m and not out in 20 s, classical
+and Vuichard 24 m each.
 
 ## Rotor sense (1.8)
 

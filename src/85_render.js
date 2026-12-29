@@ -27,17 +27,30 @@ float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(h(i
 float fbm(vec2 p){return 0.5*vn(p)+0.25*vn(p*2.03+1.7)+0.125*vn(p*4.1+3.1)+0.0625*vn(p*8.3+5.2);}
 float seg(vec2 p,vec2 a,vec2 b){vec2 pa=p-a,ba=b-a;float t=clamp(dot(pa,ba)/dot(ba,ba),0.0,1.0);return length(pa-ba*t);}
 `;
+/* (2.53.0) HAZE WITH DEPTH. The haze was one density everywhere: a hill 3 km off was as veiled from 3000 ft as
+   from the ground, and a valley no hazier than the ridge above it. Haze lies low: its density falls with height
+   as exp(-h / HAZE_H). hazeG is that density's mean along the line from the eye (height hc) to what is seen (hf):
+   1 along the ground, so the visibility set in the weather is still the visibility there; 0.78 level at 1000 ft;
+   0.63 looking down from 4000 ft, so the land below is clearer than the distance, and peaks stand out of it.
+   In all four shaders that veil with distance (objects, buildings, ground, water); the sky is as it was. */
+/* (2.56.0) the measures of a flat-roofed block's wall (materials 9 and 10 in FS_BLD): the ground floor's height, a floor, a bay. The shader draws
+   the windows by them in world coordinates, and what is built on such a wall (balconies, an entrance) is placed by the same numbers. */
+const FAC={g0:3.8,fh:3.0,bw:3.2,g0r:4.2,fhr:3.6,bwr:1.5};
+const HAZE_H=1200;   // m: the height over which the haze thins to 37 %
+function hazeG(hc,hf){hc=Math.max(hc,0)/HAZE_H;const d=Math.max(hf,0)/HAZE_H-hc,k=Math.abs(d)<0.5?1-d*(0.5-d*(0.1667-d*0.0417)):(1-Math.exp(-d))/d;return Math.exp(-hc)*k;}   // as the shaders compute it (the series near d = 0: a difference of two exponentials has no digits left there)
+const GLSL_HAZE=`float hazeG(float hc,float hf){hc=max(hc,0.0)/${HAZE_H}.0;float d=max(hf,0.0)/${HAZE_H}.0-hc,k=abs(d)<0.5?1.0-d*(0.5-d*(0.1667-d*0.0417)):(1.0-exp(-d))/d;return exp(-hc)*k;}
+`;
 const VS_LIT=`attribute vec3 aP;attribute vec3 aN;attribute vec3 aC;uniform mat4 uMVP;uniform mat4 uM;varying vec3 vN;varying vec3 vC;varying vec3 vW;
 void main(){vec4 w=uM*vec4(aP,1.0);vW=w.xyz;vN=normalize(mat3(uM)*aN);vC=aC;gl_Position=uMVP*vec4(aP,1.0);}`;
-const FS_LIT=`${GLSL_PREC}varying vec3 vN;varying vec3 vC;varying vec3 vW;uniform vec3 uSun;uniform vec3 uCam;uniform float uAlpha;uniform vec3 uFog;uniform float uSpec;uniform float uFogK;
+const FS_LIT=`${GLSL_PREC}${GLSL_HAZE}varying vec3 vN;varying vec3 vC;varying vec3 vW;uniform vec3 uSun;uniform vec3 uCam;uniform float uAlpha;uniform vec3 uFog;uniform float uSpec;uniform float uFogK;
 uniform vec3 uSunC;uniform vec3 uAmbC;uniform float uCloud;uniform vec2 uWind;uniform float uT;uniform sampler2D uNoise;
 float cloudShadow(vec2 p,float alt){vec2 uv=p+uSun.xy/max(-uSun.z,0.12)*(1500.0-alt)-uWind*uT;float k=dot(texture2D(uNoise,uv/13600.0),vec4(0.5,0.25,0.125,0.0625));return 1.0-0.6*smoothstep(0.55-uCloud*0.25,0.75-uCloud*0.2,k)*step(0.01,uCloud);}   // the sky's own cloud field, met along the sun's ray at the cloud base (1500 m), drifting with the wind
 void main(){vec3 n=normalize(vN);float d=max(dot(n,uSun),0.0)*cloudShadow(vW.xy,-vW.z);float amb=mix(0.30,0.52,clamp(-n.z*0.5+0.5,0.0,1.0));
   vec3 c=vC*(amb*uAmbC+0.62*d*uSunC);
   if(uSpec>0.0){vec3 v=normalize(uCam-vW);float sp=pow(max(dot(reflect(-uSun,n),v),0.0),28.0);c+=uSunC*sp*uSpec*step(0.0,dot(n,uSun));}   // painted metal and glass catch the sun
-  float dist=length(vW-uCam);float f=1.0-exp(-dist*uFogK);c=mix(c,uFog,f);gl_FragColor=vec4(c,uAlpha);}`;
+  float dist=length(vW-uCam);float f=1.0-exp(-dist*uFogK*hazeG(-uCam.z,-vW.z));c=mix(c,uFog,f);gl_FragColor=vec4(c,uAlpha);}`;
 /* (2.33.0) The buildings' own shader: the scenery's static meshes carry in aT the ground's z under each vertex and a
-   material (0: no shadow, 1: plain, 2: a wall with windows, 3: a glass facade, 4: a house, windows on the ground floor only). A wall's windows are drawn in the
+   material (0: no shadow, 1: plain, 2: a wall with windows, 3: a glass facade, 4: a house, windows on the ground floor only; (2.51.0) 5 roof tiles, 6 boards, 7 plaster and stone, 8 window glass; (2.56.0) 9 a block's wall with its windows, 10 a wall of glass bands). A wall's windows are drawn in the
    shader, by the height over the ground (floors of 3.2 m) and the distance along the wall (bays of 2.9 m): the
    panes dark with a little of the sky in them, each its own shade, a glint of the sun on the glass; filtered by
    the pixel's footprint, so from afar a wall is its mean. Until 2.32 every floor's band of windows was a box of its
@@ -45,7 +58,7 @@ void main(){vec3 n=normalize(vN);float d=max(dot(n,uSun),0.0)*cloudShadow(vW.xy,
 const VS_BLD=`attribute vec3 aP;attribute vec3 aN;attribute vec3 aC;attribute vec2 aT;uniform mat4 uMVP;varying vec3 vN;varying vec3 vC;varying vec3 vW;varying vec2 vT;
 void main(){vW=aP;vN=aN;vC=aC;vT=aT;gl_Position=uMVP*vec4(aP,1.0);}`;
 const FS_BLD=`#extension GL_OES_standard_derivatives : enable
-${GLSL_PREC}varying vec3 vN;varying vec3 vC;varying vec3 vW;varying vec2 vT;uniform vec3 uSun;uniform vec3 uCam;uniform float uAlpha;uniform vec3 uFog;uniform float uFogK;
+${GLSL_PREC}${GLSL_HAZE}varying vec3 vN;varying vec3 vC;varying vec3 vW;varying vec2 vT;uniform vec3 uSun;uniform vec3 uCam;uniform float uAlpha;uniform vec3 uFog;uniform float uFogK;
 uniform vec3 uSunC;uniform vec3 uAmbC;uniform float uCloud;uniform vec2 uWind;uniform float uT;uniform sampler2D uNoise;uniform float uNight;
 float h(vec2 p){p=mod(p,4096.0);vec3 q=fract(vec3(p.xyx)*vec3(0.1031,0.1030,0.0973));q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float cloudShadow(vec2 p,float alt){vec2 uv=p+uSun.xy/max(-uSun.z,0.12)*(1500.0-alt)-uWind*uT;float k=dot(texture2D(uNoise,uv/13600.0),vec4(0.5,0.25,0.125,0.0625));return 1.0-0.6*smoothstep(0.55-uCloud*0.25,0.75-uCloud*0.2,k)*step(0.01,uCloud);}
@@ -56,16 +69,35 @@ void main(){vec3 n=normalize(vN),c=vC;float dist=length(vW-uCam),em=0.0,sp=0.0;
 #else
   vec2 fq=vec2(max(dist*0.0007,1e-4));
 #endif
-  if(vT.y>1.5&&abs(n.z)<0.3){float gl=step(2.5,vT.y)*step(vT.y,3.5);vec2 f=fract(q),hw=mix(vec2(0.30,0.25),vec2(0.46,0.33),gl);
+  if(vT.y>1.5&&vT.y<4.5&&abs(n.z)<0.3){float gl=step(2.5,vT.y)*step(vT.y,3.5);vec2 f=fract(q),hw=mix(vec2(0.30,0.25),vec2(0.46,0.33),gl);
     float fade=1.0-smoothstep(0.35,0.9,max(fq.x,fq.y)),cov=4.0*hw.x*hw.y;
     float w=clamp((hw.x-abs(f.x-0.5))/fq.x+0.5,0.0,1.0)*clamp((hw.y-abs(f.y-0.53))/fq.y+0.5,0.0,1.0)*step(0.0,q.y)*(vT.y>3.5?step(q.y,1.0):1.0),r=mix(0.5,h(floor(q)+vec2(3.7,9.1)),fade);
     w=mix(cov,w,fade);vec3 v=(uCam-vW)/dist;
     c=mix(c,mix(mix(vec3(0.07,0.09,0.12),vec3(0.10,0.17,0.25),gl),uFog,0.14+0.30*r+0.25*gl),w);
     sp=pow(max(dot(reflect(-uSun,n),v),0.0),24.0)*w*(0.35+0.45*gl)*step(0.0,dot(n,uSun));
     em=uNight*mix(cov*0.38,w*step(0.62,r),fade)*(0.75+0.5*fract(r*7.3));}
+  if(vT.y>4.5){vec2 hn=n.xy/max(length(n.xy),1e-3);float u=dot(vW.xy,vec2(-hn.y,hn.x)),hg=vT.x-vW.z;   // (2.51.0) what a house is made of: 5 roof tiles, 6 boards, 7 plaster and stone, 8 window glass
+    if(vT.y<5.5){vec2 t=vec2(u/0.26,vW.z/max(sqrt(1.0-n.z*n.z),0.3)/0.34);t.x+=0.5*mod(floor(t.y),2.0);vec2 f=fract(t);float fd=1.0-smoothstep(0.30,0.85,dist*0.0045);   // courses down the slope, each tile under the one above it, every other course shifted; their mean from some 190 m
+      c*=mix(1.0,(0.80+0.30*f.y)*(1.0-0.28*step(f.x,0.08))*(0.86+0.28*h(floor(t))),fd)*(0.92+0.16*h(floor(t*0.11)+vec2(5.0,2.0)));}
+    else if(vT.y<6.5){float bq=u/0.17,fd=1.0-smoothstep(0.30,0.85,dist*0.008);c*=mix(1.0,(0.84+0.30*h(vec2(floor(bq),3.0)))*(1.0-0.40*step(fract(bq),0.07)),fd)*(0.88+0.12*smoothstep(0.0,2.5,hg));}   // upright boards, each its own brown, a dark joint; greyer toward the ground
+    else if(vT.y<7.5){float g=dot(texture2D(uNoise,vec2(u,vW.z)/7.0).rg,vec2(0.6,0.4));c*=(0.93+0.12*g)*(0.88+0.12*smoothstep(0.0,1.2,hg));}   // plaster: mottled, weathered at the foot
+    else if(vT.y<8.5){vec3 v=(uCam-vW)/dist;float r=h(floor(vec2(u*0.9,vW.z*0.7))+vec2(1.7,4.1));c=mix(vec3(0.07,0.09,0.12),uFog,0.16+0.30*r);
+      sp=pow(max(dot(reflect(-uSun,n),v),0.0),24.0)*0.5*step(0.0,dot(n,uSun));em=uNight*step(0.6,r)*(0.75+0.5*fract(r*7.3));}
+    else if(abs(n.z)<0.3){   // (2.56.0) the walls of flat-roofed blocks: 9 flats and offices, window by window; 10 bands of glass between white panels (the hospital). FAC holds their measures for the shader and for what is built on them
+      float rb=step(9.5,vT.y),g0=mix(${FAC.g0.toFixed(2)},${FAC.g0r.toFixed(2)},rb),fh=mix(${FAC.fh.toFixed(2)},${FAC.fhr.toFixed(2)},rb),bw=mix(${FAC.bw.toFixed(2)},${FAC.bwr.toFixed(2)},rb);
+      float up=step(g0,hg),fl=floor((hg-g0)/fh),y=fract((hg-g0)/fh),bi=floor(u/bw),x=fract(u/bw),r=h(vec2(bi,fl)+vec2(11.3,4.7)),fd=1.0-smoothstep(0.25,0.8,dist*0.0022);   // a floor, a bay, the window's own number; fd: the fine lines to some 350 m
+      float y0=mix(0.30,0.27,rb),y1=mix(0.80,0.70,rb),wx=mix(step(0.20,x)*step(x,0.80),1.0,rb),win=wx*step(y0,y)*step(y,y1)*up;   // the opening: a window in its bay, or the band right along
+      float gx=fract(u/3.6),shop=(1.0-up)*step(0.5,hg)*step(hg,g0-0.9)*step(0.08,gx)*step(gx,0.92);   // the ground floor: wide panes between piers
+      float sill=wx*step(y0-0.045,y)*step(y,y0)*up;
+      c*=mix(1.0,(1.0-0.20*step(y,0.035)*up)*(1.0-0.30*sill),fd)*mix(0.74,1.0,up)*(1.0+0.10*(1.0-up)*step(g0-0.9,hg))*(0.95+0.10*h(vec2(bi,3.0)));   // the wall: a line a floor, the sill's shadow, the ground floor darker under a lighter band, bay by bay a shade
+      if(max(win,shop)>0.5){vec3 v=(uCam-vW)/dist;float ym=0.5*(y0+y1),fx=mix(abs(x-0.5)/0.30,0.0,rb),fy=abs(y-ym)/(0.5*(y1-y0));
+        float frame=win*step(0.88,max(fx,fy))*fd,mull=rb*win*step(x,0.09)*fd+shop*step(0.93,abs(gx-0.5)/0.42)*fd,blind=win*step(0.35,r)*step(1.0-0.75*r*r,(y-y0)/(y1-y0))*(1.0-0.5*rb);   // frames; a blind drawn part of the way down in two windows of three
+        vec3 gc=mix(vec3(0.07,0.09,0.12),uFog,0.16+0.30*r);gc=mix(gc,vC*1.05+0.05,blind*0.85);gc=mix(gc,vec3(0.88,0.88,0.86),max(frame,mull));c=gc;
+        sp=pow(max(dot(reflect(-uSun,n),v),0.0),24.0)*0.45*step(0.0,dot(n,uSun))*(1.0-blind)*(1.0-max(frame,mull));
+        em=uNight*step(mix(0.55,0.35,rb),h(vec2(bi,fl)+vec2(2.2,8.8)))*(0.7+0.5*fract(r*7.3))*(1.0-0.6*blind)*(1.0-max(frame,mull));}}}
   float d=max(dot(n,uSun),0.0)*cloudShadow(vW.xy,-vW.z);float amb=mix(0.30,0.52,clamp(-n.z*0.5+0.5,0.0,1.0));
   c=c*(amb*uAmbC+0.62*d*uSunC)+uSunC*sp+vec3(1.0,0.78,0.46)*em;
-  float f=1.0-exp(-dist*uFogK);gl_FragColor=vec4(mix(c,uFog,f),uAlpha);}`;
+  float f=1.0-exp(-dist*uFogK*hazeG(-uCam.z,-vW.z));gl_FragColor=vec4(mix(c,uFog,f),uAlpha);}`;
 /* Shadows of the scenery (2.11): the static meshes (buildings, the village, the farms, pylons) carry the ground's z
    under each vertex in aT.x (the mesh builder's wDefault; aT.y = 0 marks pieces without a shadow, the wires);
    each vertex goes down the sun's ray to that plane, then a little toward the eye (at most 2.5 m, along the line
@@ -77,15 +109,18 @@ const VS_SHD=`attribute vec3 aP;attribute vec2 aT;uniform mat4 uMVP;uniform mat4
 void main(){vec4 w=uM*vec4(aP,1.0);vec3 p=w.xyz;if(aT.y<0.5){gl_Position=vec4(2.0,2.0,2.0,1.0);vA=0.0;return;}
   p-=uSun*((p.z-aT.x)/uSun.z);vec3 d=uCam-p;float l=length(d);p+=d*min(0.004,2.5/max(l,1.0));vA=1.0;gl_Position=uMVP*vec4(p,1.0);}`;
 const VS_INST_SHD=`attribute vec3 aP;attribute vec4 aI0;attribute vec4 aI1;attribute vec4 aI2;uniform mat4 uMVP;uniform vec3 uSun;uniform vec3 uCam;uniform vec3 uEye;uniform vec2 uBand;uniform float uK;varying float vA;
+float zk(float z,float k){float hgt=-z;return k>1.6?-(hgt<2.9?hgt*0.45:1.3+(hgt-2.9)*(7.0*k-1.3)/4.1):z*k;}
 void main(){vec2 cs=aI1.xy;float kz=abs(aI2.x),s=aI0.w*uK;vec3 F=aI0.xyz;float dd=length(F-uEye);
   float a=(1.0-smoothstep(uBand.x,uBand.y,dd))*step(0.0,aI2.x);if(a<0.01){gl_Position=vec4(2.0,2.0,2.0,1.0);vA=0.0;return;}
-  vec3 p=vec3(cs.x*aP.x-cs.y*aP.y,cs.y*aP.x+cs.x*aP.y,aP.z*kz)*s+F;
+  vec3 p=vec3(cs.x*aP.x-cs.y*aP.y,cs.y*aP.x+cs.x*aP.y,zk(aP.z,kz))*s+F;
   float w=aI2.w,ga=floor(w/4096.0),gb=w-ga*4096.0,gn=ga/4095.0*4.0-2.0,ge=gb/4095.0*4.0-2.0;   // the ground's gradient at the foot
   vec3 dv=p-F;float t=(F.z-p.z-gn*dv.x-ge*dv.y)/max(-uSun.z-gn*uSun.x-ge*uSun.y,0.15);
   p-=uSun*t;vec3 d=uCam-p;float l=length(d);p+=d*min(0.004,2.5/max(l,1.0));vA=a;gl_Position=uMVP*vec4(p,1.0);}`;
 const FS_SHD=`${GLSL_PREC}varying float vA;uniform float uAlpha;void main(){gl_FragColor=vec4(0.02,0.03,0.02,uAlpha*vA);}`;
 /* Shadow: the aircraft's own meshes flattened onto the ground along the sun (planar projection) */
 const FS_SHADOW=`${GLSL_PREC}uniform float uAlpha;void main(){gl_FragColor=vec4(0.02,0.03,0.02,uAlpha);}`;
+// (2.39.0) the contact shadow: aC.x is the distance from the middle (0 .. 1), darkest in the middle, soft to nothing at the rim
+const FS_CONTACT=`${GLSL_PREC}varying vec3 vC;uniform float uAlpha;void main(){float r=clamp(vC.x,0.0,1.0);float k=1.0-smoothstep(0.15,1.0,r);gl_FragColor=vec4(0.02,0.03,0.02,uAlpha*k*k);}`;
 /* The ground. Noise comes from one mipmapped, anisotropically filtered
    texture (R, G and B: smooth value noise with 16, 32 and 64 cells across
    the tile, A: one value per texel) fetched at four scales, so the GPU's
@@ -98,7 +133,7 @@ const FS_SHADOW=`${GLSL_PREC}uniform float uAlpha;void main(){gl_FragColor=vec4(
    average. The airfield and the roads are only evaluated inside their own
    bounds. */
 const FS_GND=`#extension GL_OES_standard_derivatives : enable
-${GLSL_PREC}varying vec3 vN;varying vec3 vC;varying vec3 vW;uniform vec3 uSun;uniform vec3 uCam;uniform float uAlpha;uniform vec3 uFog;uniform float uT;uniform vec4 uWash;uniform sampler2D uNoise;uniform float uFogK;
+${GLSL_PREC}${GLSL_HAZE}varying vec3 vN;varying vec3 vC;varying vec3 vW;uniform vec3 uSun;uniform vec3 uCam;uniform float uAlpha;uniform vec3 uFog;uniform float uT;uniform vec4 uWash;uniform sampler2D uNoise;uniform float uFogK;
 uniform vec3 uSunC;uniform vec3 uAmbC;uniform float uCloud;uniform vec2 uWind;uniform sampler2D uShore;
 ${GLSL_COMMON}
 float cloudShadow(vec2 p,float alt){vec2 uv=p+uSun.xy/max(-uSun.z,0.12)*(1500.0-alt)-uWind*uT;float k=dot(texture2D(uNoise,uv/13600.0),vec4(0.5,0.25,0.125,0.0625));return 1.0-0.6*smoothstep(0.55-uCloud*0.25,0.75-uCloud*0.2,k)*step(0.01,uCloud);}   // the sky's own cloud field, met along the sun's ray at the cloud base (1500 m), drifting with the wind
@@ -279,7 +314,7 @@ void main(){
     col+=vec3(0.30,0.33,0.34)*wk*pow(rip,3.0)*wet;}
   float d=max(dot(n,uSun),0.0)*cloudShadow(p,alt);float amb=mix(0.34,0.54,clamp(-n.z*0.5+0.5,0.0,1.0));
   col=col*(amb*uAmbC+0.62*d*uSunC)*vC.y;   // (2.33.0) vC.y: the relief's baked shade
-  float f=1.0-exp(-dist*uFogK);col=mix(col,uFog,f);
+  float f=1.0-exp(-dist*uFogK*hazeG(-uCam.z,-vW.z));col=mix(col,uFog,f);
   gl_FragColor=vec4(col,1.0);}`;
 /* Rivers (2.9): a ribbon over the flood plain, drawn after the ground. Its vertices are moved 0.4 % of the
    way toward the eye (along the line of sight, so nothing moves on the screen), so the coarse ground mesh far
@@ -287,7 +322,7 @@ void main(){
    drifts downstream, darkens to gravel at the banks, mirrors the sky at a grazing look. */
 const VS_WATER=`attribute vec3 aP;attribute vec3 aN;attribute vec3 aC;uniform mat4 uMVP;uniform vec3 uCam;varying vec3 vC;varying vec3 vW;
 void main(){vW=aP;vC=aC;vec3 d=uCam-aP;float l=length(d);gl_Position=uMVP*vec4(aP+d*min(0.004,2.0/max(l,1.0)),1.0);}`;   // (2.10: at most 2 m, so from high up the ribbon stays on the plain)
-const FS_WATER=`${GLSL_PREC}varying vec3 vC;varying vec3 vW;uniform vec3 uSun;uniform vec3 uCam;uniform vec3 uFog;uniform float uT;uniform float uFogK;uniform sampler2D uNoise;uniform vec3 uSunC;uniform vec3 uAmbC;
+const FS_WATER=`${GLSL_PREC}${GLSL_HAZE}varying vec3 vC;varying vec3 vW;uniform vec3 uSun;uniform vec3 uCam;uniform vec3 uFog;uniform float uT;uniform float uFogK;uniform sampler2D uNoise;uniform vec3 uSunC;uniform vec3 uAmbC;
 void main(){vec3 v=normalize(uCam-vW);float dist=length(vW-uCam);
   vec2 fl=vec2(vC.x-uT*0.16,vC.y*0.6);
   vec4 q=texture2D(uNoise,fl*vec2(0.06,0.5)+vec2(0.21,0.63)),q2=texture2D(uNoise,fl*vec2(0.35,1.6)+vec2(0.71,0.13));
@@ -296,7 +331,7 @@ void main(){vec3 v=normalize(uCam-vW);float dist=length(vW-uCam);
   float fres=pow(1.0-max(-v.z,0.0),3.0);water=mix(water,uFog*0.92,fres*0.55);
   water=mix(water,vec3(0.47,0.44,0.37),smoothstep(0.78,1.0,abs(vC.y))*0.7);
   water*=mix(uAmbC,uSunC,0.45);water+=pow(max(dot(reflect(-uSun,nn),v),0.0),60.0)*0.6*uSunC;
-  float f=1.0-exp(-dist*uFogK);gl_FragColor=vec4(mix(water,uFog,f),1.0);}`;
+  float f=1.0-exp(-dist*uFogK*hazeG(-uCam.z,-vW.z));gl_FragColor=vec4(mix(water,uFog,f),1.0);}`;
 /* The vegetation's vertex shader (2.9.2): one shape (a template at unit size) drawn many times, each instance
    with its place and size (aI0: north, east, down, scale) and its turn, horizontal stretch, brightness, rank
    and phase (aI1: cos and sin of the turn times the stretch, brightness, rank x 1000 + phase 0..1). Each
@@ -310,13 +345,14 @@ void main(){vec3 v=normalize(uCam-vW);float dist=length(vW-uCam);
 const VS_INST=`attribute vec3 aP;attribute vec3 aN;attribute vec3 aC;attribute vec2 aT;attribute vec4 aI0;attribute vec4 aI1;attribute vec4 aI2;
 uniform mat4 uMVP;uniform float uT;uniform vec2 uWind;uniform vec4 uWash;uniform float uK;uniform vec3 uEye;uniform vec2 uBand;uniform vec4 uKD;uniform vec3 uKV;uniform float uCE;uniform float uBW;
 varying vec3 vN;varying vec3 vC;varying vec3 vW;varying float vA;
+float zk(float z,float k){float hgt=-z;return k>1.6?-(hgt<2.9?hgt*0.45:1.3+(hgt-2.9)*(7.0*k-1.3)/4.1):z*k;}   // (2.51.0) a tree's height to width: a slender one (a poplar, k over 1.6) is leaf from 1.3 m up, its trunk not drawn out with the crown
 float keep(float d){float k=d<uKD.y?mix(1.0,uKV.x,smoothstep(uKD.x,uKD.y,d)):d<uKD.z?mix(uKV.x,uKV.y,smoothstep(uKD.y,uKD.z,d)):mix(uKV.y,0.0,smoothstep(uKD.z,uKD.w,d));return k*uKV.z;}
 void main(){vec2 cs=aI1.xy;float k2=dot(cs,cs),rank=floor(aI1.w)*0.001,ph01=fract(aI1.w);
   float d=length(aI0.xyz-uEye),kp=keep(d);
   float bf=(uBand.x<=0.0?1.0:smoothstep(uBand.x-uBW,uBand.x+uBW,d))*(1.0-smoothstep(uBand.y-uBW,uBand.y+uBW,d));   // (2.12) this shape's share: cross-faded with the next over 2 uBW
   vA=clamp((kp-rank)/0.08,0.0,1.0)*bf;   // and whether the tree is kept at this distance: faded, not shrunk (alpha to coverage; 2.9.3 to 2.11 grew the trees out of the ground)
   float s=aI0.w*uK*pow(max(kp,0.05),-uCE)*step(0.001,vA),kz=abs(aI2.x);   // (2.10) each its own height to width (2.11: negative = no shadow)
-  vec3 p=vec3(cs.x*aP.x-cs.y*aP.y,cs.y*aP.x+cs.x*aP.y,aP.z*kz)*s+aI0.xyz;
+  vec3 p=vec3(cs.x*aP.x-cs.y*aP.y,cs.y*aP.x+cs.x*aP.y,zk(aP.z,kz))*s+aI0.xyz;
   float w=aT.x,ph=ph01*6.2832,ws=length(uWind);vec2 wd=ws>0.2?uWind/ws:vec2(0.0);
   float g=sin(uT*1.3+ph)*0.6+sin(uT*2.7+ph*1.7)*0.4;
   vec2 off=wd*w*(0.035*ws)*(0.75+0.45*g);
@@ -488,13 +524,36 @@ function makeNoiseTex(gl){
   const an=gl.getExtension('EXT_texture_filter_anisotropic')||gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic');
   R3.aniso=an&&!R3.soft?Math.min(8,gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)):1;if(an)gl.texParameterf(gl.TEXTURE_2D,an.TEXTURE_MAX_ANISOTROPY_EXT,R3.aniso);
   return t;}
+/* (2.50.0) THE GROUND AS IT IS DRAWN, and what stands on it.
+   Reported: crowns hang in the air, houses hover. Found: the ground was drawn on a grid whose cells grew with the
+   distance from the pad (30 m at 500 m, 65 m at 2.4 km), straight between its corners, while every tree and
+   building stood at the exact height of the terrain function. Where the land curves the two part: at 1.5 to
+   2.2 km one tree in eight stood more than half a metre above the drawn ground, the worst 3.4 m; in the hills
+   beyond, 10 m. Two things, so that it cannot come back with another grid:
+   - the grid: cells of at most TG.LF = 14 m wherever anything stands (to TG.RF = 3.2 km from the pad; finer round
+     the pad as before, growing beyond to the far hills). The drawn ground is then within 0.2 m of the terrain
+     function under 95 % of the trees, where it was within 0.9 m;
+   - drawnH(n, e): the height of the drawn ground itself, the same triangles the grid is drawn with. Trees,
+     bushes, rocks, buildings, poles, cars and their shadows stand on that, so they meet the ground they are seen
+     on whatever the grid is. The aircraft and its physics stay on the terrain function (groundH).
+   The heights at the grid's lines are taken once each (on demand: the tests need a few, the renderer all). */
+const TG={X:null,H:null,n:0,RF:3200,LF:14,step:1};
+function tgLines(){const sp=a=>{const w=112*Math.sqrt(Math.max(a,1)/7000);return a<TG.RF?clamp(w,4,TG.LF):Math.max(TG.LF,Math.min(w,TG.LF*Math.exp((a-TG.RF)/450)));};
+  const h=[0];while(h[h.length-1]<7000){const x=h[h.length-1];h.push(x+sp(x));}h[h.length-1]=7000;if(h[h.length-1]-h[h.length-2]<20)h.splice(h.length-2,1);
+  return h.slice(1).reverse().map(x=>-x).concat(h);}
+function tgInit(step){let X=tgLines();if(step>1){const m=(X.length-1)/2;X=X.filter((x,i)=>(i-m)%step===0||i===0||i===X.length-1);}TG.step=step||1;TG.X=Float64Array.from(X);TG.n=X.length;TG.H=new Float32Array(TG.n*TG.n).fill(NaN);}
+function tgIx(x){const X=TG.X;let lo=0,hi=TG.n-2;while(lo<hi){const m=(lo+hi+1)>>1;if(X[m]<=x)lo=m;else hi=m-1;}return lo;}
+function tgNode(j,i){const k=j*TG.n+i;let h=TG.H[k];if(h!==h){h=groundH(TG.X[j],TG.X[i]);TG.H[k]=h;}return h;}
+function drawnH(n,e){if(!TG.X)tgInit(1);const X=TG.X,j=tgIx(n),i=tgIx(e),s=clamp((n-X[j])/(X[j+1]-X[j]),0,1),t=clamp((e-X[i])/(X[i+1]-X[i]),0,1);
+  const h00=tgNode(j,i),h10=tgNode(j+1,i),h01=tgNode(j,i+1),h11=tgNode(j+1,i+1);return s+t<=1?h00+s*(h10-h00)+t*(h01-h00):h11+(1-s)*(h01-h11)+(1-t)*(h10-h11);}   // the two triangles of a cell, split as the mesh splits them
+function drawnLow(n,e,r){return Math.min(drawnH(n,e),drawnH(n+r,e),drawnH(n-r,e),drawnH(n,e+r),drawnH(n,e-r));}   // the lowest drawn ground under a footprint of half-width r: what a flat base is set on, so that on a slope it is let into the ground on the uphill side and stands in the air nowhere
 function glInit(canvas){
   GFX.mode=gfxEffective();
   const gl=canvas.getContext('webgl',{antialias:true,alpha:false,stencil:true});
   if(!gl)throw new Error('WebGL not available');
   R3.deriv=!!gl.getExtension('OES_standard_derivatives');   // footprint filtering in the ground and sky shaders (enabled before they compile)
   R3.gl=gl;R3.canvas=canvas;R3.pr.lit=glProg(gl,VS_LIT,FS_LIT);R3.pr.gndFull=glProg(gl,VS_LIT,FS_GND);R3.pr.gndLite=glProg(gl,VS_LIT,'#define LITE\n'+FS_GND);
-  R3.pr.skyFull=glProg(gl,VS_SKY,FS_SKY);R3.pr.skyLite=glProg(gl,VS_SKY,'#define LITE\n'+FS_SKY);R3.pr.tex=glProg(gl,VS_TEX,FS_TEX);R3.pr.cpt=glProg(gl,VS_CPT,FS_CPT);R3.pr.shadow=glProg(gl,VS_LIT,FS_SHADOW);R3.pr.water=glProg(gl,VS_WATER,FS_WATER);R3.ext=gl.getExtension('ANGLE_instanced_arrays');R3.pr.inst=glProg(gl,VS_INST,FS_LIT.replace('varying vec3 vN;','varying vec3 vN;varying float vA;').replace('gl_FragColor=vec4(c,uAlpha);','gl_FragColor=vec4(c,uAlpha*vA);'));   // (2.9.2) the vegetation, instanced; (2.12) its alpha from the vertex shader, to the coverage
+  R3.pr.skyFull=glProg(gl,VS_SKY,FS_SKY);R3.pr.skyLite=glProg(gl,VS_SKY,'#define LITE\n'+FS_SKY);R3.pr.tex=glProg(gl,VS_TEX,FS_TEX);R3.pr.cpt=glProg(gl,VS_CPT,FS_CPT);R3.pr.shadow=glProg(gl,VS_LIT,FS_SHADOW);R3.pr.contact=glProg(gl,VS_LIT,FS_CONTACT);R3.pr.water=glProg(gl,VS_WATER,FS_WATER);R3.ext=gl.getExtension('ANGLE_instanced_arrays');R3.pr.inst=glProg(gl,VS_INST,FS_LIT.replace('varying vec3 vN;','varying vec3 vN;varying float vA;').replace('gl_FragColor=vec4(c,uAlpha);','gl_FragColor=vec4(c,uAlpha*vA);'));   // (2.9.2) the vegetation, instanced; (2.12) its alpha from the vertex shader, to the coverage
   R3.pr.bld=glProg(gl,VS_BLD,FS_BLD);R3.pr.bld.sway=true;   // (2.33.0) the scenery: aT carries the material
   R3.pr.shd=glProg(gl,VS_SHD,FS_SHD);R3.pr.shd.sway=true;R3.pr.instShd=glProg(gl,VS_INST_SHD,FS_SHD);   // (2.11) the scenery's shadows
   // what this GPU gives us; the far plane follows the depth buffer
@@ -510,38 +569,54 @@ function glInit(canvas){
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);
   // sky dome
   {const b=new MB();const d=gEll([5000,5000,5000],12,6);b.add(d.P,d.N.map(v=>-v),[1,1,1],d.I.slice().reverse());R3.m.sky=b.upload(gl)[0];}   // (2.33.0: 144 triangles instead of 576; the shader takes the direction per pixel, so the dome's facets do not show)
-  // terrain: warped grid, fine near the pad (10 m), 30 m at 500 m, 75 m at 3 km, out to the hazy hills at 7 km (2.9; was 4 km)
-  {const N=250;const P=[],Nn=[],C=[],I=[];const w=u=>7000*Math.sign(u)*u*u;
-    const gN=(n,e)=>{const d=0.5,hn=(groundH(n+d,e)-groundH(n-d,e))/(2*d),he=(groundH(n,e+d)-groundH(n,e-d))/(2*d);return vnorm([-hn,-he,-1]);};
-    for(let j=0;j<=N;j++)for(let i=0;i<=N;i++){const n=w(j/N*2-1),e=w(i/N*2-1);const hgt=groundH(n,e),nn=gN(n,e);P.push(n,e,-hgt);Nn.push(nn[0],nn[1],nn[2]);
-      let ao=1;if(hgt>45){let m=0;for(let k=0;k<6;k++)m+=groundH(n+220*Math.cos(k*1.0472),e+220*Math.sin(k*1.0472));ao=lerp(1,clamp(1-(m/6-hgt)/110,0.74,1.10),sm(45,90,hgt));}   // (2.33.0) the relief's own shade, baked: a hollow among higher ground darker, a ridge lighter (the land within 220 m against the place)
-      let fd=forestD(n,e);if(fd>0.4&&treeBlocked(n,e))fd=0;C.push(fd*(1-sm(420,500,hgt)),ao,0);}   // (2.9.2) the forest's density for the floor under the trees (the shader's own noise was not the trees')
-    const blocks=[],K=10,bs=N/K;   // (2.9.2) in blocks with a bounding sphere each (10 x 10 since 2.10): the blocks behind the camera are not drawn, the far ones get the light shader
-    for(let bj=0;bj<K;bj++)for(let bi=0;bi<K;bi++){const I0=I.length;let lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];
-      for(let j=bj*bs;j<(bj+1)*bs;j++)for(let i=bi*bs;i<(bi+1)*bs;i++){const a=j*(N+1)+i;I.push(a,a+1,a+N+1,a+1,a+N+2,a+N+1);for(const v of [a,a+N+2])for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],P[v*3+k]);hi[k]=Math.max(hi[k],P[v*3+k]);}}
-      blocks.push({o:I0*2,n:I.length-I0,c:[0,1,2].map(k=>(lo[k]+hi[k])/2),r:Math.hypot(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2])/2});}
-    const m={n:I.length,blocks};
-    m.vp=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,m.vp);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(P),gl.STATIC_DRAW);
-    m.vn=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,m.vn);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(Nn),gl.STATIC_DRAW);
-    m.vc=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,m.vc);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(C),gl.STATIC_DRAW);
-    m.ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(I),gl.STATIC_DRAW);
+  // terrain ((2.50.0) the grid of TG: cells of 14 m at most to 3.2 km, see drawnH; until then a warped grid of 250 x 250, 30 m at 500 m and 75 m at 3 km)
+  {const i32=!!gl.getExtension('OES_element_index_uint');tgInit(1);if(!i32)tgInit(Math.ceil((TG.n-1)/240));   // without 32-bit indices: every other line or third, and drawnH with it
+    const X=TG.X,N=TG.n,H=TG.H,P=new Float32Array(N*N*3),Nn=new Float32Array(N*N*3),C=new Float32Array(N*N*3);
+    for(let j=0;j<N;j++)for(let i=0;i<N;i++)tgNode(j,i);
+    for(let j=0;j<N;j++){const j0=Math.max(j-1,0),j1=Math.min(j+1,N-1);for(let i=0;i<N;i++){const k=j*N+i,n=X[j],e=X[i],hgt=H[k],i0=Math.max(i-1,0),i1=Math.min(i+1,N-1);
+      const nn=vnorm([-(H[j1*N+i]-H[j0*N+i])/(X[j1]-X[j0]),-(H[j*N+i1]-H[j*N+i0])/(X[i1]-X[i0]),-1]);   // the drawn surface's own slope (until 2.49 the terrain function's over 1 m, which a cell of 30 m and more did not have)
+      P[k*3]=n;P[k*3+1]=e;P[k*3+2]=-hgt;Nn[k*3]=nn[0];Nn[k*3+1]=nn[1];Nn[k*3+2]=nn[2];
+      let ao=1;if(hgt>45){let m=0;for(let q=0;q<6;q++)m+=drawnH(n+220*Math.cos(q*1.0472),e+220*Math.sin(q*1.0472));ao=lerp(1,clamp(1-(m/6-hgt)/110,0.74,1.10),sm(45,90,hgt));}   // (2.33.0) the relief's own shade, baked: a hollow among higher ground darker, a ridge lighter (the land within 220 m against the place)
+      let fd=forestD(n,e);if(fd>0.4&&treeBlocked(n,e))fd=0;C[k*3]=fd*(1-sm(420,500,hgt));C[k*3+1]=ao;}}   // (2.9.2) the forest's density for the floor under the trees (the shader's own noise was not the trees')
+    /* In blocks of 36 x 36 cells with a bounding sphere each: those out of view are not drawn, the far ones get the light
+       shader. Each block three times: every line, every other, every fourth (TG_LOD: by its distance from the eye), so the
+       fine grid costs triangles only near by: fewer in all than the old grid's 125 000. Where a block meets a coarser one
+       their edges differ by what the coarser one leaves out; a skirt hanging 6 m down from every block's edge closes that. */
+    const bs=36,K=Math.ceil((N-1)/bs),NC=N-1,sk=new Map(),xP=[],xN=[],xC=[];let nv=N*N;
+    const low=a=>{let b=sk.get(a);if(b===undefined){b=nv++;sk.set(a,b);xP.push(P[a*3],P[a*3+1],P[a*3+2]+6);xN.push(Nn[a*3],Nn[a*3+1],Nn[a*3+2]);xC.push(C[a*3],C[a*3+1],C[a*3+2]);}return b;};
+    const I=[],blocks=[];for(let bj=0;bj<K;bj++)for(let bi=0;bi<K;bi++){const j0=bj*bs,j1=Math.min(j0+bs,NC),i0=bi*bs,i1=Math.min(i0+bs,NC);if(j1<=j0||i1<=i0)continue;
+      let lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const v=j*N+i;for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],P[v*3+k]);hi[k]=Math.max(hi[k],P[v*3+k]);}}
+      blocks.push({j0,j1,i0,i1,lod:[],c:[0,1,2].map(k=>(lo[k]+hi[k])/2),r:Math.hypot(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2])/2});}
+    const bpi=i32?4:2;
+    for(let L=0;L<3;L++){const st=1<<L;for(const b of blocks){const I0=I.length,{j0,j1,i0,i1}=b;
+        for(let j=j0;j<j1;j+=st){const jn=Math.min(j+st,j1);for(let i=i0;i<i1;i+=st){const inx=Math.min(i+st,i1),a=j*N+i,a1=j*N+inx,a2=jn*N+i,a3=jn*N+inx;I.push(a,a1,a2,a1,a3,a2);}}
+        const edge=(u,v,flip)=>{const lu=low(u),lv=low(v);if(flip)I.push(v,u,lu,lv,v,lu);else I.push(u,v,lu,v,lv,lu);};   // facing outwards: a gap is seen from the lower side, into the higher block's edge
+        for(let i=i0;i<i1;i+=st){const inx=Math.min(i+st,i1);edge(j0*N+i,j0*N+inx,true);edge(j1*N+i,j1*N+inx,false);}
+        for(let j=j0;j<j1;j+=st){const jn=Math.min(j+st,j1);edge(j*N+i0,jn*N+i0,false);edge(j*N+i1,jn*N+i1,true);}
+        b.lod.push({o:I0*bpi,n:I.length-I0});}}
+    const cat=(A,x)=>{const o=new Float32Array(A.length+x.length);o.set(A);o.set(x,A.length);return o;};
+    if(!i32&&nv>65536)throw new Error('terrain: too many vertices without 32-bit indices');
+    const m={n:I.length,blocks,i32,bpi,lines:N,tris:[0,1,2].map(L=>blocks.reduce((a,b)=>a+b.lod[L].n/3,0))};
+    m.vp=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,m.vp);gl.bufferData(gl.ARRAY_BUFFER,cat(P,xP),gl.STATIC_DRAW);
+    m.vn=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,m.vn);gl.bufferData(gl.ARRAY_BUFFER,cat(Nn,xN),gl.STATIC_DRAW);
+    m.vc=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,m.vc);gl.bufferData(gl.ARRAY_BUFFER,cat(C,xC),gl.STATIC_DRAW);
+    m.ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,i32?new Uint32Array(I):new Uint16Array(I),gl.STATIC_DRAW);
     R3.m.ground=m;}
   buildScenery(gl);buildAircraft(gl);buildCockpit(gl);ngInit(gl);
+  if(typeof hqInit==='function')hqInit(gl);   // (2.48.0) the high-quality build's one hook (src/hq/, in index-hq.html only): it adds to this renderer what its contents allow
 }
 function gfxLite(){return (GFX.mode=gfxEffective())==='light';}   // from the setting itself, so a change of cfg.gfx takes effect on the next frame
 function buildScenery(gl){
-  const b=new MB(),rng=makeRng(3);const hAt=(n,e)=>-terrainH(n,e);
-  const wGround=p=>[-groundH(p[0],p[1]),b.mat||1];b.wDefault=wGround;   // (2.33.0) b.mat: the material of what is added (FS_BLD)
+  const b=new MB(),rng=makeRng(3);const hAt=(n,e)=>-(terrainH(n,e)-groundH(n,e)+drawnLow(n,e,5));   // (2.50.0) on the drawn ground (and whatever terrainH adds to the ground there), the lowest within 5 m
+  const wGround=p=>[-drawnH(p[0],p[1]),b.mat||1];b.wDefault=wGround;   // (2.33.0) b.mat: the material of what is added (FS_BLD)
   R3.parked=[];R3.houses=[];   // (2.11) every piece carries the ground's z under its vertices, for its shadow; the parked cars and the houses are listed for 86_life.js
   R3.veg=vegList();let nT=0;for(const v of R3.veg)if(v.kind==='pine'||v.kind==='broad')nT++;   // (2.9.2) the vegetation, drawn instanced (drawForest)
   // control tower (the tower camera sits in its cab)
-  {const c=gCone(0,2.2,-11,1.8,10);b.add(c.P,c.N,[0.75,0.74,0.70],c.I,{R:UPX,T:[-70,55,hAt(-70,55)]});
+  {const c=gCone(0,2.2,11,1.8,10);b.add(c.P,c.N,[0.75,0.74,0.70],c.I,{R:UPX,T:[-70,55,hAt(-70,55)]});
     const cab=gBox([0,0,-12.5],[3.2,3.2,1.6]);b.add(cab.P,cab.N,[0.22,0.30,0.38],cab.I,{T:[-70,55,hAt(-70,55)]});
     const rf=gBox([0,0,-14.3],[3.6,3.6,0.25]);b.add(rf.P,rf.N,[0.85,0.85,0.82],rf.I,{T:[-70,55,hAt(-70,55)]});}
   // hangars with doors, fuel station, fence posts round the apron
-  for(let i=0;i<4;i++){const n=-130,e=150+i*44,z=hAt(n,e);const hb=gBox([0,0,-5.5],[20,16,5.5]);b.add(hb.P,hb.N,[0.60,0.60,0.62],hb.I,{T:[n,e,z]});
-    const rf=gRoof(20.5,16.5,-11,-15);b.add(rf.P,rf.N,[0.48,0.32,0.26],rf.I,{T:[n,e,z]});
-    const dr=gBox([20.05,0,-4.5],[0.1,12,4.5]);b.add(dr.P,dr.N,[0.35,0.36,0.40],dr.I,{T:[n,e,z]});}
+  for(let i=0;i<4;i++){const n=-130,e=150+i*44;gBuilding(b,[n,e,hAt(n,e)-0.05],null,hangarSpec());}   // (2.52.0) hangars: panelled walls on a base, a low sheet roof over them, the gate to the apron, a band of windows
   {const z=hAt(-70,-80);const fb=gBox([0,0,-1.6],[3,2,1.6]);b.add(fb.P,fb.N,[0.85,0.30,0.15],fb.I,{T:[-70,-80,z]});const fr=gBox([0,0,-4.5],[7,5,0.2]);b.add(fr.P,fr.N,[0.85,0.85,0.82],fr.I,{T:[-70,-80,z]});
     for(const [dn,de] of [[6,4],[6,-4],[-6,4],[-6,-4]])tube(b,[-70+dn,-80+de,z],[-70+dn,-80+de,z-4.4],0.12,0.12,[0.6,0.6,0.6],5);}
   for(let e=-62;e<=62;e+=8)for(const n of [-42,42]){tube(b,[n,e,hAt(n,e)],[n,e,hAt(n,e)-1.5],0.05,0.05,[0.55,0.55,0.55],4);}
@@ -553,7 +628,7 @@ function buildScenery(gl){
   R3.socks=[[35,-45,7],[2366,700,6],[212,-872,6],[1563,-976,6],[-2258,-1458,5]];   // the field, the summit, the clearing, the hill, the high-rise (2.9)
   for(const [n,e,hp] of R3.socks)tube(b,[n,e,hAt(n,e)],[n,e,hAt(n,e)-hp],0.06,0.05,[0.8,0.8,0.8],6);
   {const [n,e]=HAPI.pos,z=hAt(n,e);const hb=gBox([n,e,z-0.25],[0.45,0.3,0.25]);b.add(hb.P,hb.N,[0.18,0.18,0.2],hb.I);const lg=gBox([n,e,z-0.04],[0.5,0.35,0.04]);b.add(lg.P,lg.N,[0.5,0.5,0.5],lg.I);}   // (2.15) the HAPI's housing west of the pad
-  for(const [n,e] of [[25,25],[25,-25],[-25,25],[-25,-25]]){const c=gCone(0,0.35,-1.0,0.0,8);b.add(c.P,c.N,[0.95,0.45,0.1],c.I,{R:UPX,T:[n,e,hAt(n,e)]});}
+  for(const [n,e] of [[25,25],[25,-25],[-25,25],[-25,-25]]){const c=gCone(0,0.35,1.0,0.0,8);b.add(c.P,c.N,[0.95,0.45,0.1],c.I,{R:UPX,T:[n,e,hAt(n,e)]});}
   // power line along the north-south road: the hazard low flying is about
   for(let n=-1400;n<=1400;n+=70){const e=-322,z=hAt(n,e);tube(b,[n,e,z],[n,e,z-11],0.18,0.14,[0.45,0.40,0.35],5);const cb=gBox([0,0,-10.6],[0.12,1.6,0.08]);b.add(cb.P,cb.N,[0.45,0.40,0.35],cb.I,{T:[n,e,z]});}
   // every wire the rotor can hit (10_atmo.js WIRES: this line, the one across the river valley), as the physics sees it
@@ -562,19 +637,19 @@ function buildScenery(gl){
   // village east of the road
   R3.chimneys=[];
   for(let i=0;i<16;i++){const n=300+rng()*140,e=480+rng()*220;if(Math.abs(n-280)<14)continue;const z=hAt(n,e),w=5+rng()*3,l=6+rng()*4,hh=3+rng()*1.5;const R=rotZ(rng()<0.5?0:Math.PI/2);
-    if(R3.chimneys.length<3){const ch=gBox([0,0,-hh-w*0.7-0.2],[0.35,0.35,0.8]);b.add(ch.P,ch.N,[0.55,0.32,0.25],ch.I,{T:[n,e,z]});R3.chimneys.push([n,e,z-hh-w*0.7-1.1]);}   // (2.9) three that smoke
-    b.mat=4;const hb=gBox([0,0,-hh/2],[l,w,hh/2]);b.add(hb.P,hb.N,[0.80+0.1*rng(),0.76,0.68],hb.I,{R,T:[n,e,z]});b.mat=1;const rf=gRoof(l+0.4,w+0.4,-hh,-hh-w*0.7);b.add(rf.P,rf.N,[0.55+0.2*rng(),0.25,0.20],rf.I,{R,T:[n,e,z]});
-    house(b,n,e,R,l,w,i%3===0,i%2===0);}   // (2.11) a garden with a fence behind, every third a car beside it
-  {const z=hAt(400,600);const ch=gBox([0,0,-4],[8,5,4]);b.add(ch.P,ch.N,[0.82,0.80,0.74],ch.I,{T:[400,600,z]});const rf=gRoof(8.4,5.4,-8,-12);b.add(rf.P,rf.N,[0.4,0.4,0.42],rf.I,{T:[400,600,z]});
-    const tw=gBox([9.5,0,-9],[2,2,9]);b.add(tw.P,tw.N,[0.82,0.80,0.74],tw.I,{T:[400,600,z]});const sp=gCone(0,2.4,-9,0.0,4);b.add(sp.P,sp.N,[0.35,0.35,0.38],sp.I,{R:UPX,T:[409.5,600,z-18]});
+    rng();rng();   // (the two draws the old box's colours took)
+    {const o=houseSpec(makeRng(800+i)),B=gBuilding(b,[n,e,-drawnHigh(n,e,Math.max(o.l,o.w))-0.15],R,o);if(R3.chimneys.length<3&&B.chimney)R3.chimneys.push(B.chimney);   // (2.9) three that smoke; (2.51.0) houses built as houses
+     house(b,n,e,R,o.l,o.w,i%3===0,i%2===0);}}   // (2.11) a garden with a fence behind, every third a car beside it
+  {const z=hAt(400,600);gChurch(b,400,600,z-0.05,8,5,7.5,9.5,2,18,9);   // (2.52.0) nave with tall windows and a door, the tower plastered, belfry openings, the spire square on it
     // (2.11) the churchyard: a wall of 1.2 m round it with a gap at the gate, rows of gravestones
     for(const [cn,ce,sn,se] of [[0,-16,22,0.15],[0,16,22,0.15],[22,0,0.15,16],[-22,-7,0.15,9],[-22,9,0.15,7]]){const wl=gBox([cn,ce,-0.6],[sn,se,0.6]);b.add(wl.P,wl.N,[0.70,0.66,0.60],wl.I,{T:[400,600,hAt(400+cn,600+ce)]});}
     for(let i=0;i<5;i++)for(let j=0;j<7;j++){if(j===3)continue;const gn=400-19+i*3.2,ge=600-12+j*4,gs=gBox([0,0,-0.4],[0.1,0.35,0.4]);b.add(gs.P,gs.N,[0.58,0.57,0.55],gs.I,{T:[gn,ge,hAt(gn,ge)]});}}
   buildHamlet(b,hAt);   // (2.11) the second settlement, on the north-south road
   b.fresh();
   // hospital with the rooftop pad (the plateau the physics sees is in BUILDINGS)
-  for(const bd of BUILDINGS){const z=-groundH(bd.n,bd.e);b.mat=2;const bx=gBox([0,0,-bd.h/2],[bd.w,bd.l,bd.h/2]);b.add(bx.P,bx.N,[0.80,0.78,0.74],bx.I,{T:[bd.n,bd.e,z]});
-    const wing=gBox([bd.w+12,0,-5],[12,bd.l,5]);b.add(wing.P,wing.N,[0.80,0.78,0.74],wing.I,{T:[bd.n,bd.e,z]});b.mat=1;
+  for(const bd of BUILDINGS){const z=-groundH(bd.n,bd.e);b.mat=10;const bx=gBox([0,0,-bd.h/2],[bd.w,bd.l,bd.h/2]);b.add(bx.P,bx.N,[0.90,0.90,0.87],bx.I,{T:[bd.n,bd.e,z]});   // (2.56.0) white panels and bands of glass, floor by floor
+    const wing=gBox([bd.w+12,0,-5],[12,bd.l,5]);b.add(wing.P,wing.N,[0.90,0.90,0.87],wing.I,{T:[bd.n,bd.e,z]});b.mat=1;
+    for(const [cc,hh,col] of [[[bd.w+12,bd.l+3.0,-3.9],[6,3.0,0.14],[0.86,0.86,0.84]],[[bd.w+7,bd.l+5.6,-1.9],[0.14,0.14,1.9],[0.60,0.61,0.63]],[[bd.w+17,bd.l+5.6,-1.9],[0.14,0.14,1.9],[0.60,0.61,0.63]],[[bd.w+12,bd.l+0.06,-4.6],[5,0.05,0.38],[0.80,0.14,0.12]],[[bd.w+12,bd.l+0.05,-1.3],[2.2,0.04,1.3],[0.14,0.16,0.19]]]){const g=gBox(cc,hh);b.add(g.P,g.N,col,g.I,{T:[bd.n,bd.e,z]});}   // the emergency entrance to the car park's side: a canopy on two posts, the red band over the doors
     if(bd.pad){const pd=gDisc(0,11,32);b.add(pd.P,pd.N,[0.22,0.22,0.24],pd.I,{T:[bd.n,bd.e,z-bd.h-0.12]});const rg=gDisc(9.5,10.5,32);b.add(rg.P,rg.N,[0.95,0.95,0.92],rg.I,{T:[bd.n,bd.e,z-bd.h-0.20]});
       const hb=gBox([0,0,-bd.h-0.20],[2.2,0.35,0.02]);b.add(hb.P,hb.N,[0.95,0.95,0.92],hb.I,{T:[bd.n,bd.e,z]});for(const y of [-1.8,1.8]){const bb=gBox([0,y,-bd.h-0.20],[0.35,2.0,0.02]);b.add(bb.P,bb.N,[0.95,0.95,0.92],bb.I,{T:[bd.n,bd.e,z]});}
       for(let i=0;i<8;i++){const a=i/8*2*Math.PI;const l=gBox([13*Math.cos(a),13*Math.sin(a),-bd.h-0.6],[0.1,0.1,0.6]);b.add(l.P,l.N,[1.0,0.85,0.2],l.I,{T:[bd.n,bd.e,z]});}
@@ -660,10 +735,10 @@ function buildWorld29(b,hAt){
      if(bd.kind==='mast'){const Y=[0.95,0.74,0.10];const m=gBox([0,0,-bd.h/2],[0.9,0.9,bd.h/2]);b.add(m.P,m.N,Y,m.I,{T});
        const jb=gBox([0,19,-bd.h-0.6],[0.6,19,0.6]);b.add(jb.P,jb.N,Y,jb.I,{T});const cj=gBox([0,-6,-bd.h-0.6],[0.6,6,0.6]);b.add(cj.P,cj.N,Y,cj.I,{T});
        const cw=gBox([0,-10,-bd.h-0.2],[1.4,2,1.6]);b.add(cw.P,cw.N,[0.55,0.55,0.55],cw.I,{T});const cab=gBox([1.3,0.8,-bd.h+1.2],[0.9,0.9,1.0]);b.add(cab.P,cab.N,[0.85,0.85,0.82],cab.I,{T});
-       const tp=gCone(0,1.2,-5,0.1,4);b.add(tp.P,tp.N,Y,tp.I,{R:UPX,T:[bd.n,bd.e,z-bd.h-1.2]});
+       const tp=gCone(0,1.2,5,0.1,4);b.add(tp.P,tp.N,Y,tp.I,{R:UPX,T:[bd.n,bd.e,z-bd.h-1.2]});
        tube(b,[bd.n,bd.e+30,z-bd.h],[bd.n,bd.e+30,z-24],0.04,0.04,[0.15,0.15,0.15],3);const hk=gBox([0,30,-23.6],[0.4,0.4,0.4]);b.add(hk.P,hk.N,[0.85,0.2,0.1],hk.I,{T});continue;}
      const tower=bd.kind==='tower',wall=tower?[0.60+0.12*c,0.63+0.1*c,0.66+0.08*c]:walls[Math.min(7,Math.floor(c*8))];
-     b.mat=tower?3:2;const bx=gBox([0,0,-bd.h/2],[bd.w,bd.l,bd.h/2]);b.add(bx.P,bx.N,wall,bx.I,{T});b.mat=1;   // (2.33.0) the windows in the shader (FS_BLD), no longer a box per floor
+     b.mat=tower?3:9;const bx=gBox([0,0,-bd.h/2],[bd.w,bd.l,bd.h/2]);b.add(bx.P,bx.N,wall,bx.I,{T});b.mat=1;if(!tower)for(const q of blockParts(bd,c)){const g=gBox(q[0],q[1]);b.add(g.P,g.N,q[2],g.I,{T});}   // (2.33.0) the windows in the shader (FS_BLD), no longer a box per floor
      const rc=[wall[0]*0.78,wall[1]*0.78,wall[2]*0.78];   // the roof, flat at h as the physics sees it, and a low parapet round its edge (none round a pad)
      const rf=gBox([0,0,-bd.h-0.02],[bd.w,bd.l,0.03]);b.add(rf.P,rf.N,[0.46,0.46,0.47],rf.I,{T});
      if(!bd.pad)for(const [cn,ce,sn,se] of [[bd.w,0,0.15,bd.l],[-bd.w,0,0.15,bd.l],[0,bd.l,bd.w,0.15],[0,-bd.l,bd.w,0.15]]){const pw=gBox([cn,ce,-bd.h-0.45],[sn,se,0.45]);b.add(pw.P,pw.N,rc,pw.I,{T});}
@@ -671,7 +746,7 @@ function buildWorld29(b,hAt){
      else if(bd.w>6&&bd.l>6){const mc=gBox([bd.w*0.3*(c-0.5),bd.l*0.2,-bd.h-1.1],[Math.min(3,bd.w*0.3),Math.min(2.5,bd.l*0.25),1.1]);b.add(mc.P,mc.N,[0.55,0.56,0.57],mc.I,{T});}}
    /* (2.33.0) the town's trees, in its mesh (no draw call of their own; the triangles the floors' bands were): eight in every park
       (a block without a building), a row along both sides of two streets */
-   {const T=TERRAIN.town,tr=makeRng(89),tree=(n,e,sc)=>{const k=0.85+0.3*tr(),hu=tr(),col=[0.20*k*(1+0.3*hu),0.39*k,0.13*k*(1-0.25*hu)],t=gCone(0,0.2*sc,-2.6*sc,0.13*sc,3,false);b.add(t.P,t.N,[0.30,0.22,0.14],t.I,{R:UPX,T:[n,e,z]});
+   {const T=TERRAIN.town,tr=makeRng(89),tree=(n,e,sc)=>{const k=0.85+0.3*tr(),hu=tr(),col=[0.20*k*(1+0.3*hu),0.39*k,0.13*k*(1-0.25*hu)],t=gCone(0,0.2*sc,2.6*sc,0.13*sc,3,false);b.add(t.P,t.N,[0.30,0.22,0.14],t.I,{R:UPX,T:[n,e,z]});
        const cr=gCrown([2.7*sc,2.6*sc,2.5*sc*(0.9+0.4*tr())],6,3,0.14,tr,col);b.add(cr.P,cr.N,cr.C,cr.I,{T:[n,e,z-4.6*sc]});};
     for(let n=T.n0+5;n<T.n1-40;n+=64)for(let e=T.e0+5;e<T.e1-40;e+=64){const bn=n+27,be=e+27;if(TOWN_B.some(q=>Math.abs(q.n-bn)<30&&Math.abs(q.e-be)<30))continue;for(let i=0;i<8;i++)tree(bn+(tr()-0.5)*42,be+(tr()-0.5)*42,0.9+0.7*tr());}
     for(let m=10;m<T.n1-T.n0;m+=21){if(m%64<10||m%64>54)continue;for(const d of [-6.6,6.6]){tree(T.n0+64*2+d,T.e0+m,0.62+0.12*tr());tree(T.n0+m,T.e0+64*8+d,0.62+0.12*tr());}}}}
@@ -679,7 +754,7 @@ function buildWorld29(b,hAt){
   // the line across the river valley: lattice pylons (square frustums), cross-arms, orange marker balls mid-span on the middle wire
   {const V=[[1180,-260],[1160,-20],[1140,220],[1120,460],[1100,700]];
    for(const [n,e] of V){const z=hAt(n,e),c=gCone(0,1.7,24,0.45,4,false);b.add(c.P,c.N,[0.62,0.63,0.64],c.I,{R:mmul(rotZ(Math.PI/4),UPX),T:[n,e,z]});const ca=gBox([0,0,-23.7],[2.9,0.25,0.25]);b.add(ca.P,ca.N,[0.62,0.63,0.64],ca.I,{T:[n,e,z]});}
-   for(let i=0;i<V.length-1;i++){const m=[(V[i][0]+V[i+1][0])/2,(V[i][1]+V[i+1][1])/2],z=-((groundH(V[i][0],V[i][1])+groundH(V[i+1][0],V[i+1][1]))/2+24-4.5);
+   for(let i=0;i<V.length-1;i++){const m=[(V[i][0]+V[i+1][0])/2,(V[i][1]+V[i+1][1])/2],z=-((drawnH(V[i][0],V[i][1])+drawnH(V[i+1][0],V[i+1][1]))/2+24-4.5);
      for(const off of [-40,0,40]){const k=off/((Math.hypot(V[i+1][0]-V[i][0],V[i+1][1]-V[i][1]))/2),zz=z-4.5*(Math.abs(k));const ball=gEll([0.45,0.45,0.45],8,6);b.add(ball.P,ball.N,i%2?[0.95,0.95,0.95]:[0.95,0.42,0.08],ball.I,{T:[m[0]+(V[i+1][0]-V[i][0])*off/((Math.hypot(V[i+1][0]-V[i][0],V[i+1][1]-V[i][1]))),m[1]+(V[i+1][1]-V[i][1])*off/((Math.hypot(V[i+1][0]-V[i][0],V[i+1][1]-V[i][1]))),zz+0.45]});}}}
   b.fresh();
   // the factory by the town: a hall and its stack (it smokes: 86_life.js)
@@ -687,7 +762,7 @@ function buildWorld29(b,hAt){
    const hall=gBox([-30,0,-6],[22,14,6]);b.add(hall.P,hall.N,[0.66,0.64,0.60],hall.I,{T:[n,e,z]});const sr=gRoof(22.4,14.4,-12,-15);b.add(sr.P,sr.N,[0.42,0.44,0.46],sr.I,{T:[n-30,e,z]});}
   b.fresh();
   // the slope site on the hill: four orange cones round a 14 m square
-  for(const [dn,de] of [[7,7],[7,-7],[-7,7],[-7,-7]]){const n=1550+dn,e=-988+de,c=gCone(0,0.35,-1.0,0.0,8);b.add(c.P,c.N,[0.95,0.45,0.1],c.I,{R:UPX,T:[n,e,hAt(n,e)]});}
+  for(const [dn,de] of [[7,7],[7,-7],[-7,7],[-7,-7]]){const n=1550+dn,e=-988+de,c=gCone(0,0.35,1.0,0.0,8);b.add(c.P,c.N,[0.95,0.45,0.1],c.I,{R:UPX,T:[n,e,hAt(n,e)]});}
 }
 function buildRivers(gl){const b=new MB();
   for(const rv of RIVERS){const P=rv.P,L=rv.L,w=rv.w;let i0=0,i1=P.length-1;
@@ -767,21 +842,86 @@ function gReeds(s,rng,lite){   // a clump of reed blades, both faces, green at t
    640 to 790 N (east of it, and west beyond the power line), a chapel at its north end, a barn at the south. */
 const HAMLET={n0:635,n1:810,e:-300};
 function nearHamlet(n,e,r){return n>HAMLET.n0-r&&n<HAMLET.n1+r&&Math.abs(e-HAMLET.e)<75+r;}
-function house(b,n,e,R,l,w,car,shed){const z=-groundH(n,e),T=[n,e,z],fl=10,fw=w+1.5,bk=-l-fl;   // the garden behind the house (its -x side)
+/* (2.51.0) HOUSES, BUILT AS HOUSES. They were a box with a
+   wedge on it: 11 to 16 m long, 9 to 13 m wide and one storey of 3 to 4.3 m high, so wider than tall; the
+   roof flush with the walls, its ends closed in the roof's colour; windows a pattern the shader painted in a
+   row round the ground floor; no door, no base, one flat colour a surface. gBuilding makes one of its parts:
+   - a stone base, 0.4 m above the floor line and 2.5 m down: on a slope it shows on the low side, as a
+     house's does, and nothing hangs in the air (the floor line is the highest ground under the footprint);
+   - walls of one or two storeys (2.75 m each), 9 to 13 m by 7.5 to 9 m: plaster, or boards for barns;
+   - gables in the wall's material or boarded, under a roof that is a slab of its own: 38 to 46 degrees,
+     0.5 m over the eaves and 0.35 m over the gables, dark underneath, a ridge; tiles in courses (FS_BLD);
+   - windows where a house has them: in bays along the sides, on every storey, one in the gable; each a white
+     frame, dark glass that catches the sun and is lit at night, a sill, on many houses shutters; a front
+     door with its frame, two steps and a canopy; a chimney through the roof.
+   Barns: boards on a stone base, a wide door, a low roof far over the walls. Some 250 to 400 triangles a house
+   (flat pieces for frames and shutters: their few centimetres are not seen from the air). */
+const HOUSE_WALLS=[[0.93,0.91,0.86],[0.90,0.86,0.76],[0.86,0.80,0.66],[0.92,0.88,0.80],[0.82,0.82,0.80],[0.90,0.84,0.72],[0.88,0.78,0.68]],HOUSE_ROOFS=[[0.60,0.27,0.20],[0.52,0.24,0.19],[0.45,0.22,0.19],[0.56,0.31,0.22],[0.34,0.30,0.29]],HOUSE_SHUT=[[0.20,0.36,0.24],[0.42,0.26,0.16],[0.30,0.36,0.46],[0.50,0.16,0.14]];
+function houseSpec(r){const st=r()<0.65?2:1,l=4.6+r()*1.8,w=3.7+r()*0.9;   // r: the house's own random stream
+  return {l,w,storeys:st,hh:st*2.75+0.25,tp:0.80+r()*0.24,ov:0.5,vg:0.35,wall:HOUSE_WALLS[Math.floor(r()*HOUSE_WALLS.length)],roof:HOUSE_ROOFS[Math.floor(r()*HOUSE_ROOFS.length)],
+    shut:r()<0.55?HOUSE_SHUT[Math.floor(r()*HOUSE_SHUT.length)]:null,gable:r()<0.25?[0.44,0.33,0.23]:null,door:[[0.36,0.24,0.15],[0.20,0.33,0.24],[0.42,0.14,0.12]][Math.floor(r()*3)],chim:true,front:1};}
+function barnSpec(l,w,hh){return {l,w,storeys:0,hh,tp:0.60,ov:0.8,vg:0.6,wall:[0.47,0.37,0.27],mat:6,roof:[0.36,0.31,0.29],gable:[0.44,0.34,0.24],barn:true,front:1};}
+function gBuilding(b,T,R,o){const G=new Map(),bk=(mat,col)=>{const k=mat+'|'+col.join();let g=G.get(k);if(!g){g={P:[],N:[],I:[],col,mat};G.set(k,g);}return g;};
+  const poly=(g,pts,n)=>{const k=g.P.length/3,cr=vcross(vsub(pts[1],pts[0]),vsub(pts[2],pts[0])),q=vdot(cr,n)>0?pts:[pts[0]].concat(pts.slice(1).reverse());   // wound so that its face is the side n points to
+    for(const p of q){g.P.push(p[0],p[1],p[2]);g.N.push(n[0],n[1],n[2]);}for(let i=1;i<q.length-1;i++)g.I.push(k,k+i,k+i+1);};
+  const box=(g,c,s)=>{const x=gBox(c,s),k=g.P.length/3;for(const v of x.P)g.P.push(v);for(const v of x.N)g.N.push(v);for(const i of x.I)g.I.push(i+k);};
+  const {l,w,hh,tp,ov,vg}=o,z0=-0.4,zE=z0-hh,zR=zE-w*tp,wm=o.mat||7,stone=[0.52,0.51,0.49],frame=[0.93,0.93,0.91],glass=[0.08,0.10,0.13],under=[0.30,0.24,0.19],F=o.front||1;
+  box(bk(7,stone),[0,0,(2.5+z0)/2],[l+0.05,w+0.05,(2.5-z0)/2]);box(bk(wm,o.wall),[0,0,(z0+zE)/2],[l,w,hh/2]);
+  for(const s of [-1,1])poly(bk(o.gable?6:wm,o.gable||o.wall),[[s*l,-w,zE],[s*l,w,zE],[s*l,0,zR]],[s,0,0]);
+  const cp=1/Math.hypot(1,tp),sp=tp*cp,L=l+vg,t=0.16;
+  for(const s of [-1,1]){const n=[0,s*sp,-cp],e0=[-L,s*(w+ov),zE+ov*tp],e1=[L,s*(w+ov),zE+ov*tp],r1=[L,0,zR],r0=[-L,0,zR],dn=v=>[v[0]-n[0]*t,v[1]-n[1]*t,v[2]-n[2]*t];
+    poly(bk(o.roofMat||5,o.roof),[e0,e1,r1,r0],n);poly(bk(1,under),[dn(e0),dn(e1),dn(r1),dn(r0)],[0,-s*sp,cp]);poly(bk(1,under),[e0,e1,dn(e1),dn(e0)],[0,s*cp,sp]);
+    for(const sx of [-1,1]){const a=sx<0?e0:e1,r=sx<0?r0:r1;poly(bk(1,under),[a,r,dn(r),dn(a)],[sx,0,0]);}}
+  box(bk(1,o.roof.map(v=>v*0.8)),[0,0,zR-0.04],[L,0.14,0.07]);
+  // a flat piece on a wall: side 'y' (the long walls, at y = s w) or 'x' (the gables, at x = s l), c along the wall, zc its middle
+  const wq=(g,side,s,c,zc,a,h2,off)=>side==='y'?poly(g,[[c-a,s*(w+off),zc+h2],[c+a,s*(w+off),zc+h2],[c+a,s*(w+off),zc-h2],[c-a,s*(w+off),zc-h2]],[0,s,0]):poly(g,[[s*(l+off),c-a,zc+h2],[s*(l+off),c+a,zc+h2],[s*(l+off),c+a,zc-h2],[s*(l+off),c-a,zc-h2]],[s,0,0]);
+  const win=(side,s,c,zc,ww,wh)=>{wq(bk(1,frame),side,s,c,zc,ww/2+0.09,wh/2+0.09,0.02);wq(bk(8,glass),side,s,c,zc,ww/2,wh/2,0.035);wq(bk(1,[0.74,0.73,0.70]),side,s,c,zc+wh/2+0.12,ww/2+0.14,0.04,0.06);
+    if(o.shut&&ww>0.8)for(const d of [-1,1])wq(bk(1,o.shut),side,s,c+d*(ww/2+0.33),zc,0.23,wh/2+0.05,0.03);};
+  let nw=0;
+  if(o.barn){wq(bk(1,[0.24,0.18,0.13]),'y',F,0,z0-Math.min(1.6,hh*0.42),1.7,Math.min(1.6,hh*0.42),0.03);for(const s of [-1,1])for(const c of [-0.6*l,0.6*l]){if(s===F&&Math.abs(c)<2.4)continue;win('y',s,c,zE+0.75,0.7,0.5);nw++;}}
+  else if(!o.plain){const nb=Math.max(2,Math.round(2*l/2.6)),door=Math.floor(nb/2),xd=-l+(door+0.5)*2*l/nb;
+    for(let k=0;k<o.storeys;k++){const zc=z0-(k*2.75+1.55);
+      for(const s of [-1,1])for(let i=0;i<nb;i++){if(k===0&&s===F&&i===door)continue;win('y',s,-l+(i+0.5)*2*l/nb,zc,1.0,1.3);nw++;}
+      for(const s of [-1,1])for(const c of w>=3.9?[-0.45*w,0.45*w]:[0]){win('x',s,c,zc,0.95,1.3);nw++;}}
+    if(w*tp>2.5)for(const s of [-1,1]){win('x',s,0,zE-0.95,0.7,0.85);nw++;}
+    wq(bk(1,frame),'y',F,xd,z0-1.08,0.62,1.14,0.02);wq(bk(1,o.door),'y',F,xd,z0-1.05,0.50,1.05,0.035);
+    box(bk(7,stone),[xd,F*(w+0.32),-0.2],[0.75,0.32,0.2]);box(bk(7,stone),[xd,F*(w+0.82),-0.1],[0.75,0.2,0.1]);box(bk(1,o.roof.map(v=>v*0.85)),[xd,F*(w+0.40),z0-2.32],[0.85,0.42,0.04]);}
+  if(o.gate)wq(bk(1,o.gate.col),o.gate.side,o.gate.s,o.gate.c||0,z0-o.gate.h/2,o.gate.half,o.gate.h/2,0.04);if(o.wins)for(const v of o.wins){win(v[0],v[1],v[2],v[3],v[4],v[5]);nw++;}   // (2.52.0) a gate, and windows given one by one: hangars, churches
+  let top=null;if(o.chim){const cx=l*0.4,cy=-F*w*0.3,zr=zR+0.3*w*tp+0.2,zt=zR-0.85;box(bk(7,[0.56,0.33,0.26]),[cx,cy,(zr+zt)/2],[0.24,0.24,(zr-zt)/2]);box(bk(1,[0.25,0.24,0.24]),[cx,cy,zt-0.04],[0.30,0.30,0.04]);const q=R?mrot(R,[cx,cy,0]):[cx,cy,0];top=[T[0]+q[0],T[1]+q[1],T[2]+zt-0.1];}
+  let tris=0;for(const g of G.values()){b.mat=g.mat;b.add(g.P,g.N,g.col,g.I,{R,T});tris+=g.I.length/3;}b.mat=1;return {chimney:top,windows:nw,tris,ridge:-zR,eave:-zE};}
+/* (2.52.0) The airfield's hangars and the two churches with the same builder: they were boxes with a wedge. */
+function hangarSpec(){const wins=[];for(const s of [-1,1])for(const c of [-14,-7,0,7,14])wins.push(['y',s,c,-7.7,3.0,0.9]);   // a band of windows under the eaves
+  return {l:20,w:16,storeys:0,hh:8.5,tp:0.28,ov:0.4,vg:0.3,wall:[0.76,0.77,0.78],mat:7,roof:[0.47,0.50,0.53],roofMat:1,plain:true,gate:{side:'x',s:1,half:12,h:7.5,col:[0.33,0.35,0.40]},wins};}
+function gChurch(b,n,e,z,l,w,hh,tx,tw,th,sh){const wall=[0.90,0.89,0.84],wins=[];for(const s of [-1,1])for(let i=0;i<3;i++)wins.push(['y',s,(i-1)*l*0.62,-(0.4+hh*0.52),0.8,hh*0.5]);   // tall windows along the nave
+  gBuilding(b,[n,e,z],null,{l,w,storeys:0,hh,tp:1.05,ov:0.35,vg:0.25,wall,roof:[0.36,0.33,0.32],plain:true,wins,gate:{side:'x',s:tx>0?-1:1,half:0.85,h:2.5,col:[0.34,0.23,0.15]}});
+  b.mat=7;const t=gBox([tx,0,-th/2+1],[tw,tw,th/2+1]);b.add(t.P,t.N,wall,t.I,{T:[n,e,z]});b.mat=1;
+  for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const q=gBox([tx+dx*(tw+0.03),dy*(tw+0.03),-th+2.2],[dx?0.03:0.5,dy?0.03:0.5,1.0]);b.add(q.P,q.N,[0.13,0.13,0.15],q.I,{T:[n,e,z]});}   // the belfry's openings
+  const sp=gCone(0,tw*1.5,sh,0.0,4);b.add(sp.P,sp.N,[0.33,0.34,0.37],sp.I,{R:mmul(rotZ(Math.PI/4),UPX),T:[n+tx,e,z-th]});}
+/* (2.56.0) FLAT-ROOFED BLOCKS. The town's blocks and the hospital were boxes with one row of dark rectangles a floor painted round them, the same
+   from the ground to the roof. Their size is the physics' (roofs can be landed on), so they stay boxes; what changes is the wall and what
+   stands on it: floors of 3 m over a ground floor of 3.8 m with shop windows between piers, a window a bay with frame, sill and a blind
+   part-way down (the shader, materials 9 and 10), balconies in stacks on the long sides of the housing blocks and an entrance with a canopy
+   (built, placed on the shader's bays). blockParts gives those pieces in the block's own frame: [centre, half-sizes, colour]. */
+function blockParts(bd,c){const P=[],fl=Math.floor((bd.h-FAC.g0-0.3)/FAC.fh),long=bd.w>=bd.l,half=long?bd.w:bd.l,o0=long?bd.n:bd.e,face=long?bd.l:bd.w,at=(a,s,off,z)=>long?[a-o0,s*(face+off),z]:[s*(face+off),a-o0,z],hs=(a,d,z)=>long?[a,d,z]:[d,a,z];
+  const k0=Math.ceil((o0-half+0.4)/FAC.bw),k1=Math.floor((o0+half-0.4)/FAC.bw)-1,rail=[0.80,0.80,0.78].map(v=>v*(0.8+0.3*c)),slab=[0.70,0.70,0.69];   // the bays that lie whole on the long walls: the shader's, lines every FAC.bw metres of the world
+  if(fl>=2&&c<0.55&&!bd.pad)for(const s of [-1,1])for(let k=k0;k<=k1;k++){if(((k*7+(s>0?3:1))%5+5)%5>1)continue;const a=(k+0.5)*FAC.bw;   // two bays in five carry a stack of balconies
+      for(let f=0;f<fl;f++){const z=-(FAC.g0+f*FAC.fh);P.push([at(a,s,0.60,z-0.06),hs(1.30,0.60,0.06),slab],[at(a,s,1.17,z-0.56),hs(1.30,0.03,0.50),rail]);}}
+  const km=Math.round(((k0+k1)/2)),a=(km+0.5)*FAC.bw;P.push([at(a,1,0.04,-1.25),hs(0.95,0.04,1.25),[0.16,0.17,0.19]],[at(a,1,0.95,-2.80),hs(1.70,0.95,0.08),[0.42,0.43,0.45]]);   // the entrance: a door and a canopy over it, in the middle bay of one long side
+  return P;}
+function drawnHigh(n,e,r){return Math.max(drawnH(n,e),drawnH(n+r,e),drawnH(n-r,e),drawnH(n,e+r),drawnH(n,e-r));}   // the highest drawn ground under a footprint: a house's floor line, its base goes down from there
+function house(b,n,e,R,l,w,car,shed){const z=-drawnLow(n,e,Math.max(l,w)),T=[n,e,z],fl=10,fw=w+1.5,bk=-l-fl;   // the garden behind the house (its -x side)
   const rail=[0.55,0.45,0.32];for(const [cx,cy,sx,sy] of [[bk,0,0.04,fw],[(bk-l)/2,fw,(fl)/2,0.04],[(bk-l)/2,-fw,(fl)/2,0.04]])for(const zz of [-0.45,-0.9]){const r=gBox([cx,cy,zz],[sx,sy,0.03]);b.add(r.P,r.N,rail,r.I,{R,T});}
   for(const [cx,cy] of [[bk,fw],[bk,-fw],[-l,fw],[-l,-fw],[bk,0],[(bk-l)/2,fw],[(bk-l)/2,-fw]]){const p=gBox([cx,cy,-0.5],[0.06,0.06,0.5]);b.add(p.P,p.N,rail,p.I,{R,T});}
   if(shed){const sb=gBox([bk+2.2,fw-2.2,-1.1],[1.6,1.4,1.1]);b.add(sb.P,sb.N,[0.45,0.38,0.30],sb.I,{R,T});const sr=gRoof(1.8,1.6,-2.2,-3.0);b.add(sr.P,sr.N,[0.35,0.33,0.32],sr.I,{R,T:[n+mrot(R,[bk+2.2,fw-2.2,0])[0],e+mrot(R,[bk+2.2,fw-2.2,0])[1],z]});}
-  R3.houses.push([n,e]);if(car){const q=mrot(R,[0,w+2.6,0]),psi=Math.atan2(R[3],R[0]);R3.parked.push([n+q[0],e+q[1],psi,groundH(n+q[0],e+q[1])]);}}
+  R3.houses.push([n,e]);if(car){const q=mrot(R,[0,w+2.6,0]),psi=Math.atan2(R[3],R[0]);R3.parked.push([n+q[0],e+q[1],psi,drawnH(n+q[0],e+q[1])]);}}
 function buildHamlet(b,hAt){const rng=makeRng(37),H=HAMLET;b.fresh();
-  const put=(n,e,facing,i)=>{const w=4.5+rng()*2,l=5.5+rng()*2.5,hh=3.0+rng()*1.3,R=rotZ(facing),z=hAt(n,e),T=[n,e,z];
-    b.mat=4;const hb=gBox([0,0,-hh/2],[l,w,hh/2]);b.add(hb.P,hb.N,[0.78+0.14*rng(),0.74+0.06*rng(),0.66],hb.I,{R,T});b.mat=1;const rf=gRoof(l+0.4,w+0.4,-hh,-hh-w*0.65);b.add(rf.P,rf.N,[0.45+0.3*rng(),0.26,0.21],rf.I,{R,T});
-    if(i%4===1){const ch=gBox([0,0,-hh-w*0.65-0.2],[0.3,0.3,0.7]);b.add(ch.P,ch.N,[0.55,0.32,0.25],ch.I,{T});}
-    house(b,n,e,R,l,w,i%3===1,i%2===1);};
+  const put=(n,e,facing,i)=>{for(let k=0;k<6;k++)rng();   // (the six draws the old box took, so that what follows them stands where it did)
+    const o=houseSpec(makeRng(700+i)),R=rotZ(facing),T=[n,e,-drawnHigh(n,e,Math.max(o.l,o.w))-0.15];gBuilding(b,T,R,o);   // (2.51.0) the ridge along the road, the front door to it (the house's +y side)
+    house(b,n,e,R,o.l,o.w,i%3===1,i%2===1);};
   let i=0;for(let n=650;n<=775;n+=25,i++)put(n,-255,Math.PI,i);   // east of the road, facing it (their gardens eastward)
   for(let n=660;n<=780;n+=30,i++)put(n,-352,0,i);                // west, beyond the power line
-  {const n=H.n1-8,e=-255,z=hAt(n,e),T=[n,e,z];const ch=gBox([0,0,-3.5],[5,3.2,3.5]);b.add(ch.P,ch.N,[0.86,0.84,0.78],ch.I,{T});const rf=gRoof(5.4,3.6,-7,-10);b.add(rf.P,rf.N,[0.36,0.36,0.38],rf.I,{T});   // the chapel
-   const tw=gBox([-3.5,0,-8],[1.2,1.2,8]);b.add(tw.P,tw.N,[0.86,0.84,0.78],tw.I,{T});const sp=gCone(0,1.5,-6,0.0,4);b.add(sp.P,sp.N,[0.36,0.36,0.38],sp.I,{R:UPX,T:[n-3.5,e,z-16]});}
-  {const n=H.n0+8,e=-262,z=hAt(n,e),T=[n,e,z];const bb=gBox([0,0,-2.4],[9,5,2.4]);b.add(bb.P,bb.N,[0.58,0.50,0.40],bb.I,{T});const br=gRoof(9.4,5.4,-4.8,-7.6);b.add(br.P,br.N,[0.40,0.40,0.42],br.I,{T});}   // the barn
+  {const n=H.n1-8,e=-255;gChurch(b,n,e,hAt(n,e)-0.05,5,3.2,5.5,-3.5,1.2,16,6);}   // the chapel ((2.52.0) built as the church is)
+  {const n=H.n0+8,e=-262;gBuilding(b,[n,e,-drawnHigh(n,e,8)-0.1],null,barnSpec(8,4.6,4.2));}   // the barn
   R3.parked.push([H.n1-14,-262,Math.PI/2,groundH(H.n1-14,-262)]);}
 /* Farms (2.10): eight farmsteads in the fields, placed by their own random stream where the land is flat, open
    and away from the field, the village, the town and the water: a house with a tiled roof, a barn with a grey
@@ -794,13 +934,13 @@ function farmSites(){if(FARMS)return FARMS;const F=[],rng=makeRng(23);
     if(F.some(f=>Math.hypot(f.n-n,f.e-e)<320))continue;F.push({n,e,a,silo,g});}
   return FARMS=F;}
 function nearFarm(n,e,r){for(const f of farmSites())if(Math.hypot(f.n-n,f.e-e)<r)return true;return false;}
-function buildFarms(b,hAt){const rng=makeRng(31);
+function buildFarms(b,hAt){const rng=makeRng(31);let fk=0;
   for(const f of farmSites()){b.fresh();const R=rotZ(f.a),z=hAt(f.n,f.e),T=[f.n,f.e,z];
-    const hw=4.5+rng(),hl=5.5+1.5*rng(),hh=3.2+0.6*rng();b.mat=4;const hb=gBox([0,0,-hh/2],[hl,hw,hh/2]);b.add(hb.P,hb.N,[0.84+0.08*rng(),0.78,0.68],hb.I,{R,T});b.mat=1;const hr=gRoof(hl+0.4,hw+0.4,-hh,-hh-hw*0.75);b.add(hr.P,hr.N,[0.55+0.15*rng(),0.28,0.22],hr.I,{R,T});
-    const bw=4.5,bl=8+2*rng(),bh=4.2;const bb=gBox([-hl-bl-6,0,-bh/2],[bl,bw,bh/2]);b.add(bb.P,bb.N,[0.62,0.55,0.45],bb.I,{R,T});const br=gRoof(bl+0.5,bw+0.5,-bh,-bh-bw*0.6);b.add(br.P,br.N,[0.40,0.40,0.42],br.I,{R,T});
-    const sh=gBox([0,hw+9,-1.6],[6,3,1.6]);b.add(sh.P,sh.N,[0.50,0.46,0.40],sh.I,{R,T});const sr=gRoof(6.4,3.4,-3.2,-4.6);b.add(sr.P,sr.N,[0.45,0.42,0.40],sr.I,{R,T});   // a shed
-    {const q=mrot(R,[hl+4,-hw-1,0]);R3.parked.push([f.n+q[0],f.e+q[1],f.a+Math.PI/2,groundH(f.n+q[0],f.e+q[1])]);}   // (2.11) a car in the yard
-    if(f.silo){const sp=mrot(R,[-hl-bl-6,-bw-4,0]);tube(b,[f.n+sp[0],f.e+sp[1],z],[f.n+sp[0],f.e+sp[1],z-7.5],1.5,1.5,[0.72,0.74,0.76],10);const cap=gCone(0,1.6,-1.2,0.1,10);b.add(cap.P,cap.N,[0.55,0.56,0.58],cap.I,{R:UPX,T:[f.n+sp[0],f.e+sp[1],z-7.5]});}}}
+    for(let k=0;k<5;k++)rng();const bl=8+2*rng(),bw=4.8,o=houseSpec(makeRng(900+(fk++))),hl=o.l,hw=o.w,zf=-drawnHigh(f.n,f.e,14)-0.15;   // (2.51.0) the house, the barn and the shed built as buildings (gBuilding); the draws the old boxes took are taken
+    gBuilding(b,[f.n,f.e,zf],R,o);{const q=mrot(R,[-hl-bl-6,0,0]);gBuilding(b,[f.n+q[0],f.e+q[1],zf],R,barnSpec(bl,bw,4.4));}
+    {const q=mrot(R,[0,hw+9,0]);gBuilding(b,[f.n+q[0],f.e+q[1],zf],R,Object.assign(barnSpec(5.5,2.8,2.6),{tp:0.45,ov:0.4,vg:0.3}));}   // a shed
+    {const q=mrot(R,[hl+4,-hw-1,0]);R3.parked.push([f.n+q[0],f.e+q[1],f.a+Math.PI/2,drawnH(f.n+q[0],f.e+q[1])]);}   // (2.11) a car in the yard
+    if(f.silo){const sp=mrot(R,[-hl-bl-6,-bw-4,0]);tube(b,[f.n+sp[0],f.e+sp[1],z],[f.n+sp[0],f.e+sp[1],z-7.5],1.5,1.5,[0.72,0.74,0.76],10);const cap=gCone(0,1.6,1.2,0.1,10);b.add(cap.P,cap.N,[0.55,0.56,0.58],cap.I,{R:UPX,T:[f.n+sp[0],f.e+sp[1],z-7.5]});}}}
 function vegList(){const V=[],L=TERRAIN.lake,rr=makeRng(5),CS=30,G=new Map(),B=new Map();
   const cell=(M,n,e,f)=>{const i=Math.floor((n+3000)/CS),j=Math.floor((e+3000)/CS),k=i*1000+j;let v=M.get(k);if(v===undefined){v=f(i*CS-3000+CS/2,j*CS-3000+CS/2);M.set(k,v);}return v;};
   const GR=new Map(),grad=(n,e)=>cell(GR,n,e,(a,b)=>{const g0=groundH(a,b);return [(groundH(a+8,b)-g0)/8,(groundH(a,b+8)-g0)/8];});   // (2.11) the ground's gradient per 30 m cell, for the shadows' plane
@@ -856,17 +996,17 @@ function vegTemplates(gl,lite){const rng=makeRng(17),T={},sway=H=>q=>[Math.pow(c
   const up=(b)=>b.upload(gl,true)[0];
   const cone=(b,z,r,h,seg,col)=>{const c=gCone(0,r,h,0.04,seg,false),C=[];for(let v=0;v<c.P.length/3;v++){const k=v%2===0?0.72:1.08;C.push([col[0]*k,col[1]*k,col[2]*k]);}b.add(c.P,c.N,C,c.I,{R:mmul(rotZ(rng()*6.28),UPX),T:[0,0,z]},sway(9));};
   const pc=[0.10,0.27,0.12],bc=[0.215,0.405,0.135];
-  const trunk=(b,h,r0,r1,seg)=>{const t=gCone(0,r0,-h,r1,seg,false);b.add(t.P,t.N,[0.30,0.22,0.14],t.I,{R:UPX},()=>[0,1]);};   // (aT.y = 1: the trunk, for a birch's white)
+  const trunk=(b,h,r0,r1,seg)=>{const t=gCone(0,r0,h,r1,seg,false);b.add(t.P,t.N,[0.30,0.22,0.14],t.I,{R:UPX},()=>[0,1]);};   // (aT.y = 1: the trunk, for a birch's white) (2.51.0) UPWARDS: until 2.50 every trunk was built with its length negative and stood 2.6 m down into the ground, inside out, under a crown that began 2.9 m above it: the crowns hung in the air
   {const b=new MB();trunk(b,2.2,0.22,0.15,lite?4:5);
    for(const [zz,r,hh] of lite?[[1.5,2.1,5.2],[4.0,1.4,3.8]]:[[1.4,2.2,4.4],[3.4,1.75,3.8],[5.5,1.2,3.2]])cone(b,-zz,r*(0.9+0.2*rng()),hh,lite||zz>5?6:8,pc);T.pine0=up(b);}   // (2.33.0) the top tier in six facets: with the small crown below, the triangles the new single trees cost
-  {const b=new MB();cone(b,-1.4,2.1,8.0,6,pc);T.pine1=up(b);}
-  {const b=new MB();cone(b,-1.4,2.1,8.0,4,pc);T.pine2=up(b);}
-  {const b=new MB();trunk(b,2.6,0.27,0.17,lite?4:6);
+  {const b=new MB();trunk(b,2.0,0.24,0.17,3);cone(b,-1.4,2.1,8.0,6,pc);T.pine1=up(b);}
+  {const b=new MB();trunk(b,2.0,0.26,0.18,3);cone(b,-1.4,2.1,8.0,4,pc);T.pine2=up(b);}   // (2.51.0) the far shapes with a trunk too: three sides
+  {const b=new MB();trunk(b,3.6,0.30,0.19,lite?4:6);
    const cr=gCrown([2.7,2.6,2.4],lite?8:9,5,0.16,rng,bc);b.add(cr.P,cr.N,cr.C,cr.I,{T:[0,0,-4.6]},sway(7));
    if(!lite){const l=gCrown([2.1,2.0,1.8],5,4,0.18,rng,bc);b.add(l.P,l.N,l.C,l.I,{T:[1.3,0,-3.6]},sway(7));}T.broad0=up(b);}
-  {const b=new MB();trunk(b,2.6,0.27,0.17,3);   // (the trunk as near, so a tree changing its shape at 160 m keeps it)
+  {const b=new MB();trunk(b,3.6,0.30,0.19,3);   // (the trunk as near, so a tree changing its shape at 160 m keeps it)
    const cr=gCrown([2.8,2.8,2.6],6,3,0,rng,bc);b.add(cr.P,cr.N,cr.C,cr.I,{T:[0,0,-4.8]},sway(7));T.broad1=up(b);}
-  {const b=new MB();const cr=gCrown([2.9,2.9,2.7],4,2,0,rng,bc);b.add(cr.P,cr.N,cr.C,cr.I,{T:[0,0,-4.9]},sway(7));T.broad2=up(b);}
+  {const b=new MB();trunk(b,3.6,0.34,0.22,3);const cr=gCrown([2.9,2.9,2.7],4,2,0,rng,bc);b.add(cr.P,cr.N,cr.C,cr.I,{T:[0,0,-4.9]},sway(7));T.broad2=up(b);}
   {const b=new MB();const cr=gCrown([1.9,1.7,1.3],lite?7:8,4,0.22,rng,[0.23,0.38,0.13]);b.add(cr.P,cr.N,cr.C,cr.I,{T:[0,0,-1.0]},sway(2.4));T.bush0=up(b);}
   {const b=new MB();const rk=gRock([1,0.78,0.62],lite?5:7,lite?3:4,0.2,rng,[0.53,0.50,0.45]);b.add(rk.P,rk.N,rk.C,rk.I);T.rock0=up(b);}
   {const b=new MB();const rd=gReeds(1,rng,lite);b.add(rd.P,rd.N,rd.C,rd.I,{},q=>[0.8*Math.pow(clamp(-q[2]/2,0,1),1.5),0]);T.reed0=up(b);}
@@ -875,7 +1015,7 @@ function vegTemplates(gl,lite){const rng=makeRng(17),T={},sway=H=>q=>[Math.pow(c
    place, the boulders the largest first; so the first part of a buffer is an even thinning of it), the tiles
    grouped by 6 x 6 into 720 m ones that hold the trees once more for the far shapes. */
 function buildForest(gl,lite){const V=R3.veg,FT=120,CG=6,fine=new Map(),rng=makeRng(11);
-  const pack=arr=>{const f=new Float32Array(arr.length*12),R=new Float32Array(arr.length);for(let i=0;i<arr.length;i++){const v=arr[i],c=Math.cos(v.rot)*v.kxy,s=Math.sin(v.rot)*v.kxy,rk=Math.floor(v.rank*1000),o=i*12;R[i]=rk/1000;f[o]=v.n;f[o+1]=v.e;f[o+2]=v.z;f[o+3]=v.s;f[o+4]=c;f[o+5]=s;f[o+6]=v.bright;f[o+7]=rk+Math.min(v.ph,0.999);f[o+8]=(v.kz===undefined?1:v.kz)*(v.kind==='reed'?-1:1);f[o+9]=v.hue||0;f[o+10]=v.trunk||0;f[o+11]=v.gr||0;}   // (2.11: aI2.w the ground's gradient; no shadow for the reeds)
+  const pack=arr=>{const f=new Float32Array(arr.length*12),R=new Float32Array(arr.length);for(let i=0;i<arr.length;i++){const v=arr[i],c=Math.cos(v.rot)*v.kxy,s=Math.sin(v.rot)*v.kxy,rk=Math.floor(v.rank*1000),o=i*12;R[i]=rk/1000;f[o]=v.n;f[o+1]=v.e;f[o+2]=-drawnH(v.n,v.e);f[o+3]=v.s;f[o+4]=c;f[o+5]=s;f[o+6]=v.bright;f[o+7]=rk+Math.min(v.ph,0.999);f[o+8]=(v.kz===undefined?1:v.kz)*(v.kind==='reed'?-1:1);f[o+9]=v.hue||0;f[o+10]=v.trunk||0;f[o+11]=v.gr||0;}   // (2.11: aI2.w the ground's gradient; no shadow for the reeds)
     const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,f,gl.STATIC_DRAW);return {b,n:arr.length,ranks:R};};
   const order=(arr)=>arr.slice().sort((x,y)=>x.rank-y.rank);   // by rank: the first part of a buffer is what is kept further off
   const zbox=zs=>{let lo=1e9,hi=-1e9;for(const z of zs){lo=Math.min(lo,z);hi=Math.max(hi,z);}return [(lo+hi)/2,(hi-lo)/2];};
@@ -918,7 +1058,7 @@ function drawForest(P,eye,lite,rmax){const gl=R3.gl,ext=R3.ext,pr=R3.pr.inst;if(
   gl.uniform1f(pr.u.uFogK,R3.fogK||0.00026);gl.uniform3fv(pr.u.uSunC,R3.sunC||[1,1,1]);gl.uniform3fv(pr.u.uAmbC,R3.ambC||[1,1,1]);gl.uniform3fv(pr.u.uEye,eye);
   if(pr.u.uNoise){gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,R3.noiseTex);gl.uniform1i(pr.u.uNoise,1);gl.activeTexture(gl.TEXTURE0);}
   const a=pr.a;gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);   // (2.12) the fades through the multisample coverage: no blending, no sorting, the depth test as for anything opaque
-  for(const k of ['broad0','pine0','bush0','rock0','reed0','broad1','pine1','broad2','pine2']){if(!L[k])continue;const m=F.tpl[k];L[k].sort((x,y)=>x[6]-y[6]);   // near first
+  for(const k of ['broad0','pine0','bush0','rock0','reed0','broad1','pine1','broad2','pine2']){if(!L[k])continue;const m=typeof hqVegTpl==='function'?hqVegTpl(k,F.tpl[k],pr,lite):F.tpl[k];L[k].sort((x,y)=>x[6]-y[6]);   // near first ((2.50.0) the high-quality build's hook: its shape for this one, and the kind told to its shader)
     gl.bindBuffer(gl.ARRAY_BUFFER,m.vp);gl.enableVertexAttribArray(a.aP);gl.vertexAttribPointer(a.aP,3,gl.FLOAT,false,0,0);
     gl.bindBuffer(gl.ARRAY_BUFFER,m.vn);gl.enableVertexAttribArray(a.aN);gl.vertexAttribPointer(a.aN,3,gl.BYTE,true,4,0);
     gl.bindBuffer(gl.ARRAY_BUFFER,m.vc);gl.enableVertexAttribArray(a.aC);gl.vertexAttribPointer(a.aC,3,gl.UNSIGNED_BYTE,true,4,0);
@@ -1046,7 +1186,14 @@ function buildAircraft(gl){
   const hb=new MB();const hub=gCone(-0.10,0.32,0.10,0.30,12);hb.add(hub.P,hub.N,dark,hub.I,{R:UPX});const cap=gEll([0.20,0.20,0.16],10,6);hb.add(cap.P,cap.N,[0.30,0.30,0.32],cap.I,{T:[0,0,-0.18]});R3.m.hub=hb.upload(gl)[0];
   const db=new MB();const dd=gDisc(0.4,4.5,40);db.add(dd.P,dd.N,[0.6,0.6,0.62],dd.I);R3.m.disc=db.upload(gl)[0];const rmb=new MB(),rd=gDisc(4.5,5.1,40);rmb.add(rd.P,rd.N,[0.6,0.6,0.62],rd.I);R3.m.discRim=rmb.upload(gl)[0];   // (2.9) the tips' part fainter: the blur has no hard edge
   const sb=new MB();const sd=gDisc(0,5.2,32);sb.add(sd.P,sd.N,[0.05,0.05,0.05],sd.I);R3.m.shadow=sb.upload(gl)[0];
+  {const P=[],N=[],C=[],I=[],seg=40,rings=[0,0.3,0.55,0.75,0.9,1];   // (2.39.0) a unit disc in rings, aC.x the radius, for the contact shadow
+   for(const r of rings)for(let i=0;i<=seg;i++){const a=i/seg*2*Math.PI;P.push(r*Math.cos(a),r*Math.sin(a),0);N.push(0,0,-1);C.push(r,0,0);}
+   for(let j=0;j<rings.length-1;j++)for(let i=0;i<seg;i++){const k=j*(seg+1)+i,k2=k+seg+1;I.push(k,k2,k+1,k+1,k2,k2+1);}
+   const cb=new MB();cb.add(P,N,C,I);R3.m.contact=cb.upload(gl)[0];}
   const cb=new MB();const cc=gCone(0,2.2,9,2.2,16,false);cb.add(cc.P,cc.N,[1.0,0.72,0.1],cc.I);R3.m.column=cb.upload(gl)[0];   // tutor target
+  {const gb=new MB(),P=[],N=[],I=[],n=40,m=8,rt=1.1;for(let i=0;i<=n;i++){const a=i/n*2*Math.PI,ca=Math.cos(a),sa=Math.sin(a);   // (2.34.0) the circuit's ring: a tube 2.2 m thick, 50 m across, its face across the way; lit like a body, so it shows from every side
+     for(let j=0;j<=m;j++){const b=j/m*2*Math.PI,cb=Math.cos(b),sb=Math.sin(b),u=[sb,cb*ca,cb*sa];P.push(rt*u[0],GATE_R*ca+rt*u[1],GATE_R*sa+rt*u[2]);N.push(u[0],u[1],u[2]);}}
+   for(let i=0;i<n;i++)for(let j=0;j<m;j++){const k=i*(m+1)+j,k2=k+m+1;I.push(k,k2,k+1,k+1,k2,k2+1);}gb.add(P,N,[1.0,0.74,0.12],I);R3.m.gate=gb.upload(gl)[0];}
   {const rb=new MB();const rc=gCone(-0.4,4.5,0.4,4.5,32,false);rb.add(rc.P,rc.N,[1.0,0.72,0.1],rc.I);R3.m.ring=rb.upload(gl)[0];}   // click to fly: the ring at a target's height in the air (92_coach.js)
   const rb=new MB();const rg=gDisc(4.2,8.5,40);rb.add(rg.P,rg.N,[0.72,0.68,0.5],rg.I);R3.m.wash=rb.upload(gl)[0];         // downwash ring
   const ph=new MB();const pl=gLoft([[3.4,0.06,0.06,0.2],[2.4,0.7,0.8,0.0],[0.8,0.8,0.9,-0.15],[-1.2,0.6,0.65,-0.25],[-2,0.4,0.4,-0.3],[-6.3,0.15,0.2,-0.4]],10);ph.add(pl.P,pl.N,[0.4,0.7,0.9],pl.I);R3.m.phantom=ph.upload(gl)[0];
@@ -1062,16 +1209,18 @@ function buildAircraft(gl){
    - the instrument panel as a T at real size (89_panel.js: the pilot's and the copilot's flight
      instruments on the wings, the CPDS, the standby horizon and the engines' switches in the centre
      column) under a deep hood with a rounded lip and side cheeks; two eyeball vents;
-   - the centre pedestal running from the column back between the seats down to the floor: the GPS and
-     COM/NAV unit, the autopilot's mode panel (its lamps lit with the modes), the audio panel, the second
-     COM/NAV, the transponder, the fire extinguishing panel, the ADF;
+   - the centre pedestal running from the column back between the seats down to the floor: two GPS/COM/NAV
+     units, the audio panels, the autopilot's mode panel (its lamps lit with the modes), the COM and VOR/ILS
+     control heads, ADF and DME, the transponder, the intercom and the ELT (2.43.0: denser, and its knobs
+     and switches stand proud, as the overhead's breakers and switches do);
    - the overhead console between the roof windows with its circuit breakers and switch rows and the
      rotor brake's handle at its front (pulled down when the brake is on), the green
      roof windows in their frames, the standby compass at the top of the windshield's centre post;
    - the A-pillars, the windshield's top bow, the roof rails, the B-pillars; the doors with their
      windows (the sliding window's frame), the sill and armrest, the lower panel with a pocket and handle;
    - both seats on their rails (base, cushion, back with side wings, harness), the cyclics between the
-     knees and the collectives beside the seats, moving with the controls; the pedals as before;
+     knees and the collectives beside the seats, moving with the controls; the pedals (2.43.0) as upright levers on a
+     carrier across the footwell, the floor plates screwed down;
    - the cabin behind: the floor, the walls with the sliding doors' windows, the clamshell doors' windows,
      the bench; a fire extinguisher by the pilot's door post.
    The roof sits 0.45 m above the eye (the EC135's cabin is 1.26-1.4 m high), the panel 0.75-0.8 m ahead.
@@ -1079,6 +1228,7 @@ function buildAircraft(gl){
    own shader (FS_CPT). */
 const P3_K=0.75,P3_SIX=1573;   // mm a nominal pixel of the panel's textures; P3_SIX: the flight instruments' centre in panelLayout's old p3 strip (kept for it)
 const PT3={top:[2.25,-0.04],tilt:15*DEG};   // the T's top edge (body x, z) and its lean back from the vertical
+const HOOD_LIP={x:2.085,z:-0.119,r:0.016};   // the hood's lip: its round section's centre (body x, z) and radius; its top (z - r = -0.135) is the pilot's reference line over the nose
 const P3={key:'',k:0,ks:0,tw:0,th:0,aw:0,ah:0,T:-1,To:-1,cv:{},ped:'',L:null};
 /* a point of the panel's plane: px nominal pixels across, py down from the top edge, off metres towards the pilot */
 function ptP(px,py,off){const s=py*PNT.K/1000,c=Math.cos(PT3.tilt),sn=Math.sin(PT3.tilt),o=off||0;return [PT3.top[0]-s*sn-o*c,PNT.Y0+px*PNT.K/1000,PT3.top[1]+s*c-o*sn];}
@@ -1093,6 +1243,28 @@ function gRBox(c,h,r){r=Math.max(1e-4,Math.min(r,h[0],h[1],h[2]));const a=h.map(
 // a quad a-b-c-d, turned to face the way its vertices' normals point
 function cpQuad(I,P,N,a,b,c,d){const p=i=>[P[i*3],P[i*3+1],P[i*3+2]],n=vcross(vsub(p(c),p(a)),vsub(p(d),p(b))),m=[N[a*3]+N[c*3],N[a*3+1]+N[c*3+1],N[a*3+2]+N[c*3+2]];
   if(vdot(n,m)>=0)I.push(a,b,c,a,c,d);else I.push(a,c,b,a,d,c);}
+// (2.43.0) a frustum from a (radius ra) to b (radius rb) with n sides, capped at b: knobs, circuit breakers, switch levers, screws
+function gCyl(a,b,ra,rb,n){const ax=vnorm(vsub(b,a)),u=vnorm(vcross(Math.abs(ax[2])<0.9?[0,0,1]:[1,0,0],ax)),v=vcross(ax,u),P=[],N=[],I=[],sl=(ra-rb)/Math.max(1e-6,vlen(vsub(b,a))),D=[];
+  const tri=(i,j,k,nr)=>{const p=q=>[P[q*3],P[q*3+1],P[q*3+2]];if(vdot(vcross(vsub(p(j),p(i)),vsub(p(k),p(i))),nr)>=0)I.push(i,j,k);else I.push(i,k,j);};
+  for(let i=0;i<n;i++){const t=i/n*2*Math.PI;D.push(vadd(vscl(u,Math.cos(t)),vscl(v,Math.sin(t))));}
+  for(let i=0;i<n;i++){const nn=vnorm(vadd(D[i],vscl(ax,sl)));P.push(...vadd(a,vscl(D[i],ra)),...vadd(b,vscl(D[i],rb)));N.push(...nn,...nn);}
+  for(let i=0;i<n;i++){const j=(i+1)%n,nr=vadd(D[i],D[j]);tri(2*i,2*j,2*j+1,nr);tri(2*i,2*j+1,2*i+1,nr);}
+  const o=P.length/3;P.push(...b);N.push(...ax);for(let i=0;i<n;i++){P.push(...vadd(b,vscl(D[i],rb)));N.push(...ax);}
+  for(let i=0;i<n;i++)tri(o,o+1+i,o+1+(i+1)%n,ax);
+  return {P,N,I};}
+/* (2.45.0) a bezel on the instrument panel: a closed outline (nominal px, each point with its outward direction in the panel's plane)
+   swept with a profile [mm in from the outline, mm proud of the plate]; flat across each of the profile's faces, smooth along the
+   outline. nP: the plate's normal towards the pilot, dn: down the plate, pxmm: px a mm. cap: a lid over the profile's last point. */
+function gBezel(out,prof,nP,dn,pxmm,cap){const P=[],N=[],I=[],n=out.length;
+  for(let j=0;j<prof.length-1;j++){const [d0,h0]=prof[j],[d1,h1]=prof[j+1],dd=d1-d0,dh=h1-h0,l=Math.hypot(dd,dh),b0=P.length/3;
+    for(const [X,Y,ox,oy] of out){const o3=vadd(vscl([0,1,0],ox),vscl(dn,oy)),nn=vnorm(vadd(vscl(o3,dh/l),vscl(nP,dd/l)));
+      for(const [d,h] of [[d0,h0],[d1,h1]]){const p=ptP(X-ox*d*pxmm,Y-oy*d*pxmm,h/1000);P.push(p[0],p[1],p[2]);N.push(nn[0],nn[1],nn[2]);}}
+    for(let i=0;i<n;i++){const a=b0+2*i,c=b0+2*((i+1)%n);cpQuad(I,P,N,a,c,c+1,a+1);}}
+  const g=[{P,N,I}];if(cap){const [d,h]=prof[prof.length-1];g.push(cpPoly(out.map(([X,Y,ox,oy])=>ptP(X-ox*d*pxmm,Y-oy*d*pxmm,h/1000)),nP));}
+  return g;}
+/* a 2D context that draws nothing: the pedestal's and the overhead's drawing functions run on it once to say where their knobs,
+   switches and breakers are (one layout for the picture and for the parts that stand proud of it) */
+function cpNullCtx(){return new Proxy({},{get:(t,p)=>p==='measureText'?()=>({width:0}):p==='createLinearGradient'||p==='createRadialGradient'?()=>({addColorStop(){}}):()=>{},set:()=>true});}
 // a tube swept along a polyline (parallel-transported rings, smooth joints), closed or with flat ends
 function gSweep(pts,r,seg,closed){const P=[],N=[],I=[],n=pts.length;let nr=null;
   const tan=i=>{const a=pts[closed?(i-1+n)%n:Math.max(0,i-1)],b=pts[closed?(i+1)%n:Math.min(n-1,i+1)];return vnorm(vsub(b,a));};
@@ -1113,15 +1285,17 @@ function cpPoly(pts,nrm){const P=[],N=[],I=[];for(const p of pts){P.push(p[0],p[
 // a textured quad (corners top-left, top-right, bottom-right, bottom-left), its texture coordinates replaceable
 function texQuad(gl,P,T){const m={n:6},buf=(t,a,u)=>{const b=gl.createBuffer();gl.bindBuffer(t,b);gl.bufferData(t,a,u);return b;};
   m.vp=buf(gl.ARRAY_BUFFER,new Float32Array(P),gl.STATIC_DRAW);m.vt=buf(gl.ARRAY_BUFFER,new Float32Array(T),gl.DYNAMIC_DRAW);m.ib=buf(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array([0,1,2,0,2,3]),gl.STATIC_DRAW);return m;}
+// a textured convex polygon (a fan from its first corner), its texture coordinates replaceable (setUVs)
+function texPoly(gl,P,n){const m=texQuad(gl,P,new Array(n*2).fill(0)),I=[];for(let i=1;i<n-1;i++)I.push(0,i,i+1);m.n=I.length;gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(I),gl.STATIC_DRAW);return m;}
 function cpTexture(gl,mip){const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,mip?gl.LINEAR_MIPMAP_LINEAR:gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
   const an=gl.getExtension('EXT_texture_filter_anisotropic')||gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic');if(an&&mip)gl.texParameterf(gl.TEXTURE_2D,an.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(4,gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)||1));
   return t;}
 function buildCockpit(gl){
-  const C={frame:[0.40,0.43,0.48],trim:[0.45,0.49,0.55],trimD:[0.30,0.33,0.37],hood:[0.052,0.055,0.06],panel:[0.115,0.12,0.13],rim:[0.15,0.155,0.165],
+  const C={frame:[0.40,0.43,0.48],trim:[0.45,0.49,0.55],trimD:[0.30,0.33,0.37],hood:[0.052,0.055,0.06],panel:[0.050,0.052,0.058],rim:[0.115,0.12,0.13],bezel:[0.37,0.38,0.41],ring:[0.31,0.32,0.345],guard:[1.5,0.26,0.20],
     cons:[0.15,0.155,0.17],floor:[0.11,0.115,0.12],chinRim:[0.40,0.41,0.43],seat:[0.52,0.58,0.64],seatD:[0.43,0.48,0.54],base:[0.26,0.27,0.29],
     rail:[0.60,0.62,0.65],strap:[0.07,0.075,0.08],metal:[0.62,0.63,0.65],black:[0.035,0.035,0.04],ceil:[0.60,0.62,0.65],wall:[0.50,0.53,0.58],red:[0.70,0.10,0.08],
-    pedalC:[0.13,0.13,0.14],pad:[0.05,0.05,0.055],grip:[0.06,0.062,0.066]};
+    pedalC:[0.21,0.22,0.235],pad:[0.05,0.05,0.055],grip:[0.06,0.062,0.066],plate:[0.40,0.42,0.44],screw:[0.66,0.67,0.69]};
   const b=new MB(),add=(g,col,M)=>b.add(g.P,g.N,col,g.I,M);
   const post=(pts,r,col,seg)=>add(gSweep(cpRound(pts,Math.min(0.08,r*4),4),r,seg||10,false),col||C.frame);
   const box=(c,h,r,col,M)=>add(gRBox(c,h,r),col,M);
@@ -1169,10 +1343,12 @@ function buildCockpit(gl){
   prismXZ([[1.20,-0.80],[1.995,-0.70],[1.995,-0.605],[1.20,-0.74]],-0.155,0.155,C.cons);
   for(const sy of [-1,1])post([[1.20,0.155*sy,-0.742],[1.995,0.155*sy,-0.607]],0.006,C.rim,6);
 
-  /* the hood over the panel: one profile (x, z) lofted across, a rounded lip 6 cm thick, its corners rounded back in plan */
+  /* the hood over the panel: one profile (x, z) lofted across, a rounded lip, its corners rounded back in plan.
+     (2.46.0) the lip 3.2 cm thick, its top where it was: at 6 cm its underside hid the panel's top 3.7 cm from the pilot's eye, and with
+     them the upper 38 % of the PFD; the hood's underside now rises from the panel's top edge to the lip, clear of that line of sight */
   {const prof=[],arc=(cx,cz,r,a0,a1,n)=>{for(let i=0;i<=n;i++){const a=(a0+(a1-a0)*i/n)*DEG;prof.push([cx+r*Math.cos(a),cz+r*Math.sin(a)]);}};
-   prof.push([2.53,-0.050],[2.40,-0.072],[2.27,-0.097],[2.15,-0.127]);arc(2.085,-0.105,0.03,270,90,12);prof.push([2.14,-0.064],[2.21,-0.052],[2.255,-0.044],[2.32,-0.036],[2.53,-0.030]);
-   const yL=-0.64,yR=0.64,rc=0.10,ys=[];for(const d of [0,0.004,0.012,0.025,0.042,0.065,0.10])ys.push(yL+d);for(let y=yL+0.16;y<yR-0.12;y+=0.08)ys.push(y);for(const d of [0.10,0.065,0.042,0.025,0.012,0.004,0])ys.push(yR-d);
+   prof.push([2.53,-0.050],[2.40,-0.072],[2.27,-0.097],[2.15,-0.127]);arc(HOOD_LIP.x,HOOD_LIP.z,HOOD_LIP.r,270,90,12);prof.push([2.14,-0.085],[2.21,-0.062],[2.255,-0.047],[2.32,-0.036],[2.53,-0.030]);
+   const hw=-PNT.Y0,yR=hw+0.075,yL=-yR,rc=0.10,ys=[];/* (2.46.0) 7.5 cm past the plate on each side: ±0.48 m (±0.64 for the wide plate until 2.45) */for(const d of [0,0.004,0.012,0.025,0.042,0.065,0.10])ys.push(yL+d);for(let y=yL+0.16;y<yR-0.12;y+=0.08)ys.push(y);for(const d of [0.10,0.065,0.042,0.025,0.012,0.004,0])ys.push(yR-d);
    const np=prof.length,P=[],N=[],I=[],G=[];
    for(const y of ys){const d=Math.min(y-yL,yR-y),dx=d<rc?rc-Math.sqrt(Math.max(0,rc*rc-(rc-d)*(rc-d))):0;G.push(prof.map(([px,pz])=>[px+dx*clamp((2.53-px)/0.45,0,1),y,pz]));}
    const ns=ys.length,lipI=4+6,nrm=(j,i)=>vnorm(vcross(vsub(G[j][(i+1)%np],G[j][(i-1+np)%np]),vsub(G[Math.min(ns-1,j+1)][i],G[Math.max(0,j-1)][i]))),sg=nrm(ns>>1,lipI)[0]<0?1:-1;   // one sign for all: the lip's front faces the pilot
@@ -1185,15 +1361,16 @@ function buildCockpit(gl){
      add({P:P2,N:N2,I:I2},C.hood);}
    add(gSweep([[2.135,yL+0.10,-0.1305],[2.135,yR-0.10,-0.1305]],0.0016,4,false),[0.17,0.17,0.19]);   // a seam stitched along its top
    /* the cheeks: the hood's sides down past the wings, inside and out, their front edge rounded */
-   for(const sy of [-1,1]){const yi=0.618*sy,yo=0.638*sy,pp=[[2.10,-0.078],[2.165,0.215],[2.34,0.245],[2.52,0.205],[2.53,-0.035]];
+   for(const sy of [-1,1]){const yi=(hw+0.053)*sy,yo=(hw+0.073)*sy,pp=[[2.10,-0.100],[2.165,0.215],[2.34,0.245],[2.52,0.205],[2.53,-0.035]];
      face(pp.map(p=>[p[0],yi,p[1]]),[0,-sy,0],C.hood);face(pp.map(p=>[p[0],yo,p[1]]),[0,sy,0],C.hood);
-     post([[2.10,0.628*sy,-0.082],[2.165,0.628*sy,0.215],[2.34,0.628*sy,0.245]],0.011,C.hood,8);}}
+     post([[2.10,(hw+0.063)*sy,-0.100],[2.165,(hw+0.063)*sy,0.215],[2.34,(hw+0.063)*sy,0.245]],0.011,C.hood,8);}}
 
-  /* the panel: the T's body behind its textured face (its edges, the fillers out to the cheeks), a rounded rim round the T */
-  {const T=[[0,0],[PNT.W,0],[PNT.W,PNT.WH],[PNT.C1,PNT.WH],[PNT.C1,PNT.H],[PNT.C0,PNT.H],[PNT.C0,PNT.WH],[0,PNT.WH]],dn=[-Math.sin(PT3.tilt),0,Math.cos(PT3.tilt)];
+  /* the panel: the plate's body behind its textured face (its edges, the fillers out to the cheeks), a rounded rim round it.
+     (2.46.0) its outline is panelOutlineT's: the wings deeper beside the column, where the vents sit, their lower edge sloping up outwards */
+  {const T=panelOutlineT(),dn=[-Math.sin(PT3.tilt),0,Math.cos(PT3.tilt)];
    for(let i=0;i<T.length;i++){const a=T[i],c=T[(i+1)%T.length],dx=c[0]-a[0],dy=c[1]-a[1],l=Math.hypot(dx,dy),n=vadd(vscl([0,1,0],dy/l),vscl(dn,-dx/l));
      face([ptP(a[0],a[1],-0.001),ptP(c[0],c[1],-0.001),ptP(c[0],c[1],-0.05),ptP(a[0],a[1],-0.05)],n,C.panel);}
-   const nf=[-Math.cos(PT3.tilt),0,-Math.sin(PT3.tilt)],fill=(x0,x1)=>face([ptP(x0,0,0),ptP(x1,0,0),ptP(x1,PNT.WH,0),ptP(x0,PNT.WH,0)],nf,C.panel);fill(-48,0);fill(PNT.W,PNT.W+48);
+   const nf=[-Math.cos(PT3.tilt),0,-Math.sin(PT3.tilt)],fill=(x0,x1)=>face([ptP(x0,0,0),ptP(x1,0,0),ptP(x1,PNT.WH,0),ptP(x0,PNT.WH,0)],nf,C.panel);fill(-71,0);fill(PNT.W,PNT.W+71);
    add(gSweep(cpRound(T.concat([T[0]]).map(([a,c])=>ptP(a,c,0.002)),0.012,4),0.0045,6,false),C.rim);
    /* the eyeball vents: a ring, the ball, its nozzle */
    for(const [X,Y] of PNT_VENT){const c0=ptP(X,Y,0),u=[0,1,0];add(gSweep(circ(ptP(X,Y,0.005),u,dn,0.024,20),0.006,8,true),[0.10,0.10,0.11]);
@@ -1243,35 +1420,93 @@ function buildCockpit(gl){
   for(const [y0,y1] of [[-0.60,-0.10],[0.10,0.60]])loop([[-1.44,y0,-0.55],[-1.44,y1,-0.55],[-1.44,y1,-0.10],[-1.44,y0,-0.10]],0.013,C.frame);
   box([-1.17,0,0.40],[0.22,0.72,0.06],0.04,C.seat);box([-1.38,0,-0.02],[0.05,0.72,0.37],0.04,C.seat);for(const y of [-0.24,0.24])box([-1.20,y,0.33],[0.20,0.012,0.02],0.006,C.seatD);
   box([-1.17,0,0.52],[0.20,0.70,0.08],0.02,C.base);
+  /* (2.43.0) the pedals' carrier: a beam across each footwell from the pedestal to the door's sill, on two feet (the levers: below) */
+  {const PV=[2.17,0,0.535];R3.pedPivot=PV;
+   for(const sy of [1,-1]){box([PV[0],0.475*sy,PV[2]+0.004],[0.016,0.330,0.013],0.006,C.pedalC);   // the carrier, 5 mm over the chin window's pane
+     for(const y of [0.185,0.79]){box([PV[0],y*sy,PV[2]+0.012],[0.032,0.022,0.012],0.005,C.base);for(const dx of [-0.02,0.02])add(gCyl([PV[0]+dx,y*sy,PV[2]],[PV[0]+dx,y*sy,PV[2]-0.0015],0.0045,0.0045,6),C.screw);}}
+  }
+  /* (2.43.0) the cockpit's floor plates (grey, screwed down) ahead of and beside the seats, as in the aircraft; the cabin behind keeps its rubber */
+  for(const sy of [1,-1]){const pl=(x0,x1,y0,y1)=>{box([(x0+x1)/2,sy*(y0+y1)/2,0.6185],[(x1-x0)/2,(y1-y0)/2,0.0015],0.001,C.plate);
+      const nx=Math.max(1,Math.round((x1-x0)/0.16)),ny=Math.max(1,Math.round((y1-y0)/0.16));
+      for(let i=0;i<=nx;i++)for(let j=0;j<=ny;j++){if(i>0&&i<nx&&j>0&&j<ny)continue;const px=x0+0.012+(x1-x0-0.024)*i/nx,py=sy*(y0+0.012+(y1-y0-0.024)*j/ny);add(gCyl([px,py,0.617],[px,py,0.6162],0.0042,0.0042,6),C.screw);}};
+    pl(1.866,1.976,0.165,0.80);pl(1.00,1.86,0.165,0.80);}
+  /* (2.43.0) what stands proud of the pedestal and the overhead: the knobs, the toggle switches and the circuit breakers, at the places
+     their pictures give (pedTexDraw, ovTexDraw); until 2.42 they were painted flat. About 9000 vertices, static, in the cockpit's mesh. */
+  {const nA=vnorm([-0.09,0,-0.179]),nB=vnorm([-0.04,0,-0.64]),nO=vnorm([-0.135,0,0.795]);
+   const pdP=(X,Y,d)=>{const A=Y<200,t=A?Y/200:(Y-200)/640,p=A?[2.159-0.179*t,0,0.30+0.09*t]:[1.98-0.64*t,0,0.39+0.04*t];return vadd([p[0],-0.145+X/300*0.29,p[2]],vscl(A?nA:nB,d||0));};
+   const ovP=(X,Y,d)=>{const t=Y/800;return vadd([1.205+0.785*t,-0.148+X/300*0.296,-0.739+0.133*t],vscl(nO,d||0));};
+   const proud=(pt,P)=>{for(const [X,Y,r,h] of pt.kn){const q=r/1000,hh=h/1000;add(gCyl(P(X,Y,0),P(X,Y,0.0016),q*1.2,q*1.2,12),[0.05,0.05,0.055]);add(gCyl(P(X,Y,0.0016),P(X,Y,hh),q,q*0.86,12),[0.115,0.12,0.13]);add(gCyl(P(X,Y,hh),P(X,Y,hh+0.0006),q*0.66,q*0.62,10),[0.27,0.275,0.29]);}
+     for(const [X,Y,s] of pt.tg){const a=P(X,Y,0.003),n=vnorm(vsub(P(X,Y,0.01),P(X,Y,0))),t=vnorm(vsub(P(X,Y+1,0),P(X,Y,0))),tip=vadd(a,vadd(vscl(n,0.013),vscl(t,0.0055*s)));
+       add(gCyl(P(X,Y,0),a,0.0044,0.0036,8),[0.52,0.53,0.55]);add(gCyl(a,tip,0.0015,0.0023,8),[0.80,0.81,0.82]);}
+     for(const [X,Y] of pt.cb)add(gCyl(P(X,Y,0),P(X,Y,0.0065),0.005,0.0046,8),[0.05,0.05,0.055]);};
+   proud(pedTexDraw({kn:[],tg:[],cb:[]}),pdP);proud(ovTexDraw({kn:[],tg:[],cb:[]}),ovP);
+   for(const sy of [-1,1])for(const [px,pz] of [[2.13,0.345],[2.0,0.41],[1.82,0.42],[1.60,0.434],[1.38,0.448],[1.38,0.60],[1.60,0.60],[1.82,0.60],[2.0,0.60],[2.13,0.555]])   // the pedestal's side panels: their screws
+     add(gCyl([px,sy*0.15,pz],[px,sy*0.1508,pz],0.004,0.004,6),C.screw);}
+  /* (2.45.0) what stands proud of the instrument panel (panelReliefT says where): the displays' bezels, the lower frames of the warning
+     unit and the switch unit, the round instruments' rings, the red guards of the EMER OFF switches, the displays' brightness knobs.
+     A bezel is its outline swept with a profile (mm in from the outline, mm proud): up the outer wall, across the top, down a chamfer
+     to the face, so the light catches its upper edge and the screen sits in a frame. The centre column and the pilot's wing go into
+     the cockpit's mesh; the other wing's parts are a mesh for each of its two fits (the copilot's displays, the trainer's screens). */
+  {const nPil=[-Math.cos(PT3.tilt),0,-Math.sin(PT3.tilt)],dnP=[-Math.sin(PT3.tilt),0,Math.cos(PT3.tilt)],pxmm=1/PNT.K;
+   const rrect=(X,Y,w,h,rc,n)=>{const o=[];for(const [cx,cy,a0] of [[X+w-rc,Y+rc,-90],[X+w-rc,Y+h-rc,0],[X+rc,Y+h-rc,90],[X+rc,Y+rc,180]])for(let i=0;i<=n;i++){const a=(a0+90*i/n)*DEG;o.push([cx+rc*Math.cos(a),cy+rc*Math.sin(a),Math.cos(a),Math.sin(a)]);}return o;};
+   const rcirc=(cx,cy,R,n)=>{const o=[];for(let i=0;i<n;i++){const a=i/n*2*Math.PI;o.push([cx+R*Math.cos(a),cy+R*Math.sin(a),Math.cos(a),Math.sin(a)]);}return o;};
+   const P_DISP=[[0,0],[0.5,5.0],[1.2,5.8],[3.0,5.8],[4.2,1.0]],P_LOW=[[0,0],[0.4,2.4],[0.9,2.9],[1.9,2.9],[2.7,0.9]],P_RING=[[0,0],[0.35,3.0],[0.9,3.6],[1.6,3.6],[2.4,1.0]],P_SLAB=[[0,0],[0.3,6.0],[1.0,7.0]];
+   const relief=(put,o)=>{for(const [X,Y,w,h,rc] of o.disp)for(const g of gBezel(rrect(X,Y,w,h,rc,4),P_DISP,nPil,dnP,pxmm))put(g,C.bezel);
+     for(const [X,Y,w,h,rc] of o.low)for(const g of gBezel(rrect(X,Y,w,h,rc,3),P_LOW,nPil,dnP,pxmm))put(g,C.bezel);
+     for(const [cx,cy,R] of o.ring)for(const g of gBezel(rcirc(cx,cy,R,28),P_RING,nPil,dnP,pxmm))put(g,C.ring);
+     for(const [X,Y,w,h,rc] of o.slab)for(const g of gBezel(rrect(X,Y,w,h,rc,2),P_SLAB,nPil,dnP,pxmm,true))put(g,C.guard);
+     for(const [px,py] of o.knob){put(gCyl(ptP(px,py,0),ptP(px,py,0.0015),0.0062,0.0062,12),[0.05,0.05,0.055]);put(gCyl(ptP(px,py,0.0015),ptP(px,py,0.011),0.0052,0.0045,12),[0.115,0.12,0.13]);put(gCyl(ptP(px,py,0.011),ptP(px,py,0.0116),0.0034,0.0032,10),[0.27,0.275,0.29]);}};
+   const Lr=panelLayoutT(true),Lt=panelLayoutT(false);relief(add,panelReliefT(Lr,'p'));R3.m.relO={};
+   for(const [k,L] of [['real',Lr],['train',Lt]]){const m=new MB();relief((g,col)=>m.add(g.P,g.N,col,g.I),panelReliefT(L,'o'));R3.m.relO[k]=m.upload(gl)[0]||null;}}
   R3.m.cockpit=b.upload(gl);
   /* glass: the roof windows' green tint */
   {const g=new MB();for(const sy of [-1,1]){const d=gBox([1.57,0.46*sy,-0.806],[0.36,0.26,0.002]);g.add(d.P,d.N,[0.24,0.52,0.36],d.I);}R3.m.cockpitGlass=g.upload(gl)[0];}
-  /* the pedals, the pilot's and the copilot's (linked): those of the left foot and those of the right foot each one mesh at rest, moved with the pedal input */
-  {const ped=ys=>{const c=new MB(),a=0.35,Rp=rotY(a);for(const y of ys){const T=[2.17,y,0.45];c.add(...(g=>[g.P,g.N,C.pedalC,g.I])(gRBox([0,0,0],[0.011,0.045,0.068],0.009)),{R:Rp,T});
-      c.add(...(g=>[g.P,g.N,C.pad,g.I])(gRBox([0,0,0],[0.004,0.040,0.058],0.003)),{R:Rp,T:vadd(T,mrot(Rp,[-0.013,0,0]))});
-      const foot=vadd(T,mrot(Rp,[0,0,0.066]));const g1=gSweep([foot,[2.215,y,0.545]],0.008,6,false);c.add(g1.P,g1.N,C.pedalC,g1.I);
-      const g2=gSweep([[2.215,y-0.03,0.548],[2.215,y+0.03,0.548]],0.012,8,false);c.add(g2.P,g2.N,C.pedalC,g2.I);}
-    return c.upload(gl)[0];};
-   R3.m.pedals=[[ped([0.28,-0.58]),-1],[ped([0.58,-0.28]),1]];}
+  /* the pedals, the pilot's and the copilot's (linked): those of the left foot and those of the right foot each one mesh at rest, turned
+     about their carrier with the pedal input. (2.43.0) As in the aircraft (photographs of P2+ cockpits): each an upright lever with a
+     ball knob on top and a tread bar to the outboard side, on a carrier beam across the footwell from the pedestal to the door's
+     sill. Until 2.42 a plate on a 10 cm stalk that ended in the air over the chin window. */
+  {const PV=R3.pedPivot;
+   const ped=list=>{const c=new MB(),ca=(g,col)=>c.add(g.P,g.N,col,g.I);for(const [y,d] of list){
+       ca(gRBox([PV[0],y,PV[2]],[0.021,0.015,0.019],0.006),C.base);                                           // the clamp on the carrier
+       ca(gSweep([[PV[0],y,PV[2]],[2.176,y,0.43],[2.186,y,0.318]],0.0085,8,false),C.pedalC);                   // the lever
+       ca(gRBox([2.187,y,0.305],[0.0135,0.0135,0.0135],0.0135),C.black);                                       // its ball knob
+       ca(gCyl([2.176,y+d*0.006,0.43],[2.176,y+d*0.118,0.43],0.0155,0.0155,12),C.pad);                          // the tread: a rubber bar to the outboard side
+       for(const t of [0.03,0.06,0.09])ca(gCyl([2.176,y+d*t,0.43],[2.176,y+d*(t+0.004),0.43],0.0168,0.0168,12),C.black);
+       ca(gCyl([2.176,y+d*0.118,0.43],[2.176,y+d*0.122,0.43],0.0175,0.0175,12),C.pedalC);}
+     return c.upload(gl)[0];};
+   R3.m.pedals=[[ped([[0.285,1],[-0.425,-1]]),-1],[ped([[0.425,1],[-0.285,-1]]),1]];}
   /* the cyclic (about its foot on the floor) and the collective (about its pivot behind the seat), each one mesh, drawn twice */
   {const c=new MB(),ca=(g,col,M)=>c.add(g.P,g.N,col,g.I,M);
    const g=gSweep(cpRound([[0,0,0],[0,0,-0.15],[-0.04,0,-0.28],[-0.10,0,-0.38]],0.05,4),0.012,10,false);ca(g,[0.10,0.10,0.11]);
    const Rg=rotY(0.17),Tg=[-0.10,0,-0.38];ca(gRBox([0,0,-0.065],[0.021,0.019,0.068],0.016),C.grip,{R:Rg,T:Tg});
-   ca(gRBox([0,0,-0.136],[0.012,0.012,0.006],0.005),[0.30,0.31,0.33],{R:Rg,T:Tg});ca(gRBox([0.022,0,-0.10],[0.008,0.008,0.012],0.006),[0.30,0.31,0.33],{R:Rg,T:Tg});
-   ca(gRBox([-0.018,0.012,-0.11],[0.006,0.006,0.006],0.005),[0.65,0.12,0.08],{R:Rg,T:Tg});
+   /* (2.43.0) the grip's head as in the aircraft: a wider block on top with the trim's four-way switch, the red AP/SAS cut-out, three
+      black buttons and a guarded red one, the radio's trigger in front, ribs on the grip. Until 2.42 a block and two studs. */
+   const M={R:Rg,T:Tg},cy=(a,b2,ra,rb,n,col)=>ca(gCyl(a,b2,ra,rb,n),col,M);
+   ca(gRBox([0.004,0,-0.143],[0.027,0.031,0.015],0.011),C.grip,M);
+   cy([0.004,-0.004,-0.157],[0.004,-0.004,-0.166],0.0075,0.006,10,[0.20,0.205,0.215]);ca(gRBox([0.004,-0.004,-0.169],[0.0045,0.0045,0.0045],0.0045),[0.30,0.31,0.33],M);   // the trim's switch
+   cy([0.016,0.019,-0.157],[0.016,0.019,-0.164],0.0058,0.0052,10,[0.72,0.10,0.07]);                                                                                  // AP/SAS cut-out
+   for(const [px,py] of [[-0.012,0.017],[-0.014,-0.019],[0.018,-0.02]])cy([px,py,-0.157],[px,py,-0.162],0.005,0.0045,8,[0.17,0.175,0.185]);
+   ca(gRBox([-0.021,0,-0.15],[0.006,0.012,0.008],0.003),[0.70,0.12,0.09],M);                                                                                        // the guarded one at the back
+   ca(gRBox([0.024,0,-0.105],[0.007,0.008,0.013],0.005),[0.22,0.225,0.24],M);                                                                                       // the trigger
+   for(const z of [-0.03,-0.045,-0.06,-0.075,-0.09])ca(gRBox([0,0,z],[0.0222,0.0202,0.0022],0.002),[0.035,0.035,0.04],M);
    R3.m.cyc=c.upload(gl)[0];}
   {const c=new MB(),ca=(g,col,M)=>c.add(g.P,g.N,col,g.I,M);
    ca(gSweep([[0,0,0],[0.50,0,-0.11]],0.016,10,false),[0.12,0.12,0.13]);
    const Rh=rotY(-0.21),Th=[0.52,0,-0.115];ca(gRBox([0.02,0,0],[0.055,0.03,0.032],0.02),C.grip,{R:Rh,T:Th});
    ca(gRBox([0.04,0,-0.034],[0.008,0.008,0.004],0.003),[0.70,0.12,0.08],{R:Rh,T:Th});ca(gRBox([0.0,0,-0.034],[0.008,0.008,0.004],0.003),[0.85,0.65,0.10],{R:Rh,T:Th});
    ca(gRBox([0.077,0,0],[0.004,0.022,0.022],0.004),[0.30,0.31,0.33],{R:Rh,T:Th});
+   /* (2.43.0) the two twist grips on the lever (engine 1 and 2) and the head's switches */
+   for(const [t0,t1] of [[0.56,0.69],[0.72,0.85]]){const p=t=>[0.50*t,0,-0.11*t];ca(gCyl(p(t0),p(t1),0.0215,0.0215,14),[0.07,0.07,0.075]);for(let i=1;i<5;i++){const t=t0+(t1-t0)*i/5;ca(gCyl(p(t),p(t+0.006),0.0228,0.0228,14),[0.03,0.03,0.035]);}}
+   {const M={R:Rh,T:Th};for(const [px,py,s] of [[-0.02,-0.014,1],[-0.02,0.014,-1],[0.058,-0.014,1]]){ca(gCyl([px,py,-0.032],[px,py,-0.036],0.0042,0.0036,8),[0.52,0.53,0.55],M);ca(gCyl([px,py,-0.036],[px+0.005*s,py,-0.049],0.0015,0.0023,8),[0.80,0.81,0.82],M);}
+    ca(gCyl([0.058,0.014,-0.032],[0.058,0.014,-0.043],0.0065,0.0056,10),[0.115,0.12,0.13],M);ca(gCyl([0.02,0,-0.032],[0.02,0,-0.038],0.008,0.007,10),[0.20,0.205,0.215],M);}
    R3.m.coll=c.upload(gl)[0];}
   {const c=new MB(),ca=(g,col,M)=>c.add(g.P,g.N,col,g.I,M);   // the rotor brake's handle under the overhead console's front: along it when off, pulled down when on
    ca(gSweep([[0,0,0],[-0.11,0,-0.019]],0.008,8,false),[0.10,0.10,0.11]);ca(gRBox([-0.128,0,-0.021],[0.026,0.017,0.013],0.010),[0.86,0.68,0.10]);ca(gRBox([-0.128,0,-0.021],[0.006,0.0175,0.0135],0.004),[0.05,0.05,0.05]);
    R3.m.rbr=c.upload(gl)[0];}
   /* the textured faces: the T (three quads with the static texture, three with the moving parts over them), the pedestal's two slopes, the overhead's underside */
   const tq=(r,off)=>{const [x0,y0,w,h]=r;return [...ptP(x0,y0,off),...ptP(x0+w,y0,off),...ptP(x0+w,y0+h,off),...ptP(x0,y0+h,off)];};
-  R3.m.ptS=[[0,0,PNT.C0,PNT.WH],[PNT.C0,0,PNT.C1-PNT.C0,PNT.H],[PNT.C1,0,PNT.W-PNT.C1,PNT.WH]].map(r=>({r,m:texQuad(gl,tq(r,0),[0,0,1,0,1,1,0,1])}));
+  {const N=PNT;R3.m.ptS=[[[0,0],[N.C0,0],[N.C0,N.WL],[N.C0-N.LW,N.WL],[0,N.WH]],[[N.C0,0],[N.C1,0],[N.C1,N.H],[N.C0,N.H]],[[N.C1,0],[N.W,0],[N.W,N.WH],[N.C1+N.LW,N.WL],[N.C1,N.WL]]]   // (2.46.0) the wings are pentagons
+     .map(pts=>({pts,m:texPoly(gl,[].concat(...pts.map(([a,c])=>ptP(a,c,0))),pts.length)}));}
   R3.m.ptD=['c','p','o'].map(id=>({id,m:texQuad(gl,tq([0,0,1,1],0.0008),[0,0,1,0,1,1,0,1])}));
   R3.tq=tq;
   {const lift=(p,n,d)=>vadd(p,vscl(n,d)),nA=vnorm([-0.09,0,-0.179]),nB=vnorm([-0.04,0,-0.64]),A0=2.159,A1=1.98,B1=1.34,w=0.145;
@@ -1286,6 +1521,7 @@ function buildCockpit(gl){
 function cpTexUp(gl,tex,cv){let tw=1,th=1;while(tw<cv.width)tw*=2;while(th<cv.height)th*=2;gl.bindTexture(gl.TEXTURE_2D,tex);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,tw,th,0,gl.RGBA,gl.UNSIGNED_BYTE,null);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,cv);gl.generateMipmap(gl.TEXTURE_2D);return [cv.width/tw,cv.height/th,tw,th];}
 function setUV(m,u0,v0,u1,v1){const gl=R3.gl;gl.bindBuffer(gl.ARRAY_BUFFER,m.vt);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([u0,v0,u1,v0,u1,v1,u0,v1]),gl.DYNAMIC_DRAW);}
+function setUVs(m,T){const gl=R3.gl;gl.bindBuffer(gl.ARRAY_BUFFER,m.vt);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(T),gl.DYNAMIC_DRAW);}
 function setPos(m,P){const gl=R3.gl;gl.bindBuffer(gl.ARRAY_BUFFER,m.vp);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(P),gl.STATIC_DRAW);}
 /* small drawing helpers for the pedestal and the overhead (canvas units: millimetres) */
 function cpUnit(x,X,Y,w,h,lab){pnlRR(x,X,Y,w,h,4);x.fillStyle='#17181b';x.fill();x.strokeStyle='rgba(255,255,255,0.13)';x.lineWidth=0.8;x.stroke();
@@ -1293,51 +1529,98 @@ function cpUnit(x,X,Y,w,h,lab){pnlRR(x,X,Y,w,h,4);x.fillStyle='#17181b';x.fill()
 function cpKnob(x,X,Y,r){x.fillStyle='#0b0c0e';x.beginPath();x.arc(X,Y,r+1.5,0,7);x.fill();const g=x.createRadialGradient(X-r*0.35,Y-r*0.35,0.5,X,Y,r);g.addColorStop(0,'#7a7e85');g.addColorStop(1,'#1f2125');x.fillStyle=g;x.beginPath();x.arc(X,Y,r,0,7);x.fill();
   x.strokeStyle='rgba(0,0,0,0.5)';x.lineWidth=0.5;for(let i=0;i<14;i++){const a=i/14*2*Math.PI;x.beginPath();x.moveTo(X+Math.cos(a)*r*0.78,Y+Math.sin(a)*r*0.78);x.lineTo(X+Math.cos(a)*r,Y+Math.sin(a)*r);x.stroke();}}
 function cpSeg(x,t,X,Y,size,col){x.font=`bold ${size}px "Courier New",monospace`;x.textAlign='center';x.textBaseline='middle';x.fillStyle=col||'#7ef08a';x.fillText(t,X,Y);}
-/* the pedestal's top, 300 mm wide, 840 long from the panel back (1.2 px a mm): the GPS with COM/NAV on the steep part; on the
-   long part the autopilot's mode panel (lit with the modes), the audio panel, the second COM/NAV, the transponder, the fire
-   extinguishing panel, the ADF and the ELT */
-function pedTexDraw(){const k=1.2,cv=P3.pedCv||(P3.pedCv=document.createElement('canvas'));cv.width=Math.round(300*k);cv.height=Math.round(840*k);const x=cv.getContext('2d');x.setTransform(k,0,0,k,0,0);
-  const g=x.createLinearGradient(0,0,0,840);g.addColorStop(0,'#26282c');g.addColorStop(1,'#202226');x.fillStyle=g;x.fillRect(0,0,300,840);
-  {let sd=17;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};for(let i=0;i<3000;i++){const a=rnd();x.fillStyle=a<0.5?`rgba(255,255,255,${(a*0.05).toFixed(3)})`:`rgba(0,0,0,${((a-0.5)*0.12).toFixed(3)})`;x.fillRect(rnd()*300,rnd()*840,0.9,0.9);}}
-  // the GPS with COM/NAV (the steep part, 0-200 mm): the screen with a moving-map look, the frequencies, the knobs
-  cpUnit(x,8,10,284,178,null);{pnlRR(x,58,24,170,116,3);x.fillStyle='#04070a';x.fill();x.save();pnlRR(x,58,24,170,116,3);x.clip();
-    x.strokeStyle='rgba(80,200,255,0.55)';x.lineWidth=0.8;x.beginPath();x.moveTo(70,130);x.lineTo(140,60);x.lineTo(215,40);x.stroke();x.fillStyle='#e040c0';x.beginPath();x.moveTo(140,82);x.lineTo(135,92);x.lineTo(145,92);x.closePath();x.fill();
-    x.strokeStyle='rgba(120,220,120,0.4)';x.beginPath();x.arc(140,92,40,0,7);x.stroke();cpSeg(x,'GS 0KT',180,34,7,'#e8eef2');cpSeg(x,'TRK 360',100,34,7,'#e8eef2');x.restore();
-    pnlRR(x,14,24,40,116,3);x.fillStyle='#04070a';x.fill();cpSeg(x,'118.70',34,40,7);cpSeg(x,'121.50',34,52,6,'#3fae49');cpSeg(x,'110.30',34,104,7);cpSeg(x,'113.90',34,116,6,'#3fae49');
-    cpKnob(x,258,60,13);cpKnob(x,258,118,13);['CDI','OBS','MSG','FPL','PROC'].forEach((t,i)=>{pnlRR(x,64+i*33,148,28,12,2);x.fillStyle='#2b2d32';x.fill();pnlLabel(x,t,78+i*33,154,4.4,'#d8dbe0');});
-    cpKnob(x,30,160,9);pnlLabel(x,'COM',30,174,4,'#9a9ea6');}
+function cpTog(x,X,Y){x.fillStyle='rgba(0,0,0,0.55)';x.beginPath();x.arc(X+0.6,Y+0.9,5.4,0,7);x.fill();x.fillStyle='#0c0d0f';x.beginPath();x.arc(X,Y,4.9,0,7);x.fill();x.fillStyle='#8d9096';x.beginPath();for(let i=0;i<6;i++){const a=i/6*2*Math.PI;x.lineTo(X+3.9*Math.cos(a),Y+3.9*Math.sin(a));}x.closePath();x.fill();x.fillStyle='#3a3c40';x.beginPath();x.arc(X,Y,2.3,0,7);x.fill();}
+function cpLcd(x,X,Y,w,h){pnlRR(x,X-1.2,Y-1.2,w+2.4,h+2.4,2.5);x.fillStyle='#0a0b0d';x.fill();x.strokeStyle='rgba(255,255,255,0.10)';x.lineWidth=0.4;x.stroke();pnlRR(x,X,Y,w,h,1.4);x.fillStyle='#020403';x.fill();}
+function cpKey(x,X,Y,w,h,t,s,c,tc){pnlRR(x,X,Y,w,h,1.2);x.fillStyle=c||'#2c2e33';x.fill();x.strokeStyle='rgba(0,0,0,0.75)';x.lineWidth=0.4;x.stroke();x.fillStyle='rgba(255,255,255,0.10)';x.fillRect(X+0.7,Y+0.5,w-1.4,0.7);if(t)pnlLabel(x,t,X+w/2,Y+h/2+0.2,s||3,tc||'#e6e8ec');}
+function cpGrain(x,w,h,seed,n){let sd=seed;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};for(let i=0;i<n;i++){const a=rnd();x.fillStyle=a<0.5?`rgba(255,255,255,${(a*0.05).toFixed(3)})`:`rgba(0,0,0,${((a-0.5)*0.12).toFixed(3)})`;x.fillRect(rnd()*w,rnd()*h,0.9,0.9);}}
+/* the pedestal's top, 300 mm wide, 840 long from the panel back. (2.43.0) Drawn at 2.4 px a mm (1.2 until 2.42, and in light
+   mode) and as densely as the aircraft's: on the steep part two GPS/COM/NAV units side by side and under them the two audio
+   panels with their rows of small knobs; on the long part the autopilot's mode panel (lit with the modes), the COM and the
+   VOR/ILS control heads, ADF and DME, the transponder, the intercom and the ELT, two blanking plates and the stowage with the
+   checklist. A typical fit: every operator's pedestal differs. Its knobs and switches stand proud (buildCockpit takes their
+   places from here: called with parts it draws nothing and fills them in, millimetres: kn [X,Y,r,h], tg [X,Y,lean]). */
+function pedTexDraw(parts){const col=!!parts,k=col?1:gfxLite()?1.2:2.4;let x,cv=null;
+  if(col)x=cpNullCtx();else{cv=P3.pedCv||(P3.pedCv=document.createElement('canvas'));cv.width=Math.round(300*k);cv.height=Math.round(840*k);x=cv.getContext('2d');x.setTransform(k,0,0,k,0,0);}
+  const K=(X,Y,r,h)=>{cpKnob(x,X,Y,r);if(col)parts.kn.push([X,Y,r,h||r*1.4]);},T=(X,Y,s)=>{cpTog(x,X,Y);if(col)parts.tg.push([X,Y,s||1]);};
+  const lab=(t,X,Y,s,c,al)=>pnlLabel(x,t,X,Y,s||3,c||'#c9ccd2',al),AMB='#ff9a3c',GRN='#8af08f';
+  const g=x.createLinearGradient(0,0,0,840);g.addColorStop(0,'#26282c');g.addColorStop(1,'#202226');x.fillStyle=g;x.fillRect(0,0,300,840);cpGrain(x,300,840,17,3000);
+  // the two GPS/COM/NAV units (the steep part): the frequencies, the map, the keys, the knobs
+  [[6,['118.700','121.500','110.30','113.90']],[153,['122.800','119.100','114.70','108.90']]].forEach(([X0,f],u)=>{cpUnit(x,X0,6,141,90,null);
+    cpLcd(x,X0+7,14,33,52);lab('COM',X0+9,18.5,2.6,'#7fd0ff','left');cpSeg(x,f[0],X0+23.5,25,5.6,'#eaf6ff');cpSeg(x,f[1],X0+23.5,32,5,'#62c8ff');lab('VLOC',X0+9,42.5,2.6,'#7fd0ff','left');cpSeg(x,f[2],X0+23.5,49,5.6,'#eaf6ff');cpSeg(x,f[3],X0+23.5,56,5,'#62c8ff');
+    cpLcd(x,X0+44,14,72,52);x.save();pnlRR(x,X0+44,14,72,52,1.4);x.clip();x.fillStyle='#06131c';x.fillRect(X0+44,14,72,52);
+    x.fillStyle='rgba(60,120,70,0.55)';x.beginPath();x.ellipse(X0+62+u*20,40,20,12,0.5,0,7);x.fill();x.fillStyle='rgba(40,90,150,0.6)';x.beginPath();x.ellipse(X0+100-u*30,56,16,7,-0.3,0,7);x.fill();
+    x.strokeStyle='#e040c0';x.lineWidth=0.9;x.beginPath();x.moveTo(X0+50,62);x.lineTo(X0+80,42);x.lineTo(X0+110,20);x.stroke();x.strokeStyle='rgba(255,255,255,0.5)';x.lineWidth=0.4;x.beginPath();x.arc(X0+80,46,16,0,7);x.stroke();
+    x.fillStyle='#ffffff';x.beginPath();x.moveTo(X0+80,42);x.lineTo(X0+77,49);x.lineTo(X0+83,49);x.closePath();x.fill();lab(u?'DTK 284':'TRK 360',X0+56,18,2.6,'#e8eef2');lab(u?'DIS 12.4':'GS 0 KT',X0+104,18,2.6,'#e8eef2');lab(u?'NAV':'MAP',X0+108,62,2.6,'#7ef08a');x.restore();
+    ['RNG','DCT','MENU','CLR','ENT'].forEach((t,i)=>cpKey(x,X0+120,14+i*10.6,16,9,t,2.5));['CDI','OBS','MSG','FPL','PROC'].forEach((t,i)=>cpKey(x,X0+44+i*14.6,70,13,8,t,2.5));
+    K(X0+19,81,6,9);K(X0+128,81,6.6,8);K(X0+128,81,4,14);});
+  // the two audio panels: a row of six volume knobs, a row of four and the transmit selector, four keys
+  [[6,'AUDIO · COPILOT'],[153,'AUDIO · PILOT']].forEach(([X0,t])=>{cpUnit(x,X0,100,141,94,null);lab(t,X0+70.5,106,3,'#9a9ea6');
+    ['VHF 1','VHF 2','NAV 1','NAV 2','ADF','DME'].forEach((n,i)=>{K(X0+15+i*22.2,122,4.4,9);lab(n,X0+15+i*22.2,131.5,2.5);});
+    ['ICS','VOX','MKR','PA'].forEach((n,i)=>{K(X0+15+i*22.2,150,4.4,9);lab(n,X0+15+i*22.2,159.5,2.5);});K(X0+114,150,8,10);lab('TX SEL',X0+114,163,2.5);
+    ['HOT','EMER','SPKR','ISOL'].forEach((n,i)=>cpKey(x,X0+9+i*23,171,20,10,n,2.7,i===0?'#38463a':null,i===0?'#bfe8bf':null));cpKey(x,X0+104,171,28,10,'CALL',2.7);});
   // the autopilot's mode panel: SAS, ATT, HDG, ALT, IAS, HOV, VS, lit when on
-  {cpUnit(x,8,206,284,64,'AFCS');const m=[['SAS',cfg.sas!==false],['ATT',!!cfg.attHold],['HDG',!!(AFCS.hdg||cfg.hdgHold)],['ALT',!!AFCS.alt],['IAS',!!AFCS.ias],['HOV',!!AFCS.hov],['VS',!!AFCS.vs]];
-   m.forEach(([t,on],i)=>{const X=16+i*39.5;pnlRR(x,X,222,34,36,3);x.fillStyle='#2a2c31';x.fill();x.strokeStyle='rgba(0,0,0,0.6)';x.stroke();pnlRR(x,X+4,226,26,10,2);x.fillStyle=on?'#7ef08a':'#1d2a1f';x.fill();pnlLabel(x,t,X+17,246,6.4,'#e8eaee');});}
-  // the audio panel
-  {cpUnit(x,8,278,284,70,'AUDIO');['COM1','COM2','NAV1','NAV2','ADF','MKR','INT','SPKR'].forEach((t,i)=>{const X=18+(i%4)*48,Y=292+Math.floor(i/4)*24;pnlRR(x,X,Y,40,18,2);x.fillStyle=i===0||i===6?'#38463a':'#2d3035';x.fill();pnlLabel(x,t,X+20,Y+9,5.4,i===0||i===6?'#bfe8bf':'#d0d3d8');});
-   cpKnob(x,232,304,10);cpKnob(x,266,304,10);cpKnob(x,249,334,8);}
-  // the second COM/NAV and the transponder, green figures
-  const radio=(Y,h,lab,figs)=>{cpUnit(x,8,Y,284,h,lab);figs.forEach(([t,w],i)=>{const X=20+i*(w+10);pnlRR(x,X,Y+16,w,h-26,2);x.fillStyle='#020302';x.fill();cpSeg(x,t,X+w/2,Y+16+(h-26)/2,15,i?'#4fb85a':'#8af08f');});cpKnob(x,262,Y+h/2+4,14);};
-  radio(356,84,'COM / NAV 2',[['121.50',100],['118.70',100]]);radio(448,66,'XPDR',[['7000',90],['ALT',58]]);
-  // the fire extinguishing panel: two guarded switches, the test
-  {cpUnit(x,8,522,284,74,'FIRE EXTING');[['ENG I',60],['ENG II',150]].forEach(([t,X])=>{pnlRR(x,X,538,58,40,3);x.fillStyle='#1a0d0c';x.fill();pnlRR(x,X+14,542,30,30,2);x.fillStyle='#8e1a14';x.fill();x.fillStyle='rgba(255,255,255,0.2)';x.fillRect(X+16,544,26,4);pnlLabel(x,t,X+29,586,5.4,'#e8eaee');});
-   pnlRR(x,232,546,40,22,3);x.fillStyle='#2d3035';x.fill();pnlLabel(x,'TEST',252,557,5.4,'#e8eaee');}
-  // the ADF and the ELT's switch
-  {cpUnit(x,8,604,284,74,'ADF');pnlRR(x,20,620,150,46,2);x.fillStyle='#020302';x.fill();cpSeg(x,'0350.0',95,643,15,'#8af08f');cpKnob(x,206,645,12);cpKnob(x,252,645,12);
-   cpUnit(x,8,684,284,42,'ELT');pnlRR(x,120,698,60,20,3);x.fillStyle='#2d3035';x.fill();pnlLabel(x,'ARM',150,708,5.4,'#e8eaee');x.fillStyle='#5a1712';x.beginPath();x.arc(214,708,6,0,7);x.fill();}
-  // placards and the stowage at the back
-  cpUnit(x,8,732,284,100,null);pnlLabel(x,'MAP STOWAGE',150,782,6,'#6f747c');
-  return cv;}
-function pedKey(){return [cfg.sas!==false,!!cfg.attHold,!!(AFCS.hdg||cfg.hdgHold),!!AFCS.alt,!!AFCS.ias,!!AFCS.hov,!!AFCS.vs].join('');}
-/* the overhead console's underside, 300 mm wide and 800 long (its top edge the rear end, so it reads with the head back): the
-   circuit breakers in their groups, the switch rows towards the windshield, the rotor brake's slot */
-function ovTexDraw(){const k=1.2,cv=document.createElement('canvas');cv.width=Math.round(300*k);cv.height=Math.round(800*k);const x=cv.getContext('2d');x.setTransform(k,0,0,k,0,0);
-  x.fillStyle='#24262a';x.fillRect(0,0,300,800);{let sd=23;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};for(let i=0;i<2800;i++){const a=rnd();x.fillStyle=a<0.5?`rgba(255,255,255,${(a*0.05).toFixed(3)})`:`rgba(0,0,0,${((a-0.5)*0.12).toFixed(3)})`;x.fillRect(rnd()*300,rnd()*800,0.9,0.9);}}
-  const groups=[['ENGINE I',['FADEC','IGN','START','FUEL V','P PUMP','EECU']],['ENGINE II',['FADEC','IGN','START','FUEL V','P PUMP','EECU']],['DC POWER',['BUS 1','BUS 2','ESS 1','ESS 2','SHED 1','SHED 2']],
-    ['AVIONICS',['COM 1','COM 2','NAV 1','NAV 2','XPDR','GPS']],['FLIGHT CTRL',['SAS','AP','TRIM','HYD 1','HYD 2','SERVO']],['INSTRUMENTS',['PFD','ATT','ALT','RAD ALT','HSI','CLOCK']],['LIGHTS',['INST','CABIN','NAV','A-COLL','LDG','SRCH']]];
-  groups.forEach(([g,list],j)=>{const Y=14+j*82;cpUnit(x,8,Y,284,74,g);list.forEach((t,i)=>{const X=30+i*46,Yc=Y+40;x.fillStyle='#0c0d0f';x.beginPath();x.arc(X,Yc,8.5,0,7);x.fill();x.fillStyle='#e8e8e4';x.beginPath();x.arc(X,Yc,6.4,0,7);x.fill();x.fillStyle='#111214';x.beginPath();x.arc(X,Yc,5.2,0,7);x.fill();
-    pnlLabel(x,t,X,Yc+16,4.4,'#d8dbe0');pnlLabel(x,String(5*(1+(i+j)%3)),X,Yc-14,3.8,'#9a9ea6');});});
-  // the switch rows: the lights' dimmers, the wiper, the ventilation, the intercom
-  {const Y=600;cpUnit(x,72,Y,220,90,'LIGHTS · CABIN');['INST','CONSOLE','DOME','CABIN'].forEach((t,i)=>{cpKnob(x,98+i*54,Y+42,10);pnlLabel(x,t,98+i*54,Y+66,4.6,'#d8dbe0');});}
-  {cpUnit(x,8,600,58,188,null);x.fillStyle='#07080a';pnlRR(x,30,612,14,166,5);x.fill();pnlLabel(x,'ROTOR',37,700,4.4,'#ffb300');pnlLabel(x,'BRAKE',37,707,4.4,'#ffb300');pnlLabel(x,'PULL',22,640,4.2,'#c9ccd1');}
-  {const Y=698;cpUnit(x,72,Y,220,90,'MISC');['WIPER','VENT','HTR','ICS'].forEach((t,i)=>{const X=98+i*54;x.fillStyle='#0c0d0f';x.beginPath();x.arc(X,Y+40,7,0,7);x.fill();x.strokeStyle='#c9ccd1';x.lineWidth=3;x.lineCap='round';x.beginPath();x.moveTo(X,Y+40);x.lineTo(X,Y+30);x.stroke();x.lineCap='butt';x.fillStyle='#d8dbe0';x.beginPath();x.arc(X,Y+30,3.2,0,7);x.fill();pnlLabel(x,t,X,Y+62,4.8,'#d8dbe0');});}
-  return cv;}
+  {cpUnit(x,8,202,284,66,null);lab('AFCS',22,208.5,3.2,'#9a9ea6');const m=[['SAS',cfg.sas!==false],['ATT',!!cfg.attHold],['HDG',!!(AFCS.hdg||cfg.hdgHold)],['ALT',!!AFCS.alt],['IAS',!!AFCS.ias],['HOV',!!AFCS.hov],['VS',!!AFCS.vs]];
+   m.forEach(([t,on],i)=>{const X=15+i*33.4;pnlRR(x,X,214,29,34,2.5);x.fillStyle='#2a2c31';x.fill();x.strokeStyle='rgba(0,0,0,0.6)';x.lineWidth=0.5;x.stroke();pnlRR(x,X+3.5,218,22,8,1.5);x.fillStyle=on?'#7ef08a':'#1d2a1f';x.fill();pnlLabel(x,t,X+14.5,238,5.6,'#e8eaee');});
+   K(268,232,8.5,11);lab('ALT A',268,246,2.6);lab('PUSH SYNC',268,251,2.2,'#8a8e96');cpKey(x,252,252,32,10,'TEST',2.7);}
+  // the control heads: the active frequency large, the standby small, the transfer key, the double knob
+  const head=(X0,Y,t,a,s)=>{lab(t,X0+8,Y+4.5,2.9,'#9a9ea6','left');cpLcd(x,X0+2,Y+10,84,31);cpSeg(x,a,X0+32,Y+26,11.5,AMB);lab('STBY',X0+70,Y+17,2.3,'#7a5a3a');cpSeg(x,s,X0+70,Y+30,5,AMB);
+    cpKey(x,X0+90,Y+10,15,13,'\u21C4',4.6);cpKey(x,X0+90,Y+27,15,13,'CH',2.6);K(X0+119,Y+26,8,9);K(X0+119,Y+26,4.6,15);};
+  cpUnit(x,8,272,284,58,null);head(12,275,'VHF COM 1','118.700','121.500');head(152,275,'VHF COM 2','122.800','119.100');
+  cpUnit(x,8,334,284,58,null);head(12,337,'VOR / ILS 1','110.30','113.90');head(152,337,'VOR / ILS 2','114.70','108.90');
+  cpUnit(x,8,396,284,58,null);head(12,399,'ADF','0350.0','0412.5');
+  {lab('DME',160,403.5,2.9,'#9a9ea6','left');cpLcd(x,154,409,84,31);cpSeg(x,'12.4',180,425,11.5,AMB);lab('NM',204,430,2.6,'#b06a2c');cpSeg(x,'118',224,421,5.4,AMB);lab('KT',224,429,2.3,'#b06a2c');
+   ['N1','HLD','N2'].forEach((t,i)=>cpKey(x,244,409+i*10.6,18,9,t,2.5));K(275,425,6,9);}
+  // the transponder
+  {cpUnit(x,8,458,284,62,null);lab('XPDR',20,464.5,2.9,'#9a9ea6','left');cpLcd(x,14,470,92,40);cpSeg(x,'7000',52,490,17,GRN);cpSeg(x,'ALT',90,481,4.6,GRN);cpSeg(x,'FL012',90,499,4,'#4fb85a');
+   for(let i=0;i<8;i++)cpKey(x,114+(i%4)*19,470+Math.floor(i/4)*21,16,18,String(i),5);cpKey(x,192,470,24,18,'IDT',3.2,'#39424c');cpKey(x,192,491,24,18,'VFR',3.2);K(252,490,9,10);
+   ['OFF','SBY','ON','ALT'].forEach((t,i)=>{const a=(-150+i*40)*Math.PI/180;lab(t,252+17*Math.sin(a),490-17*Math.cos(a),2.3);});}
+  // the intercom and the ELT
+  {cpUnit(x,8,524,284,60,null);lab('ICS',20,530.5,2.9,'#9a9ea6','left');['HOT MIC','VOX','CALL'].forEach((t,i)=>{T(32+i*30,558,i===1?-1:1);lab(t,32+i*30,543,2.4);});
+   K(128,556,6,9);lab('ICS VOL',128,569,2.4);K(156,556,6,9);lab('SQL',156,569,2.4);
+   pnlRR(x,186,538,48,40,2.5);x.fillStyle='#3a1210';x.fill();x.strokeStyle='#b3261e';x.lineWidth=0.8;x.stroke();lab('ELT',210,544,3,'#ffd0c8');T(210,560,-1);lab('ON · ARM · TEST',210,573,2.1,'#ffd0c8');
+   x.fillStyle='#5a1712';x.beginPath();x.arc(252,558,4.5,0,7);x.fill();x.strokeStyle='#0a0a0a';x.lineWidth=0.8;x.stroke();lab('XMIT',252,569,2.4);}
+  // two blanking plates, one with the 28 V socket
+  {cpUnit(x,8,588,139,46,null);cpUnit(x,153,588,139,46,null);x.fillStyle='#07080a';x.beginPath();x.arc(222,611,10,0,7);x.fill();x.strokeStyle='#5d6066';x.lineWidth=1.4;x.stroke();x.fillStyle='#1c1d20';x.beginPath();x.arc(222,611,5,0,7);x.fill();lab('28 V DC  10 A',222,627,2.5);}
+  // the stowage at the back: the checklist and a folded chart in it
+  {cpUnit(x,8,638,284,194,null);pnlRR(x,20,650,260,172,5);x.fillStyle='#0b0c0e';x.fill();x.strokeStyle='rgba(255,255,255,0.10)';x.lineWidth=0.8;x.stroke();
+   x.save();x.translate(96,738);x.rotate(-0.07);x.fillStyle='#d9d4bf';x.fillRect(-58,-72,116,144);x.fillStyle='#c8b23a';x.fillRect(-58,-72,116,20);pnlLabel(x,'EC135 P2+',0,-62,6,'#1a1a1a');pnlLabel(x,'NORMAL PROCEDURES',0,-44,4.2,'#333');
+   x.fillStyle='rgba(40,40,40,0.55)';for(let i=0;i<13;i++)x.fillRect(-48,-34+i*7.6,60+((i*37)%34),1.1);x.restore();
+   x.save();x.translate(212,742);x.rotate(0.10);x.fillStyle='#c9d6c2';x.fillRect(-44,-66,88,132);x.strokeStyle='rgba(70,110,150,0.6)';x.lineWidth=0.8;x.beginPath();x.moveTo(-40,-20);x.bezierCurveTo(-10,-40,10,10,40,-8);x.stroke();
+   x.strokeStyle='rgba(150,60,60,0.5)';x.beginPath();x.arc(4,18,22,0,7);x.stroke();x.strokeStyle='rgba(0,0,0,0.18)';x.beginPath();x.moveTo(0,-66);x.lineTo(0,66);x.moveTo(-44,0);x.lineTo(44,0);x.stroke();x.restore();}
+  return col?parts:cv;}
+function pedKey(){return [cfg.sas!==false,!!cfg.attHold,!!(AFCS.hdg||cfg.hdgHold),!!AFCS.alt,!!AFCS.ias,!!AFCS.hov,!!AFCS.vs,gfxLite()].join('');}
+/* the overhead console's underside, 300 mm wide and 800 long (its top edge the rear end, so it reads with the head back).
+   (2.43.0) As in the aircraft (a photograph of the panel): the circuit breakers in long slots that run fore and aft, four slots a
+   side, two banks, each slot outlined and its bus named, every breaker labelled; system I on the left, II on the right. Towards
+   the windshield the switch panel: tests, fuel pumps, avionics masters and inverter, lights and pitot heating, the dimmers; beside
+   it the rotor brake's slot. The breakers (cb [X,Y]), the switches and the knobs stand proud (see pedTexDraw). Until 2.42: seven
+   rows of six breakers across. */
+function ovTexDraw(parts){const col=!!parts,k=col?1:gfxLite()?1.2:2.4;let x,cv=null;
+  if(col)x=cpNullCtx();else{cv=document.createElement('canvas');cv.width=Math.round(300*k);cv.height=Math.round(800*k);x=cv.getContext('2d');x.setTransform(k,0,0,k,0,0);}
+  const K=(X,Y,r,h)=>{cpKnob(x,X,Y,r);if(col)parts.kn.push([X,Y,r,h||r*1.4]);},T=(X,Y,s)=>{cpTog(x,X,Y);if(col)parts.tg.push([X,Y,s||1]);};
+  const LN='#cfe9d6',lab=(t,X,Y,s,c,al)=>pnlLabel(x,t,X,Y,s||2.6,c||LN,al);
+  x.fillStyle='#1b1c1f';x.fillRect(0,0,300,800);cpGrain(x,300,800,23,2800);
+  const BUS=[[['ESS BUS I',['FADEC','START','IGN','FUEL-V','HYD-P','WARN','CAD','VEMD','FIRE-E','N2']],['SHED BUS I',['PITOT','HTR-CP','LDG LT','POS LT','TRIM','P/R SAS','WIPER','VENT','CKPT LT','BLW']],
+     ['AVIONIC ESS I',['AP 1','ADC 1','AHRS 1','FCDM 1','PFD 1','ND 1','ICS 1','COM 1','NAV 1','XPDR']],['AVIONIC SHED I',['GPS 1','MKR','ADF','RAD ALT','DME','MFD','DTS','AUX 1','AUX 2','SPARE']],
+     ['BATT BUS',['STBY HOR','ELT','HOR BAT','FUZZ','EMER LT','CLOCK','FLOATS','FDR','CVR','UMS']],['AC BUS I',['INV 1','AC SPLY','26 V','115 V','XFER-F','PRIME 1','GEN 1','BUS TIE','SYNC','SPARE']]],
+    [['ESS BUS II',['FADEC','START','IGN','FUEL-V','HYD-P','WARN','CAD','VEMD','FIRE-D','N2']],['SHED BUS II',['PITOT','HTR-PL','LDG LT','A-COLL','INSTR LT','YAW SAS','MAST MM','PAX BLW','CARGO','HTG']],
+     ['AVIONIC ESS II',['AP 2','ADC 2','AHRS 2','FCDM 2','PFD 2','ND 2','ICS 2','COM 2','NAV 2','DME']],['AVIONIC SHED II',['GPS 2','VOR 2','ILS 2','XPDR 2','SAT COM','MOV MAP','EFB','USB','AUX','SPARE']],
+     ['AC BUS II',['INV 2','AC SPLY','26 V','115 V','XFER-A','PRIME 2','GEN 2','BUS TIE','SYNC','SPARE']],['MISSION',['HOIST','HOOK','SRCH LT','FLIR','NVG','PA','SIREN','CABIN LT','CAMERA','SPARE']]]];
+  for(let h=0;h<2;h++)for(let bk=0;bk<2;bk++){const X0=h?154:8,Y0=bk?286:30;pnlRR(x,X0,Y0-22,138,250,4);x.fillStyle='#17181b';x.fill();x.strokeStyle='rgba(255,255,255,0.10)';x.lineWidth=0.6;x.stroke();
+    for(const [sx,sy] of [[X0+4,Y0-18],[X0+134,Y0-18],[X0+4,Y0+224],[X0+134,Y0+224]])pnlScrew(x,sx,sy,1.5);
+    for(let j=0;j<3;j++){const [nm,list]=BUS[h][bk*3+j],Xc=X0+12+j*44;lab(nm,Xc+13,Y0-12,2.7);x.strokeStyle=LN;x.lineWidth=0.5;x.beginPath();x.moveTo(Xc-6,Y0-5);x.lineTo(Xc-6,Y0-7.5);x.lineTo(Xc+33,Y0-7.5);x.lineTo(Xc+33,Y0-5);x.stroke();
+      pnlRR(x,Xc-7.5,Y0-1,15,222,7.5);x.fillStyle='#101113';x.fill();x.strokeStyle=LN;x.lineWidth=0.6;x.stroke();
+      for(let i=0;i<10;i++){const Y=Y0+12+i*21.8;x.fillStyle='#06070a';x.beginPath();x.arc(Xc,Y,6.2,0,7);x.fill();x.strokeStyle='#e8e8e4';x.lineWidth=0.9;x.beginPath();x.arc(Xc,Y,5.4,0,7);x.stroke();
+        if(col)parts.cb.push([Xc,Y]);lab(list[i],Xc+9.5,Y-0.8,2.5,LN,'left');lab(String([5,7.5,10,3,15,2,25][(i*3+j+h+bk)%7]),Xc+9.5,Y+3.2,1.9,'#8fa697','left');}}}
+  x.strokeStyle='rgba(255,255,255,0.12)';x.lineWidth=0.8;x.beginPath();x.moveTo(150,6);x.lineTo(150,540);x.stroke();lab('SYSTEM I',77,4.5,2.8,'#9fb5a6');lab('SYSTEM II',223,4.5,2.8,'#9fb5a6');
+  // the switch panel towards the windshield
+  const row=(Y,ttl,list)=>{pnlRR(x,72,Y,220,42,3);x.fillStyle='#17181b';x.fill();x.strokeStyle=LN;x.lineWidth=0.5;x.stroke();x.fillStyle='#17181b';x.fillRect(80,Y-2,ttl.length*1.95+6,4);lab(ttl,83,Y,2.8,LN,'left');
+    list.forEach(([t,s],i)=>{const X=98+i*54;T(X,Y+19,s);lab(t,X,Y+33,2.6);lab(s<0?'OFF':'ON',X+11,Y+13,2,'#8fa697');});};
+  row(550,'TEST',[['FIRE E/W',-1],['WARN UNIT',-1],['HYD',-1],['LAMP',-1]]);row(598,'FUEL PUMPS',[['PRIME I',-1],['PRIME II',-1],['XFER F',1],['XFER A',1]]);
+  row(646,'ELECTRICAL',[['AVIO MSTR I',1],['AVIO MSTR II',1],['INVERTER',1],['BUS TIE',1]]);row(694,'LIGHTS · PITOT',[['A-COLL',1],['POS',1],['PITOT I',-1],['PITOT II',-1]]);
+  {pnlRR(x,72,742,220,48,3);x.fillStyle='#17181b';x.fill();x.strokeStyle=LN;x.lineWidth=0.5;x.stroke();['INSTR','CONSOLE','CKPT','VENT'].forEach((t,i)=>{K(98+i*54,762,8,10);lab(t,98+i*54,780,2.6);});}
+  {cpUnit(x,8,548,58,242,null);x.fillStyle='#07080a';pnlRR(x,30,560,14,218,5);x.fill();pnlLabel(x,'ROTOR',37,660,4.4,'#ffb300');pnlLabel(x,'BRAKE',37,667,4.4,'#ffb300');pnlLabel(x,'PULL',21,600,3.4,'#c9ccd1');}
+  return col?parts:cv;}
 /* the panel's resolution: texels a nominal pixel, from the screen's (about 0.75 m to the panel) */
 function panel3dK(){const dpr=typeof devicePixelRatio==='number'&&devicePixelRatio>0?devicePixelRatio:1;let f=(R3.h||800)*dpr/2/Math.tan((R3.cam&&R3.cam.fov||1.3)/2)*0.001/0.78;
   f*=P3_K;return gfxLite()?1:f>1.6?2:f>1.1?1.5:1;}   // texels per nominal pixel
@@ -1346,7 +1629,7 @@ function panel3dK(){const dpr=typeof devicePixelRatio==='number'&&devicePixelRat
 function panel3dTick(){const gl=R3.gl;if(!R3.panelCv||!R3.ptTex)return;const k=panel3dK(),L=panelLayoutT(),key=[k,!!L.real,cfg.hud!==false].join('|'),t=R3.time;
   if(key!==P3.key){P3.key=key;P3.k=k;P3.ks=Math.min(k,2048/PNT.W);P3.L=L;
     const st=panelStaticT(L,P3.ks),su=cpTexUp(gl,R3.ptTex,st);P3.tw=su[2];P3.th=su[3];
-    for(const q of R3.m.ptS){const [x0,y0,w,h]=q.r;setUV(q.m,x0*P3.ks/P3.tw,y0*P3.ks/P3.th,(x0+w)*P3.ks/P3.tw,(y0+h)*P3.ks/P3.th);}
+    for(const q of R3.m.ptS)setUVs(q.m,[].concat(...q.pts.map(([a,c])=>[a*P3.ks/P3.tw,c*P3.ks/P3.th])));
     let aw=1,ah=1;while(aw<L.AW*k)aw*=2;while(ah<L.AH*k)ah*=2;P3.aw=aw;P3.ah=ah;gl.bindTexture(gl.TEXTURE_2D,R3.paTex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,aw,ah,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
     for(const q of R3.m.ptD){const d=L.dyn.find(e=>e.id===q.id),cv=P3.cv[q.id]||(P3.cv[q.id]=document.createElement('canvas'));cv.width=Math.ceil(d.r[2]*k);cv.height=Math.ceil(d.r[3]*k);
       q.ax=Math.round(d.a[0]*k);q.ay=Math.round(d.a[1]*k);q.d=d;setPos(q.m,R3.tq(d.r,0.0008));setUV(q.m,q.ax/aw,q.ay/ah,(q.ax+cv.width)/aw,(q.ay+cv.height)/ah);}
@@ -1370,10 +1653,12 @@ function drawCockpit(){
   const gl=R3.gl,R=qmat(S.q);if(!R3.m.cockpit)return;
   const keep=R3.vp;R3.vp=cockpitVP();
   const M=m4model(R,S.pos),pr=R3.pr.cpt||R3.pr.lit;for(const m of R3.m.cockpit)drawMesh(pr,m,M);
+  {const ro=R3.m.relO&&(cfg.realPanel?R3.m.relO.real:cfg.hud!==false?R3.m.relO.train:null);if(ro)drawMesh(pr,ro,M);}   // (2.45.0) the other wing's bezels, as the profile has it
   /* (2.26.3) the pedals show the feet's push from the datum: trimmed, both stand level at the bottom of the view. Drawn at their
      true place, the torque's left pedal in the hover stood forward and the right one back, lower in the picture and cut more by
      its bottom edge (the true position: the HUD's pedal bar) */
-  for(const [m,sg] of R3.m.pedals)drawMesh(pr,m,m4model(R,vadd(S.pos,mrot(R,[0.06*clamp(S.ctl.ped-TRIM.ped,-1,1)*sg,0,0]))));
+  {const a=-0.42*clamp(S.ctl.ped-TRIM.ped,-1,1),pv=R3.pedPivot;   // (2.43.0) the levers turn about the carrier: 24° at full travel, the tread 4.5 cm
+   for(const [m,sg] of R3.m.pedals){const Ry=rotY(a*sg);drawMesh(pr,m,m4model(mmul(R,Ry),vadd(S.pos,mrot(R,vsub(pv,mrot(Ry,pv))))));}}
   /* (2.29.0) the cyclics lean with the stick (11.5° at full travel), the collectives rise with the lever (±8.6° about its middle) */
   const Rc=mmul(R,mmul(rotY(-0.20*clamp(S.ctl.lon,-1,1)),rotX(0.20*clamp(S.ctl.lat,-1,1)))),Rk=mmul(R,rotY(0.30*(clamp(S.ctl.col,0,1)-0.5)));
   for(const yc of [0.42,-0.42])drawMesh(pr,R3.m.cyc,m4model(Rc,vadd(S.pos,mrot(R,[1.95,yc,0.60]))));
@@ -1477,7 +1762,7 @@ function drawMesh(pr,m,M,alpha=1,parts){const gl=R3.gl;gl.useProgram(pr.p);
   gl.uniform3fv(pr.u.uFog,R3.fog);if(pr.u.uSpec)gl.uniform1f(pr.u.uSpec,R3.spec||0);if(pr.u.uWash)gl.uniform4fv(pr.u.uWash,R3.wash||[0,0,0,1]);if(pr.u.uT)gl.uniform1f(pr.u.uT,R3.time);if(pr.u.uCloud)gl.uniform1f(pr.u.uCloud,cfg.cloud);if(pr.u.uWind)gl.uniform2fv(pr.u.uWind,R3.windXY||[0,0]);if(pr.u.uNight)gl.uniform1f(pr.u.uNight,R3.night||0);if(pr.u.uFogK)gl.uniform1f(pr.u.uFogK,R3.fogK||0.00026);if(pr.u.uSunC)gl.uniform3fv(pr.u.uSunC,R3.sunC||[1,1,1]);if(pr.u.uAmbC)gl.uniform3fv(pr.u.uAmbC,R3.ambC||[1,1,1]);if(pr.u.uZen)gl.uniform3fv(pr.u.uZen,R3.zen||[0.30,0.48,0.82]);
   if(pr.u.uNoise){gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,R3.noiseTex);gl.uniform1i(pr.u.uNoise,1);gl.activeTexture(gl.TEXTURE0);}
   if(pr.u.uShore){gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,R3.shoreTex);gl.uniform1i(pr.u.uShore,2);gl.activeTexture(gl.TEXTURE0);}
-  if(parts){for(const b of parts)gl.drawElements(gl.TRIANGLES,b.n,gl.UNSIGNED_SHORT,b.o);}else gl.drawElements(gl.TRIANGLES,m.n,gl.UNSIGNED_SHORT,0);}
+  const it=m.i32?gl.UNSIGNED_INT:gl.UNSIGNED_SHORT;if(parts){for(const b of parts)gl.drawElements(gl.TRIANGLES,b.n,it,b.o);}else gl.drawElements(gl.TRIANGLES,m.n,it,0);}
 /* The world's static part, the ground and the shadows, as functions (2.12), drawn for the camera and
    view-projection in R3 (cam, vp). */
 function sceneVisible(P){return R3.m.scene.filter(m=>sphereVisible(P,m.c,m.r));}   // (2.12) the scene's chunks in view
@@ -1485,10 +1770,12 @@ function drawStatics(cpos,lite,dt,rmax){const gl=R3.gl,P=frustumPlanes(R3.vp);  
   for(const m of sceneVisible(P))drawMesh(R3.pr.bld,m,M4I);
   drawForest(P,cpos,lite,rmax);   // (2.9.2) trees, bushes, rocks, reeds
   lifeDraw(dt,rmax);}   // cars, the boat, birds, the windsocks and the turbines' rotors (86_life.js)
+const TG_LOD=[700,1600];   // m from the eye to a block's near side: every line of the grid within the first, every other to the second, every fourth beyond
+function tgLod(d,lite){const k=lite?0.75:1;return d<TG_LOD[0]*k?0:d<TG_LOD[1]*k?1:2;}
 function drawGround(cpos,lite){const gl=R3.gl;
   {const g=R3.m.ground,P=frustumPlanes(R3.vp),R=[[],[]];let cur=null,cls=-1;   // (2.9.2) only the ground's blocks in view; (2.10) those beyond ~900 m with the light shader (a pixel covers over a metre there: none of the fine detail is left to see); consecutive blocks of a kind in one call
-   for(const b of g.blocks){const k=!sphereVisible(P,b.c,b.r)?0:(lite||Math.hypot(b.c[0]-cpos[0],b.c[1]-cpos[1],b.c[2]-cpos[2])-b.r>900)?2:1;
-     if(k&&k===cls&&cur&&cur.o+cur.n*2===b.o)cur.n+=b.n;else if(k){cur={o:b.o,n:b.n};R[k-1].push(cur);}else cur=null;cls=k;}
+   let lod=-1;for(const b of g.blocks){const d=Math.hypot(b.c[0]-cpos[0],b.c[1]-cpos[1],b.c[2]-cpos[2])-b.r,k=!sphereVisible(P,b.c,b.r)?0:(lite||d>900)?2:1,L=tgLod(d,lite),x=b.lod[L];   // (2.50.0) and each block as fine as its distance asks
+     if(k&&k===cls&&L===lod&&cur&&cur.o+cur.n*g.bpi===x.o)cur.n+=x.n;else if(k){cur={o:x.o,n:x.n};R[k-1].push(cur);}else cur=null;cls=k;lod=L;}
    if(R[0].length)drawMesh(R3.pr.gnd,g,M4I,1,R[0]);if(R[1].length)drawMesh(lite?R3.pr.gnd:R3.pr.gndLite,g,M4I,1,R[1]);}
   if(R3.m.river){gl.disable(gl.CULL_FACE);for(const m of R3.m.river)drawMesh(R3.pr.water,m,M4I);gl.enable(gl.CULL_FACE);}}   // the rivers, over the flood plain
 /* Shadow: every aircraft mesh projected along the sun onto the ground plane under the aircraft.
@@ -1497,7 +1784,7 @@ function drawGround(cpos,lite){const gl=R3.gl;
 function drawShadows(cpos,lite,A,near){const gl=R3.gl,{R,rt,st,hubW,Rh}=A;   // near: the chin windows' pass (2.12.2), the scenery's shadows only from close by
   const sun=R3.shSun,zg=-terrainH(S.pos[0],S.pos[1])-0.03,kx=sun[0]/sun[2],ky=sun[1]/sun[2];
   const Sh=new Float32Array([1,0,0,0, 0,1,0,0, -kx,-ky,0,0, kx*zg,ky*zg,zg,1]);   // column-major: x' = x - kx (z - zg), y' = y - ky (z - zg), z' = zg
-  const hAbove=-S.pos[2]-terrainH(S.pos[0],S.pos[1]),al=clamp(0.42-hAbove*0.0035,0.06,0.42);
+  const hAbove=-S.pos[2]-terrainH(S.pos[0],S.pos[1]),al=clamp(0.58-hAbove*0.0045,0.06,0.42+0.16*clamp(1-(hAbove-2)/28,0,1));   // (2.39.0) darker near the ground (direct sun gone, only the sky's light: 0.58 below 2 m, the scenery's 0.42 by 30 m)
   const stc=R3.info&&R3.info.stencil;
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-2,-8);gl.disable(gl.CULL_FACE);
   if(stc){gl.enable(gl.STENCIL_TEST);gl.stencilFunc(gl.EQUAL,0,0xff);gl.stencilOp(gl.KEEP,gl.KEEP,gl.INCR);gl.depthMask(false);}else gl.depthFunc(gl.LESS);
@@ -1510,6 +1797,12 @@ function drawShadows(cpos,lite,A,near){const gl=R3.gl,{R,rt,st,hubW,Rh}=A;   // 
   for(let k=0;k<rt.N;k++){const psi=st.psi+2*Math.PI*k/rt.N;const a=Math.atan2(-rt.s*Math.sin(psi),-Math.cos(psi));shd(R3.m.blade,m4model(mmul(Rh,mmul(rotZ(a),rotY(st.beta[k]))),hubW),al);}
   if(st.Om>15){if(stc)gl.stencilFunc(gl.EQUAL,0,0xff);shd(R3.m.disc,m4model(Rh,hubW),al*0.18*clamp((st.Om-15)/25,0,1));}   // the spinning disc dims the ground a little
   if(stc){gl.disable(gl.STENCIL_TEST);gl.depthMask(true);}
+  /* (2.39.0) The contact shadow: the light the aircraft takes from the sky over the ground right under it, whatever the sun
+     does. A soft dark patch under the cabin and the boom: small and dark at the touchdown, wider and fainter as it rises,
+     gone by about 8 m. In the sun's shadow it darkens further, as it does under a real aircraft on the ground. */
+  {const hc=Math.max(0,hAbove-0.9),a=0.55/(1+(hc/1.2)**2);
+   if(a>0.012&&R3.pr.contact&&R3.m.contact){const ps=S.eul[2],cx=Math.cos(ps),sx=Math.sin(ps),ax=3.6+0.7*hc,bx=1.4+0.7*hc,c=[S.pos[0]-0.8*cx,S.pos[1]-0.8*sx];
+     const zc=-terrainH(c[0],c[1])-0.04,Rm=mmul(rotZ(ps),[ax,0,0,0,bx,0,0,0,1]);gl.depthMask(false);drawMesh(R3.pr.contact,R3.m.contact,m4model(Rm,[c[0],c[1],zc]),a);gl.depthMask(true);}}
   gl.disable(gl.POLYGON_OFFSET_FILL);gl.depthFunc(gl.LEQUAL);gl.disable(gl.BLEND);gl.enable(gl.CULL_FACE);}
 /* The approach view (2.12). Below ~60 m and under ~40 kt on an approach the pilot's gaze lowers by itself, as a
    pilot's does on short final: the line of sight goes down to 25°, the view grows taller (75° instead of 62°), and
@@ -1600,7 +1893,8 @@ function cameraUpdate(dt){
      the skid (70° to the side, 25° down), the way a pilot glances while hovering; the stick stays in the hand
      (unlike C, which takes the mouse for the head). Released, the head comes back. Shift+Q and Shift+E are the
      tutor's quit and the engines. */
-  const lk=DEV.look,K=DEV.keys,sh=K.ShiftLeft||K.ShiftRight,gl=sh||lk.on?0:Math.sign((K.KeyE?1:0)-(K.KeyQ?1:0)+(typeof padBtnOn==='function'?(padBtnOn('glanceR')?1:0)-(padBtnOn('glanceL')?1:0):0));   // (2.18.6) the glances from the controller as wellLOOK_GLANCE.on=gl!==0;
+  const lk=DEV.look,K=DEV.keys,sh=K.ShiftLeft||K.ShiftRight,gl=sh||lk.on?0:Math.sign((K.KeyE?1:0)-(K.KeyQ?1:0)+(typeof padBtnOn==='function'?(padBtnOn('glanceR')?1:0)-(padBtnOn('glanceL')?1:0):0));   // (2.18.6) the glances from the controller as well
+  LOOK_GLANCE.on=gl!==0;   // (2.42.0) this statement stood inside the comment above since 2.18.6: never set, so with the head tracked a glance left the panel in the view
   if(!lk.on){if(gl){lk.yawT=gl*70*DEG;lk.pitchT=-25*DEG;}else if(HT.on&&HT.ok&&cfg.view==='cockpit'){lk.yawT=HT.yaw;lk.pitchT=HT.pitch;}else{lk.yawT=(lk.yawT||0)*Math.max(0,1-dt*6);lk.pitchT=(lk.pitchT||0)*Math.max(0,1-dt*6);}}   // (2.13) the head by webcam (88_headtrack.js) after the glances
   const kf=Math.min(1,dt/0.12);lk.yaw+=((lk.yawT||0)-lk.yaw)*kf;lk.pitch+=((lk.pitchT||0)-lk.pitch)*kf;
   aprStep(dt);   // (2.12) the approach view's state, in every view (switching to the cockpit finds it current)
@@ -1710,6 +2004,7 @@ function render(dt){
   cameraUpdate(dt);
   const c=R3.cam,vpFull=R3.vp=m4mul(m4persp(c.fov,W/Hh,1.0,R3.far),m4view(c.pos,c.f,c.u));
   skyState();R3.windXY=[S.wind[0],S.wind[1]];
+  if(typeof tutorDark==='function'&&tutorDark()){gl.disable(gl.SCISSOR_TEST);gl.clearColor(0.030,0.042,0.055,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT|gl.STENCIL_BUFFER_BIT);return;}   // (2.35.0) the cue trainer: no world, the symbols alone (90_hud.js)
   const R=qmat(S.q),rt=H.rotor,st=S.rot,hubW=vadd(S.pos,mrot(R,rt.hub)),Rh=mmul(R,rt.Rbh),A={R,rt,st,hubW,Rh};
   const chin=chinOcclOn();   // (2.17.2) the chin windows: in this pass, the view drawn over the whole screen
   /* (2.9.2) in the cockpit the instrument panel covers the bottom of the view: nothing is drawn under it */
@@ -1722,6 +2017,7 @@ function render(dt){
      aircraft, buildings and trees, then the ground, then the sky into whatever is left. Then the shadow
      and everything transparent. (Until 2.2 the sky and the ground were shaded first, under everything.) */
   const cockpit=cfg.view==='cockpit'&&!!cfg.panel3d&&!(VIEW.side&&!VIEW.frame),early=cockpit&&R3.info&&R3.info.depthBits>=24;   // the 3D cockpit only on request (cfg.panel3d); since 2.6.1 the cockpit is the flat panel (89_panel.js)
+  if(typeof hqPre==='function')hqPre(lite);   // (2.54.0) the high-quality build's hook before anything is lit: its shadow texture for this frame
   if(early){gl.depthRange(0,0.01);drawCockpit();gl.depthRange(0.01,1);}
   // the aircraft
   R3.spec=0.55;drawMesh(R3.pr.lit,R3.m.body,m4model(R,S.pos));   // from the cockpit the cabin's own faces are back faces (culled): only skids, nose and tail show
@@ -1752,7 +2048,11 @@ function render(dt){
   if(UI.phantom&&UI.phantom.S){const P=UI.phantom.S;drawMesh(R3.pr.lit,R3.m.phantom,m4model(qmat(P.q),P.pos),0.45);}
   if(TUTOR.target){const [n,e]=TUTOR.target;const pulse=0.25+0.15*Math.sin(R3.time*3);drawMesh(R3.pr.lit,R3.m.column,m4model(UPX,[n,e,-terrainH(n,e)]),pulse);}
   guideGL();   // click to fly: the target's column (92_coach.js)
-  if(cfg.predict&&PRED.res){predDisplay(dt);predGL();}   // the predicted path anchored in the world and eased, the ghost (87_predict.js)
+  if(TUTOR.on&&TUTOR.gates&&TUTOR.gate>=0&&R3.m.gate)for(let k=0;k<3;k++){const i=TUTOR.gate+k;if(i>=TUTOR.gates.length)break;const g=TUTOR.gates[i],c=tGateC(g);   // (2.34.0) the circuit: this ring bright, the next two fainter
+    drawMesh(R3.pr.lit,R3.m.gate,m4model(rotZ(g[3]*DEG),[c[0],c[1],-c[2]]),k===0?0.80:k===1?0.35:0.15);}
+  if(PRED.res){predDisplay(dt);if(cfg.predict)predGL();}   // the predicted path anchored in the world and eased, the ghost (87_predict.js)
+  else if(PD.touch||PD.crash)predDisplay(dt);
+  landPtGL();   // (2.42.0) the landing point on the ground, in every level (87_predict.js)
   gl.depthMask(true);gl.disable(gl.BLEND);gl.enable(gl.CULL_FACE);
   if(early){gl.depthRange(0,0.01);drawCockpitGlass();}
   else if(cockpit){gl.clear(gl.DEPTH_BUFFER_BIT);drawCockpit();drawCockpitGlass();}

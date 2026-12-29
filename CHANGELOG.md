@@ -1,5 +1,667 @@
 # Changelog
 
+## 2.56.1 — 2026-12-28 · One line again, documents brought up to date
+
+- The page keeps its title, description and link-preview tags, in both builds.
+- The controller mapping and the CSV log are saved as plain downloads by the browser.
+- `docs/MODEL.md`: the vortex-ring figures as measured since 2.41, and the pull-up and roll figures as measured since 2.32.
+- The README covers the forward-flight and cue lessons, the landing aid and the high-quality build. `NOTICE` names the source of its textures.
+
+No change to the flight model or the graphics.
+
+Tests: handling "(2.56.1) The page's head, the export, the briefs" (4 checks).
+
+## 2.56.0 — 2026-12-28 · Flat-roofed blocks: the town and the hospital
+
+The last of the buildings that were boxes with painted rectangles: the town's blocks and the hospital had one row
+of dark rectangles a floor round them, the same from the ground to the roof.
+
+- Their size is the physics' (roofs can be landed on) and is not touched. What changes is the wall, in the
+  building shader, both builds:
+  - **blocks (material 9):** a ground floor of 3.8 m with wide panes between piers under a lighter band, floors of
+    3 m over it, a window a bay with frame and sill, a blind drawn part of the way down in two windows of three,
+    a line a floor, bay by bay a shade of the wall's colour; lit windows at night;
+  - **the hospital (material 10):** bands of glass with mullions between white panels, floor by floor.
+- **Built on them** (`blockParts`, placed on the shader's bays): balconies in stacks on the long sides of the
+  housing blocks, an entrance with a canopy on every block; at the hospital the emergency entrance to the car
+  park's side, a canopy on two posts under a red band.
+- The glass towers are as they were.
+
+Tests: handling "(2.56.0) Flat-roofed blocks" (14 checks: the shader's measures are the builder's, balconies in the
+middle of the shader's bays and at its floors, the physics' sizes untouched). In the browser: the hospital from
+the car park, the town from the air and from between its blocks; no page or GL errors.
+
+## 2.55.0 — 2026-12-25 · High-quality build: what buildings are made of
+
+The next step after the shadows: roofs, boards and plaster were patterns the shader computes (2.51.0).
+
+- **Photographed materials** (`assets/build`, 0.8 MB: roof tiles, weathered boards, trowelled plaster; ambientCG,
+  CC0): read along the surface as the patterns were, the boards upright, and divided by their mean colour, so
+  every house keeps its own colour and gets the material's detail. From medium up; low keeps the patterns.
+- **Texture units.** Some adapters give a fragment shader 16 and no more (Chrome on Windows among them), and the
+  ground, the trees and the shadow texture have 15. The three maps share units 8 to 10 with the ground's normal
+  maps, each bound while its own part of the frame is drawn. So the build stays within 16 at every level.
+- One building program for what a level has on: the materials, the shadows, both, or the classic one.
+- **Fixed, from 2.54.0:** choosing a level without shadows (classic, low, medium) by hand ran into the shadow
+  set-up with nothing to set up, logged an error and marked shadows as unavailable for the rest of the session;
+  the check that should have left first had ended up behind a comment on its line. A test now reads the code
+  without its comments.
+
+Tests: handling "(2.55.0) What buildings are made of" (15 checks). In the browser: a farm's barn and a village
+house at low, medium and high in one paused frame; stepping through all levels by hand leaves no error.
+
+## 2.54.0 — 2026-12-25 · High-quality build: shadows that fall on things
+
+The landscape's next step. A building's and a tree's shadow was its outline laid on the ground, and fell on
+nothing else: a wall behind a tree, the trunks under a forest's canopy, a house beside a taller one, the aircraft
+in a hangar's shade were lit as if they stood alone.
+
+- **A shadow texture** (`src/hq/30_shadow.js`): before each frame the buildings and the trees are drawn once more
+  from the sun, depth only: a square of 400 m (high, 2048 texels, 0.2 m each) or 520 m (ultra, 4096) laid ahead
+  of the eye and moved in whole texels, so that the shadows' edges do not crawl.
+- **Who asks it:** the shaders for objects, for buildings and for trees, patched at the line that takes the sun's
+  light: four samples, a bias that grows as the surface turns from the sun, fading out at the square's edge.
+  Trunks under a canopy are in its shade, a crown shades its own far side and the trees behind it, walls and
+  roofs take the shade of trees, chimneys and neighbours, the aircraft darkens when it flies into shade. Leaves
+  in shade keep a little light.
+- **The ground keeps its drawn shadows:** they are exact outlines and reach further. The aircraft receives shade
+  and does not cast into the texture; its own shadow on the ground is the classic one.
+- **Levels:** high and ultra only. It is one more pass over the near scenery, the most expensive thing the build
+  does, and so the first thing auto gives up when frames are late. Needs depth textures (the panel lists it);
+  without them the level is drawn without shadows.
+- The classic renderer's third hook (`hqPre`, before anything is lit); the single file has none of the code.
+
+Not measured on a graphics card. Under a software renderer the extra pass makes a frame at
+a forest's edge a quarter to two fifths longer (measured with other work running beside it). What it costs on a
+card has to be read off the chip there; auto drops it when frames are late.
+
+Tests: handling "(2.54.0) Shadows that fall on things" (15 checks: the patch on three shaders and its refusal,
+the square's place, depth and edge, that it moves in whole texels over forty steps of the eye, the levels). In the
+browser, with the shadows switched off and on in one paused frame: the forest's edge (trunks and inner crowns go
+dark) and the village (walls behind trees, the church); no page or GL errors; far objects unchanged.
+
+## 2.53.0 — 2026-12-25 · Haze with depth: it lies low
+
+The next of the landscape's steps. The haze was one density everywhere: a hill 3 km off was as veiled from
+3000 ft as from the ground, and a valley no hazier than the ridge above it.
+
+- The haze's density falls with height (to 37 % at 1200 m). What veils a thing is the density's mean along the
+  line from the eye to it (`hazeG`): 1 along the ground, so the visibility set in the weather is still the
+  visibility there; 0.78 level at 1000 ft; 0.63 looking down from 4000 ft; 0.70 from the ground to a peak of
+  900 m. So the land below is clearer than the distance, the valleys lie in it and the peaks stand out of it.
+- In the four shaders that veil with distance (objects and trees, buildings, ground, water), both builds; the sky
+  as it was. A subtle change near the ground, where most of the flying is; it shows from 1500 ft up.
+- Computed as a series where eye and object are at nearly one height (the difference of two exponentials has no
+  digits left there in a shader's arithmetic).
+
+Tests: handling "(2.53.0) Haze with depth" (8 checks: against the summed integral over ten lines, no step where
+the series hands over, the ground's visibility unchanged). In the browser: from 3000 ft toward the mountains,
+and the approach to the field; both builds compile their shaders with it (the high-quality build patches two).
+
+## 2.52.0 — 2026-12-25 · The hangars and the churches built as buildings
+
+Carrying on from the houses (2.51.0 left the churches and the hangars as boxes with a wedge).
+
+- **The four hangars at the airfield:** 40 by 32 m, panelled walls on a base, a low sheet roof over the walls, the
+  gate to the apron (24 by 7.5 m), a band of windows under the eaves. They are what a flight starts beside.
+- **The village church and the hamlet's chapel:** a plastered nave under a steep tiled roof with tall windows and
+  a door; the tower plastered as the nave, belfry openings on its four sides, the spire square on it (it sat
+  turned by 45 degrees, and until 2.51 in the tower).
+- `gBuilding` takes a gate (`o.gate`), windows given one by one (`o.wins`), a roof that is not tiles
+  (`o.roofMat`) and `o.plain` for no dwelling's windows and door.
+- Still boxes: the hospital and the town's blocks (flat-roofed blocks with rows of windows, which is what such
+  buildings are; their turn comes with the facades).
+
+Tests: handling "(2.52.0) The hangars and the churches" (8 checks). In the browser: the hangars from the apron,
+the church among the village's houses.
+
+## 2.51.0 — 2026-12-25 · Trunks stand up; houses built as houses
+
+Reported after 2.50.0: the trunks are still missing, the crowns still hang in the air. And: the houses need
+rebuilding from the ground up.
+
+**The trunks pointed down.** Every tree's trunk was built with its length given negative and so stood 2.6 m down
+into the ground, inside out, under a crown that began 2.9 m above the foot: the crowns did hang in the air, since
+the trees exist. 2.50.0 closed the gap between the foot and the drawn ground and took the stems seen hanging
+under floating trees for trunks out of place; they were these, pointing down. The same sign was on nine more
+pieces: the control tower's shaft (its cab stood on nothing), both church spires, the silos' caps, the cones at
+the pad and at the camp, the tops of the town's towers.
+- All of them the right way up. Trunks 3.6 m, into the crown, a little thicker; the far tree shapes (beyond
+  750 m), which had none, get one of three sides.
+- Poplars: a slender tree's trunk is no longer drawn out with its crown (it would have been 9 m of bare stem):
+  leaf from 1.3 m up.
+
+**Houses.** They were a box with a wedge on it, 11 to 16 m long, 9 to 13 m wide and 3 to 4.3 m to the eaves:
+wider than tall, the roof flush with the walls, windows a pattern painted round the ground floor, no door, no
+base, one flat colour a surface. `gBuilding` makes a house of its parts:
+- 9 to 13 m by 7.5 to 9 m, one storey or two (2.75 m each), a roof of 38 to 46 degrees: as tall as wide;
+- a stone base that goes 2.5 m down from the floor line, the floor line on the highest ground under the house:
+  on a slope the base shows on the low side, and nothing hangs in the air;
+- the roof a slab of its own, 0.5 m over the eaves and 0.35 m over the gables, dark underneath, with a ridge;
+- windows in bays on every storey and in the gables: frame, glass that catches the sun and is lit at night,
+  sill, on many houses shutters; a front door to the road with frame, steps and canopy; a chimney;
+- seven wall colours, five roofs, four shutter colours; some gables boarded.
+- Barns and sheds: boards on a stone base, a wide door, a low roof far over the walls.
+- What they are made of, in the building shader: tiles in courses, each under the one above; upright boards with
+  joints; plaster, mottled and weathered at the foot; glass. In both builds.
+- The hamlet (12 houses and the barn), the village (15) and the eight farms. Not yet: the churches, the hospital,
+  the hangars and the town's blocks, which are still boxes.
+
+Tests: handling "(2.51.0) Trunks stand up, and houses are built as houses" (32 checks: the old trunk reproduced
+going down and the crown's gap over it, no cone of negative length left, every triangle of a house facing the
+way its surface does, its proportions over sixty houses, overhangs, base, windows, door, chimney). In the browser:
+the forest's edge with trunks, the tower on its shaft, the chapel with its spire, hamlet, village and a farm.
+
+## 2.50.0 — 2026-12-25 · The ground as it is drawn: nothing hangs in the air. HQ: contents in the repository, trees with foliage
+
+Reported: whatever the detail, the landscape has errors of substance: crowns hang in the air, houses hover;
+things must stand in the right relation to each other. And for the high-quality build: no server to start for
+every flight; the contents in the repository, file by file; no single file with everything inside (load time,
+versioning).
+
+**Both builds: what stands on the ground meets it.**
+- Found: the ground was drawn on a grid whose cells grew with the distance from the pad (30 m at 500 m, 65 m at
+  2.4 km), straight between its corners, while every tree and building stood at the terrain function's exact
+  height. Where the land curves the two part: 1.5 to 2.2 km out one tree in eight stood more than 0.5 m above
+  the drawn ground (the worst 3.4 m), in the hills beyond up to 10 m; as many were sunk. Flat round the pad, so
+  it never showed there.
+- The grid: cells of 14 m at most out to 3.2 km (4 m at the pad as before). The drawn ground is now within
+  0.2 m of the terrain function under 95 % of all trees and 0.4 m under 99 %.
+- `drawnH`: trees, bushes, rocks, reeds, the scenery, its shadows and the cars stand on the drawn ground itself,
+  the same triangles. So they meet it by construction, on any grid.
+- A flat base on a slope (houses, sheds) is set on the lowest ground under it: let into the slope uphill,
+  in the air nowhere.
+- The aircraft and its physics stay on the terrain function; nothing in the flight model changes.
+- Drawn in blocks, each as fine as its distance asks (every line to 700 m, every other to 1.6 km, every fourth
+  beyond): 30 000 to 60 000 triangles a frame against 20 000 to 45 000 before. Start-up as before.
+
+**High-quality build.**
+- **Contents in the repository, fetched by the page itself.** `assets/` holds one script a picture; the page adds
+  them to itself, which a page opened from the disk is allowed to do. `index-hq.html` is opened with a double
+  click: no start script (removed), no folder to pick (removed), nothing to build after cloning. 7 MB at 1K. A
+  level's contents are fetched when it is first wanted; the page starts with the classic graphics at once.
+- **Trees with foliage (step 2).** A foliage map read in the tree's own frame: depth in the crown, an outline of
+  leaves and gaps where it was an arc, the sun wrapping round and shining through the rim. Near by (to 160 m)
+  finer shapes: a broadleaf of a crown and six lobes, a conifer of six drooping tiers. Low: classic trees; medium:
+  foliage on the classic shapes; high and ultra: two scales, the finer shapes, leaves moving in the wind.
+- Not yet: the houses, which need rebuilding from the ground up (next), then haze with depth and shadows that
+  fall on things other than the ground.
+
+Tests: handling "(2.50.0) The ground as it is drawn" (22 checks, among them the old grid's error reproduced and
+the new one's bounded over every tree) and "(2.50.0) High-quality build: the contents in the repository ...; the
+trees" (21 checks). In the browser (software rendering): the place 2.4 km out where trunks hung over the ground,
+before and after; the page opened from the disk fetches its contents by itself and steps through every level;
+without the folder it stays classic and says why; no page errors.
+
+## 2.49.0 — 2026-12-25 · High-quality build: quality levels, chosen by what the machine does
+
+Asked: work in quality levels here too. The same machine is not always in the same state, and the work will move
+between workstations and environments, so assume nothing about the machine; and WebGPU is missing: is that so on
+Linux in general, and can everything be prepared so that the most is got out of whatever it runs on?
+
+- **Five levels:** classic / low / medium / high / ultra (`HQ_TIERS`). A level says what each feature of the build
+  does: for the ground two of the three tile scales (low), all three (medium), with the relief (high), with the
+  sharpest filtering the adapter has (ultra). Shadows, trees, buildings and haze will put their settings into the
+  same table, and what a level needs decides whether a machine can have it.
+- **Auto, the default.** It starts by what the adapter calls itself (software: classic; a card of its own: high;
+  anything else: medium) and then goes by the frame time alone, in windows of 30 frames against 60 a second: a late
+  window (over 20 ms) steps one level down; if the next window is not faster, the level was not what the frame
+  waited for, so the step is undone and held for two minutes. Five windows with room (under 17.7 ms) and the
+  resolution back at full try one level up; a level that has to be taken back is not tried again for a minute, then
+  two, four, up to sixteen. Levels go before pixels: the dynamic resolution starts a fresh window whenever a level
+  changes.
+- **By hand:** the chip opens a panel with the levels; the choice is kept (`localStorage`), and
+  `?hq=auto|classic|low|medium|high|ultra` overrides it.
+- **What the machine offers** (`hqProbe`): the adapter and its kind, WebGL 2, WebGPU and its adapter, largest
+  texture, texture units, anisotropy, what shadows need (depth texture, half-float target), instancing, compressed
+  texture formats, screen and pixel scale. The panel lists it; **Copy report** copies it with level and frame times,
+  to describe a machine from where it stands.
+- **WebGPU:** not missing on Linux in general, but by browser and adapter: Chrome has it on by default there for
+  Intel (12th generation on) since 144 and for NVIDIA under Wayland since 147, other adapters behind flags; Firefox
+  on Linux in Nightly only. It is looked for and reported, not used: everything planned (shadows, haze, instanced
+  trees) is within WebGL 2, which every browser on every system has. A WebGPU path is a second renderer in another
+  shading language and becomes worth writing when a feature needs what only WebGPU has; the levels are where it
+  plugs in.
+- `src/hq/` is now two modules: `05_core.js` (levels, governor, probe, loading, chip and panel) and `10_ground.js`.
+
+Tests: handling "(2.49.0) Quality levels" (16 checks: the table, the adapter by its name, where auto starts, and the
+governor on seven simulated machines: fast, heavy on levels, late for other reasons, weak, resolution not at full,
+one level too much with its back-off). In the browser (software rendering): auto chooses classic there, every level
+by hand compiles its ground shader, the panel lists the machine, no page errors.
+
+## 2.48.0 — 2026-12-25 · A second build for better graphics: index-hq.html, step 1 the ground's materials
+
+Asked: better graphics as a second version beside the single file. The single file stays on its technology and stays
+alone; the second may need contents delivered with it; everything that is not graphics follows by itself. The same
+invented landscape, dressed better ("World A"). For integrated graphics as
+well as for a current graphics card.
+
+- **One source tree, two builds.** `build.py` writes `index.html` as ever and `index-hq.html` from the same modules
+  with `src/hq/*.js` after them. Without those and its title the second file is the first, byte for byte (tested), so
+  flight model, displays, tutor and controls are the same by construction. The single file has none of the new code,
+  only the one hook the renderer calls it by.
+- **Not a rewrite on a library** (three.js was considered): the classic renderer has too much the rest hangs on
+  (cockpit, panel, landing point, wash, the HUD's projection). The high-quality build adds to it, step by step.
+- **The contents** are `assets/` beside the page, built by `tools/hq_assets.py` from `hq/assets.json` (ambientCG,
+  CC0): 4 MB at 1K, some 25 MB at 2K. Not in the repository. `start-hq.sh` serves the folder to this computer and
+  opens the page; opened as a file the page asks for the folder once (a page from the disk may not read beside it).
+- **Step 1, the ground's materials:** four photographed materials (grass, forest floor, rock, asphalt) worked into
+  the classic ground shader at three scales (2.6, 11 and 47 m tiles, turned against each other), each colour map
+  divided by its mean so the landscape keeps its colours, and their normal maps tilting the ground before the sun is
+  applied. Where it shows: in the hover and over the last metres of a landing the ground has blades, litter and grit
+  to judge height and drift by, where it was a flat tint. From 400 ft it is a finer mottle and little more.
+- **The chip at the upper left** shows the frame time (mean over a second; the worst frame in its tooltip); a click
+  steps through classic / colour / full to compare on the machine. `?hq=classic|colour|full` starts in one.
+- Not yet, and what the landscape needs most: shadows of terrain, trees and buildings; trees and buildings that are
+  more than shapes; haze with depth. These are the next steps.
+
+Tests: handling "(2.48.0) The high-quality build" (13 checks: the single file free of the new code, the second file
+the first plus its modules, every place in the classic ground shader the materials are worked in at, the texture
+reads, a changed shader refused and left alone, the contents' list and the contents themselves where built).
+
+## 2.47.1 — 2026-12-25 · The lever's scale: where the collective stands
+
+Asked: the rate that keeps changing is there, but there is still no visual feedback of the collective's position.
+2.47.0 had only a small figure in the landing aid's foot, and nothing above 500 ft.
+
+- **The lever's scale** at the right edge, at every height and in every level: a knob on a scale that moves with the
+  presses and with nothing else, one step a press (8.5 px). The scale is a window of 10 % of the lever with a mark every
+  step, a longer one every 1 %, a figure every 5 %; past its middle 6 % it slides under the knob. Bars at the stops,
+  the lever in per cent under it.
+- **The cyan bracket** on it is the lever position that holds the height as things are now; with the knob in it the
+  bracket is green. Three marks between them are three presses. It moves by itself (ground effect, speed), the knob
+  does not; none on the ground.
+- The altitude box, the vertical speed scale and the landing aid stand 56 px further left; the landing aid's foot with
+  the figure is gone. Training displays switch the scale off.
+
+Tests: handling "(2.47.1) The lever's scale" (14 checks: a step's size, the window and its stops, the knob still by
+itself, the bracket on the knob in the hover, three steps apart after three presses at once and after the rate has
+arrived, together again after three back, none on the ground).
+
+## 2.47.0 — 2026-12-24 · The collective in steps; the pointer shows where the lever's position leads
+
+Asked: with a button the collective does nothing for a long time and then shoots off. In the aircraft the lever is set
+to a position, that sets a value, and the aircraft follows it with a lag; here the length of a press does not say
+where the lever ends, and then comes the lag. Is that realistic? Measured: the lag is (a step of 1 % ends at 135 fpm
+in the hover with a lag of 3.5 s, the same up and down), the key was not: it moved the lever slowly for 0.6 s and then
+ever faster (0.5 s 1.3 %, 1 s 3.2 %, 1.5 s 10 %, 2 s 18 %; down 1.4 times that), and at the release the vertical
+speed showed an eighth of what the lever had been given.
+
+- **The lever moves in steps.** A press on `W` / `S` or a trigger is one step of 0.5 % (about 70 fpm in the end),
+  whatever its length up to 0.3 s. Held, the lever runs on at 2.5 %/s and does not get faster; let go, it finishes its
+  step: 1 s is 2.5 %, 2 s are 5 %. The same up and down.
+- **Coarse** for the large movements: `Shift` with `W` / `S`, or an analog trigger pressed home: a press 2 %, held
+  10 %/s. On the ground a hold runs coarse by itself while the skids carry the weight.
+- **The landing aid's pointer is the lever's set value:** the rate at which the aircraft settles with the lever where
+  it is (until now the rate 2.5 s ahead, three quarters of the way). It jumps with every step. Short marks on its line
+  are one to four steps away from holding the height: three marks under the middle are three presses of `W`.
+- **The lever's place** in per cent in the landing aid's foot.
+- A wheel notch is one step (0.5 %, was 0.4). Unchanged: the metering at the first limit, the throw-down with the
+  engines out, a joystick's lever.
+
+Tests: handling "(2.47.0) The lever in steps" (24 checks: a press of any length one step, holds of 0.5 to 3 s to the
+thousandth, whole steps at any release, up against down, Shift, six presses, the rate a step ends at, the coarse run on
+the ground) and "(2.47.0) The pointer is where the lever's position leads" (10 checks: the lag and a step's worth by
+speed and mass, against the model at 0 and 41 kt); realism: the triggers in steps, pressed home coarse; scenarios C3
+and C4 use Shift for their large lever movements.
+
+## 2.46.1 — 2026-12-24 · The landing aid fine again
+
+Asked: the landing aid is too bulky; make it more delicate, as it was at the very beginning.
+
+- **Drawn as the first one was (2.39),** in the HUD's own hand: the translucent panel of the other boxes instead of a dense
+  box with an edge, 100 px wide instead of 126; the bar a ladder of 25 thin steps (11 px wide, was a solid 18), lit from the
+  ground up to the skids; a small pointer (12 by 12 px, was a block of 26 by 16) on a hairline with a short middle mark; the
+  height in the other boxes' 22 px (was 30), the rate in 16 px (was 22), with a smaller size for four figures and a sign.
+- What each part means is as since 2.44.0: the bar the height from the ground up, the pointer where the vertical speed is
+  heading, the colour on the pointer and the rate's figure only. Nothing else changed.
+
+## 2.46.0 — 2026-12-24 · The panel and the hood as wide as the aircraft's, the displays in full view
+
+Asked (the second of the two steps; 2.45.0 is the one to fall back on): narrow the panel and the glareshield to the original's width.
+
+- **The panel 0.81 m wide** (was 1.17 m, the round-instrument fit's plate): each wing now holds one pilot's PFD and ND and
+  their lamps and little else, as in the photographs; 0.2 m of bare plate beside each pair is gone. The centre column is
+  unchanged. The registration sits under the pilot's lamps.
+- **The vents under the NDs beside the column,** where the aircraft has them; the wings are 6 cm deeper there and their
+  lower edge slopes up outwards (`panelOutlineT`).
+- **The hood 0.96 m wide** (was 1.28 m), its cheeks with it.
+- **The displays in full view.** The hood's lip was 6 cm thick, and from the pilot's eye its underside hid the panel's top
+  3.7 cm: the upper 38 % of the PFD (its roll scale and the AFCS's modes) and the EMER OFF switches on the column's top.
+  That is what looked squashed. The lip is 3.2 cm thick now with its top where it was, so the line over the nose
+  that you fly by has not moved; the underside rises from the panel's top edge to the lip, and all of the PFD is in view.
+- **What changes in the view:** the displays' middle is 12 cm inboard of the pilot's eye instead of straight ahead (as in
+  the aircraft, where the seat is further out than the displays), and to the right of the hood the view now runs down to
+  the door's sill: the ground beside the nose, which the wide plate hid. The hood's lip still crosses the view straight
+  ahead; it ends 6 cm outboard of the eye.
+- **Beginner and Intermediate:** the two trainer screens (navigation, rotor state) stand one over the other in the left
+  wing, drawn at 0.79 and 0.72 of their size, with a placard saying that they are not part of the aircraft.
+- The flat 2D panel (key 5) is unchanged.
+
+Tests: handling "(2.46.0) The panel as wide as the aircraft's" (14 checks: width, wings, outline, each fit's units inside
+it, the trainer's pictures fitting their glass, the vents clear of the bezels and inside the plate, the lip's top unmoved
+and what it hides from the eye: 3 px of the plate, 49 until now); the 2.44 and 2.45
+checks follow the new measures (the displays' middle 0.12 m inboard of the eye).
+
+## 2.45.0 — 2026-12-24 · The panel matte black, its displays and instruments in frames that stand proud
+
+Asked (the first of two steps agreed on; the second, the narrower panel, follows as 2.46.0 so that this one stays to fall back on):
+the plate matte black as in the photographs, frames with depth round the displays and the round instruments, the view outside unchanged.
+
+- **The plate matte black.** It was a dark grey (#1d1f22 to #2c2e33), lighter than the aircraft's and close to the bezels' own
+  shade, so the displays did not stand out from it. Now #0b0c0e to #15161a; the T's body and the fillers beside it follow.
+- **Frames that stand proud** (geometry, lit by the cockpit's light, not paint): a bezel 5.8 mm high round each display (both
+  PFDs and NDs, the CAD, the VEMD's two screens; in Beginner and Intermediate the trainer's two screens), a lower frame round
+  the warning unit and the switch unit, a ring round each of the five standby instruments, the red guards of the EMER OFF
+  switches as blocks, the copilot's brightness knobs. A bezel is its outline swept with a profile: up the outer wall, across
+  the top, down a chamfer to the face; its upper edge catches the light, its lower one lies in shade.
+- Nothing moved: the panel's outline, the hood and the view past them are as in 2.44. One layout serves the picture and its
+  relief (`panelReliefT`).
+
+Tests: handling "(2.45.0) The panel's relief" (11 checks: what gets a frame in each fit, every frame on the T and none over
+another, the rings clear of the dials' ticks, a bezel's mesh facing outward, on the plate and 5.8 mm proud).
+
+## 2.44.1 — 2026-12-24 · The landing aid flat and strong
+
+Asked: the glass look does not work; make it clearer and more salient, back in plain 2D.
+
+- **The landing aid drawn flat:** a dense dark box with a light edge (88 % opaque; the glass pane was about half), the bar
+  solid white and wider (18 px) in a clear frame, the skids' line across its top, a bold ground line with its hatching; the
+  pointer a larger solid shape with a dark outline on a bold middle mark; the figures larger (30 and 22 px) in pure white
+  and in the traffic light's colour. No gradients, no glow.
+- What each element means is as in 2.44.0: the bar the height from the ground up, the pointer where the vertical speed is
+  heading, the colour on the pointer and the sink rate's figure only.
+
+## 2.44.0 — 2026-12-24 · The panel with flight displays (PFD and ND); the landing aid redrawn
+
+Two things asked for. The panel: the photographs' P2+ has screens ahead of the pilot, the model had round instruments;
+rebuild it (confirmed). The landing aid: it was still not clear what the colours, the column's level and the triangle
+meant, and the pointer that moved with the collective was missed; a proposal was agreed, with a finer look.
+
+- **PFD over ND ahead of each pilot,** as in the P2+ with the FCDS. PFD: attitude with roll scale and slip indicator,
+  airspeed tape (boxed figure, red from the VNE), altitude tape, vertical speed scale with its pointer (in the trainer's
+  profiles the cyan mark for the rate in 6 s), the AFCS's modes along the top, radar height, heading and vertical speed in
+  figures along the foot. ND: compass rose, heading bug, ground speed, wind, a pointer to the pad with bearing and distance.
+  Everything shown is the model's state.
+- **Five standby instruments in a row** above the centre: clock, airspeed, horizon, altimeter, triple tachometer. Under them
+  the CAD with the **switch unit** below it (engine main switches, FADEC training selector, GEN I, BAT MSTR, GEN II) and
+  the VEMD's two screens (the lower one: OAT, pressure and density altitude, gross mass). The fuel pumps' switches are on
+  the overhead panel, where the aircraft has them.
+- The displays are as small as the aircraft's; the HUD's figures stay. The flat 2D panel keeps the round instruments.
+- Not changed: the plate's width. The round-instrument fit's T is 1.17 m wide; the FCDS panel in the photographs about
+  0.82 m. Narrowing it changes the cockpit's frame and the view past it, a decision of its own.
+- **The landing aid redrawn,** each element with one meaning: the **bar** is the skids' height, standing on a ground line
+  and reaching up to the skids, always white (until now a column that filled from the top down and carried the colour);
+  the **pointer** beside it shows where the vertical speed is heading, on the middle mark when the height is held, and
+  follows the collective at once (the rate in 2.5 s; it was removed in 2.42); the **colour** sits on the pointer and the
+  sink rate's figure only. The ▼ is gone; the figure has a sign. Drawn as glass: a translucent pane with a sheen, the bar
+  in a tube, the pointer and the skids' line with a soft glow.
+- The tutor's texts follow. Tests: `test/handling.js` *The landing aid redrawn*, *The panel with flight displays*.
+
+## 2.43.0 — 2026-12-24 · The cockpit closer to the aircraft: pedals on their carrier, pedestal and overhead in relief
+
+Asked: in the approach view the pedals hang oddly in the air, and the cockpit still does not have the real EC135's complex
+look next to photographs. What can be changed without giving up function? Compared with nine photographs (P2+ with FCDS,
+H135 Helionix, the older analog fit, an overhead panel). This release does what is the same in every variant.
+
+- **The pedals as in the aircraft:** upright levers with a ball knob on top and a ribbed tread bar to the outboard side, on a
+  carrier beam across each footwell from the pedestal to the door's sill, on two screwed feet. They turn about the carrier
+  with the pedal input (24° at full travel). Until now each was a plate on a 10 cm stalk that ended over the chin window.
+- **The pedestal, densely fitted:** two GPS/COM/NAV units side by side, two audio panels with their rows of volume knobs, the
+  autopilot's mode panel (lamps as before), COM and VOR/ILS control heads with amber figures, ADF, DME, the transponder with
+  its keys, the intercom, the ELT under its red guard, blanking plates, the stowage with the checklist and a chart. Drawn at
+  twice the resolution (2.4 px a mm). A typical fit, not one aircraft's: every operator's pedestal differs.
+- **The overhead panel after the photograph:** 120 circuit breakers in long slots running fore and aft, the buses named (ESS,
+  SHED, AVIONIC ESS, BATT, AC), each breaker labelled, system I left and II right; the switch panel towards the windshield
+  (tests, fuel pumps, avionics masters and inverter, lights and pitot heating, the dimmers).
+- **Relief:** 47 knobs, 20 toggle switches and the 120 breakers stand proud of the pedestal and the overhead (painted flat
+  until now), placed by the pictures' own layout. The cyclic's head with the trim switch, the red cut-out, its buttons and
+  the guarded switch; the collective with its two twist grips and the head's switches. Grey floor plates with their screws.
+- Frame rate unchanged (measured before and after); the instruments and every function as before.
+- Not yet: the instrument panel itself. The photographs' P2+ has screens ahead of the pilot (PFD over ND) and five round
+  standby instruments above the centre; the model has the round-instrument fit. That is a decision of its own.
+- Tests: `test/handling.js` *The cockpit: what stands proud*.
+
+## 2.42.0 — 2026-12-24 · The landing aid made simple, in the altimeter's place; the landing point with the tilt in every level
+
+Asked: the landing display is overloaded; nobody reads seven values and two scales in a few seconds, and the height stood
+there twice. Height and sink rate make sense, with a colour for too fast. And: the landing point of the assisted levels in
+Realistic too, together with the tilt, projected on the ground. Discussed first, then built.
+
+- **The landing aid: two figures and one colour,** below 500 ft in the place of the altitude box and the vertical speed
+  scale, which come back above 550 ft. The skids' height, white; the sink rate; a column without labels. Column and sink
+  rate in the traffic light's colour, white while not sinking. Gone: the ±1000 fpm scale, the 2.5 s diamond and its figure,
+  *stops in x s*, the caret, all labels. Nothing stands in the middle of the view any more.
+- **The light also knows the vortex ring:** below 30 kt amber from 700 fpm and red from 1000 at any height. Until now it was
+  green to 1090 fpm at 100 ft, although the ring's onset is at about 750.
+- **The landing point** in every level, also in Realistic without the predicted path: a ring with the two skids where they
+  will touch with the controls held, in the landing aid's colour. It takes the place of the footprint, its label with time
+  and rate, and its own colour rule, which could contradict the display (red through most of a good approach).
+- **The tilt as a dot in the ring,** once slow and low. The middle is the attitude in which the aircraft stands still (about
+  3° left and 3° nose up, not level), learned in flight, so it follows wind and loading. The dot shows where the aircraft
+  will go.
+- **In front when the floor hides it:** in a vertical descent and in the last metres the touchdown is under the nose and out
+  of sight from the seat, in the approach view too. The mark then stays on the first ground over the glareshield with a
+  broken ring: how you stand now, not where you will touch.
+- The red cross no longer appears at the far end of a normal approach (a touchdown at approach speed 12 s ahead), only for
+  trees, wires and buildings, or within 5 s.
+- Fixed: with the head tracked, a glance (Q, E) left the 2D panel in the view; the statement had stood inside a comment since
+  2.18.6.
+- The tutor's texts follow. Tests: `test/handling.js` *The landing aid*, *The landing point*.
+
+## 2.41.0 — 2026-12-21 · A vertical descent stays steady below the ring; the height display from 500 ft
+
+Asked: every time the aircraft stays at one spot for a while or sinks under control, it ends in the vortex ring, even with
+the power reduced; videos show helicopters standing and sinking at one spot all the time. Right: the ring's effects in
+the model began far too early. The thrust feedback that takes the heave damping, the power settling, the roughness and the
+lamp all hung on the blend weight that carries the inflow from momentum theory to Leishman's empirical curve, and that
+weight rises from the hover on. A vertical descent with the collective held 4 % below the hover's (about 650 fpm) ran away
+by itself to 1450 fpm and took 10 s and 480 ft to stop; the lamp came on at 500 fpm. No test had looked at a held
+collective below the ring or at where the lamp comes on: the checks flew the descents with the autopilot, which makes up
+for the missing damping, and measured the developed ring.
+
+- **The ring where it is measured.** The steady inflow still follows Leishman's curve, so the power for a given descent is
+  unchanged. The ring's own terms now start where the ring does: roughness from 0.3 vh, the loss of heave damping from
+  0.4–0.45 vh, full by 0.6 vh (Johnson, NASA TP-2005-213477: momentum theory left at 0.2 vh, the heave damping lost at
+  0.45 vh; Taghizad's flight tests on a Dauphin: the ring's upper boundary at about 4 m/s, a third of vh). With vh about
+  2200 fpm: up to about 700 fpm a vertical descent is steady and the collective stops it as in the hover; from about
+  750 fpm the lamp; from about 900–1000 fpm the aircraft settles by itself and the collective loses most of its effect.
+- **Near the ground the ring cannot roll up:** its terms fade with the rotor between three radii and one above the ground
+  (skids at about 40 ft to 7 ft). A descent at 0.6 vh straight down to the ground shows at most 0.05 below 12 ft.
+- **Lamp, VRS % and the incident:** the lamp at the ring's onset (about 0.34 vh), *VRS %* from about 0.31 vh. The incident
+  and the coach's *fly out* call only for the developed ring (about 0.4 vh); before it the coach says *VRS onset: slow the
+  sink a little or move forward*.
+- **The VRS exercise:** sink past about 1000 fpm; its Vuichard hint had the clockwise rotor's directions left over from
+  before 1.8 (left cyclic, right pedal); now right cyclic and left pedal, as the incident text already said.
+- **The height display from 500 ft** (was 100 ft), asked again: it still came too late. 25 segments (500, 400, 300, 200,
+  150, 100 … 0.5 ft), the vertical speed scale ±1000 fpm (was ±500), so the whole final approach and every vertical
+  descent are on it. The segments shrink on small screens to keep the column in view.
+- Tests: `test/qualities.js` *Where the ring begins*: the collective held 3 and 4 % below the hover gives steady descents
+  with the lamp dark; held at 0.3 vh the indication stays below 0.2, at 0.6 vh the developed ring; straight down to the
+  ground no ring below 12 ft.
+
+## 2.40.0 — 2026-12-19 · The height display from 100 ft, with the vertical speed and where it is going
+
+Asked: the display has to start much earlier, not in the last metres; and it has to show how fast and which way, since
+it is often not clear whether the aircraft is going slowly up or down, or where it turns. The right collective for an
+even sink is nearly impossible to find: always a little too much or a little too little. That is the heave's lag: 1 % of
+collective gives about 100 fpm, but only a quarter of it after 1 s and two thirds after 2.5 s; flown by the rate itself,
+every correction is too big by the time it shows. Near the ground the ground effect pushes back as well (at 5 ft the hover
+takes about 3 % less collective than at 60 ft, and a step down there stops sinking by itself after a few seconds).
+
+- **From 100 ft:** 20 segments on a radar altimeter's kind of scale, finer near the ground (100, 80, 60, 50, 40, 30, 25,
+  20, 15, 12, 10, 8, 6, 5, 4, 3, 2, 1.5, 1, 0.5 ft). A white caret where the skids will be in 3 s.
+- **The vertical speed beside it:** ±500 fpm, square-root spaced so tens of fpm read clearly; its sink side coloured in the
+  traffic light for this height (the green part shrinks towards 60 fpm as the ground comes); the bar the rate now (white
+  when climbing).
+- **The cyan diamond: the rate in 2.5 s,** from the vertical acceleration. It shows a collective change's end within a
+  second: after a 1 % step it is at 90 % of the settled rate when the rate itself is at a quarter. Put the diamond where
+  the rate should be, then leave the collective.
+- **The turn in words:** where the diamond and the bar lie on opposite sides of zero, *stops in 0.8 s* or *tops out in
+  1.2 s*; otherwise the diamond's rate.
+- `test/handling.js`: the settled rate of 1 % of collective, the diamond after 1 s against the rate itself.
+
+## 2.39.0 — 2026-12-19 · Judging the height near the ground
+
+Asked: in the hover and on the way down it is very hard to judge how far the skids are from the ground for a soft landing;
+a better shadow, and something like a car's parking sensor, a bar or a traffic light that fills as the ground comes closer.
+On a screen the cues a pilot uses near the ground are mostly missing: two eyes (strong within ten metres), the head's
+movement, the look out of the door and the chin window at the ground beside the skids, the body's sense of sinking. The
+forward view does not show the ground under the aircraft at all.
+
+- **The height bar near the ground,** left of the centre (left of the cues' ring when they are on). Below 15 ft the lowest
+  point of the gear (the four skid contact points and the tail bumper: a bank or a raised nose counts) fills a column of
+  13 segments from the top down, finer near the ground. Its colour is the sink rate's traffic light for that height:
+  green while a gentle deceleration (0.5 m/s²) would still set down at 60 fpm, amber while a firm one (1.5 m/s²) would
+  still make 240 fpm, red beyond. Beside it the height to a tenth of a foot and the sink rate; after the touchdown, 4 s of
+  its rate: soft (to 100 fpm), firm (to 240), hard. In every level; *Training displays* switches it off.
+- **A contact shadow** under the aircraft, whatever the sun does: the sky's light it takes from the ground right below. A
+  soft dark patch under the cabin and the boom, small and dark at the touchdown, wider and fainter higher up, gone by about
+  25 ft; in the sun's shadow darker still, as under a real aircraft on the ground.
+- **The sun's shadow darker near the ground:** out of the direct sun only the sky lights the ground (0.58 below 2 m, the
+  scenery's 0.42 by 30 m; it was 0.42 at most).
+- `test/handling.js`: the bar's height is the gear's lowest point; its traffic light and the touchdown's rating.
+
+## 2.38.0 — 2026-12-17 · Approach with the phantom, from 2 nm and in every level
+
+Asked: in Realistic no phantom to be seen, and the approach far too short; the phantom also in Realistic, the approach and
+landing over a longer way.
+
+- **Why no phantom in Realistic:** it started 1100 m from the pad, the pilot 900 m out and then 8 s of trimming in fast
+  time on, at 600 m: the phantom 500 m *behind* the pilot. From the cockpit never in sight, and Realistic has only the
+  cockpit view (in the others it was seen from outside, looking back).
+- **The phantom now starts 60 m ahead and 35 m to the right** of the pilot, a copy of the pilot's trimmed aircraft, its
+  autopilot taking the controls over without a jolt. Its point is the same 60 m ahead and 35 m right of the H: flown in
+  formation, the pilot ends over the H.
+- **A longer approach:** from 3.4 km (almost 2 nm), 1000 ft above the field, 80 kt. The phantom flies it as a pilot does:
+  level until the 6° glide path comes down to it, down the path at 70 kt, the course by its track over the ground (the crab
+  angle into a crosswind found by itself), from about 900 m out a steady deceleration of 0.75 m/s² of ground speed (later
+  into a headwind, the airspeed kept until then) to a hover at 10 ft, 8 s of hover, the landing, the collective down. Until
+  now it slowed to 25 kt far out, never held a course and passed over the pad at 300 ft. About two minutes in all.
+- **A marker for the phantom** in every level: a bracket round it with its distance (no name in the view), an arrow at the
+  edge of the view when it is out of the windscreen.
+- **Starts of their own trimmed until steady:** the exercises' and the lessons' own starts at speed were handed over after
+  2 s of trimming, still swinging (at 80 kt the nose 11° left, 10° of bank, the ball out). Now the trim runs until the
+  aircraft is steady (up to 25 s more) and puts it back where the start is.
+- `test/handling.js`: the start, the phantom's place, its glide path and course, its landing, in calm air and in 14 kt
+  across.
+
+## 2.37.0 — 2026-12-15 · Any controller in the recommended layout
+
+Asked: can other controllers be recognised and given the same layout. Every controller the browser reports in the standard
+layout already got it (in Chrome and Edge practically every common gamepad). The others, which Firefox on Linux or macOS,
+DirectInput pads and cheap ones report with their own numbering, got the gamepad template's numbers, which on them are other
+controls. Guessing their numbering from memory would swap axes: they are now set up by the pilot, in the same layout.
+
+- **A controller no template knows** (no standard layout, not the GameSir, not a joystick by its name) gets nothing
+  assigned, also as the first controller of a fresh browser, and the mapping screen opens with the setup already asking
+  for the recommended layout, control after control.
+- **The setup asks for all of it:** to the right stick, the left stick across, the triggers, the stick presses and LB / RB
+  it adds the D-pad, Start, Back, Y, B and X, 18 controls; *Skip* (`Space`) passes one the controller has not.
+- **A D-pad reported as axes** (Linux without the standard layout) is learned too: an axis jumping past 0.6 is a button on
+  its side.
+- **The GameSir without the standard layout** is recognised by its name and given Linux's form of its template, even before
+  its triggers are first touched (until then they read 0, which the guess by the axes needed at -1).
+- `test/handling.js`: an unknown controller plugged into a fresh browser, set up by moving each control (four skipped),
+  and flying. Two of its older test pads had no `mapping` field, which every browser gives: now unknown controllers, they are
+  given the standard layout they stand for.
+
+## 2.36.0 — 2026-12-15 · The controller mapping as a file
+
+Asked: does someone who downloads the file see the mapping, change it, export it and load it again; and keep it
+in the browser once loaded. Seen, changed and kept it already was: the mapping screen shows every function and what it is
+on, every change is kept in the browser's storage per controller. Missing was the file, and it matters most where the
+storage does not last: a private window forgets everything when it closes and always starts with the gamepad
+template.
+
+- **Export…** on the mapping screen saves every mapping and the controller settings as `ec135-controller-mapping.json`.
+- **Import…** loads such a file, and so does **dropping it anywhere on the page**: kept in this browser at once, in use at
+  once for the controller it names. The same controller under another browser's name (Chrome and Firefox name it in two
+  ways) that has only its template here is given the file's mapping; one with a mapping of its own keeps it.
+- **Give to this controller** copies the chosen mapping to the controller connected now, its bindings of the old name moved
+  to it (a stick, throttle or pedals it also names keep theirs).
+- An import is checked field by field: numbers, flags and short names only, the settings only with their own values; a file
+  that is not a mapping of this simulator is refused with a message.
+- **The GameSir G7 Pro is the recommended controller.** Its layout was already the one that comes up by itself for any
+  gamepad; now it says so: the templates are named after it (*GameSir G7 Pro · recommended*, and the Firefox and Linux
+  forms), plugged in it is recognised by name or by its maker's number (3537) (*GameSir recognised, the recommended
+  layout*), and the welcome card, the mapping screen, the README and the manual name it.
+- `test/handling.js`: export, import into an empty browser, under another name, over a mapping of its own, refused and
+  doubtful files; the GameSir recognised in Chrome's and Firefox's names.
+
+## 2.35.0 — 2026-12-15 · The cues, without a view
+
+Asked for: a training of its own for the cues, with nothing but the controls and the symbols, where the arrows and circles
+have to be brought to a given place; above all for the Apache-style cues, which were hard to understand. A third chapter of
+the tutor, *The cues, without a view*, five lessons, also started with the coach's new *Learn the cues…* button.
+
+- **No view.** In these lessons the world, the aircraft and the cockpit are not drawn: a dark screen with the heading tape,
+  airspeed, height and vertical speed, the attitude indicator, the control positions and the cues (or the arrows), in every
+  view. No plan view, profile or rotor state, which would give away what the symbols must tell. That is how the symbology
+  is flown for real: in a brownout, when the dust hides the ground. The flight model runs underneath as always, so the
+  circle means here what it means in the air; a toy model would have taught it wrong.
+- **A mark for the circle:** a gold dashed ring in the cues' own scale where the circle, or the line, should go.
+- **Cues: the circle** on the tutor's pole. On the pole the cues leave its push out (`S.ftet`): the circle shows what the
+  rotor would do to a free aircraft, and so moves with the stick at once.
+- **Cues: the line and the circle:** drifts stopped with the circle on the cross, a drift made by putting the circle on
+  the mark.
+- **Cues: the box, the height and the heading:** the box set with `M`, back over the point after a gust, 30 ft and 10 ft by
+  the tape and the bar, a turn with the box swinging round the cross.
+- **Cues: a landing without a view:** the approach guidance alone from 1.1 km to the touchdown.
+- **Cues: the arrows:** the coach's other mode, followed in the dark.
+- **What the circle says, corrected.** The manual and the cues' legend said that a circle held on the cross keeps the
+  drift as it is. The circle is drawn from the line's end, so on the cross it means the opposite: in a second the drift
+  is gone. The manual now lists the four places (at the end, between, on the cross, past it); the legend says *on the
+  cross, you stop*. Only past the hover ring, where the circle starts from the cross, was the old sentence right.
+- The welcome card counts the lessons instead of saying 13.
+- `test/tutor.js`: the robot student flies the five lessons, the circle by the attitude that puts it on its mark.
+
+## 2.34.0 — 2026-12-15 · Forward flight in the tutor
+
+Asked for: the tutor taught the hover and one approach, but not what is flown between them: slowing down, turns, a
+quick stop, flying along a track, a landing guided to a point of one's own. A second chapter, *Forward flight*, with six
+lessons; the menu's list groups the lessons by chapter.
+
+- **Speed: faster and slower.** 90, 60, 40, 80 kt at 500 ft: the stick for the speed, the collective for the height, and
+  why the collective comes in again below about 60 kt.
+- **Turns in forward flight.** 15 to 25° of bank each way, roll out on a heading. The turn is in the bank.
+- **The quick stop.** From 70 kt at 150 ft to a hover, the height within 60 ft; the tutor says how far it went.
+- **A circuit.** Seven gold rings in the air round a left-hand circuit (climb-out, crosswind, downwind, base, final, short
+  final), then the hover over the pad and the landing. The ring to fly through is drawn bright, the next two fainter; a
+  marker gives its number, distance and height, an arrow at the edge of the view the side to turn to. A ring missed by
+  less than 150 m counts, with the miss named.
+- **Guided approach to a point of your choice.** `M` + click picks the point, the cues come on and the steps follow their
+  approach guidance: the LP arrow, the half-circle's speed, the vertical speed triangle, the box, the hover at 10 ft, the
+  landing. Click to fly works inside this lesson; in the others it still waits for the lesson to end.
+- **Without the attitude hold.** Only the rate damper, as in Realistic: what a short pedal does at 70 kt (the nose swings,
+  the aircraft banks by itself into the swing and turns), a turn stopped with the stick, a 20° turn with the ball in the
+  middle, a hover reached by hand.
+- **The slip ball** under the heading tape in forward flight (above 30 kt, in the air), in Realistic too: the lateral
+  specific force, lubber lines 0.06 g apart, amber when off the middle. The tutor's panel moves under it.
+- With the cues on, the tutor's panel stands left of their ring where the view is wide enough, and its header shortens to
+  fit.
+- `test/tutor.js`: its robot student flies all six lessons, through every ring, down the cues' guidance; at speed its feet
+  keep the ball in the middle where a lesson asks for it.
+
+## 2.33.1 — 2026-12-15 · The trim is the cyclic's, the pedals have their own
+
+Reported with a flight log: Realistic, gamepad, the aircraft swinging all the time. The log showed the pedals' datum at 96 %
+right. For 20 s the left thumb never let the pedal go to the right of it, a third of the time it held it on the left stop; each
+time the thumb eased off, the Fenestron went to 80 % right, and back to 85-100 % left as it pushed again, every 1.5 s. The yaw rate
+followed with 0.4 s of lag (−111 to +54 °/s), and at 20-70 kt every swing a sideslip, a bank (−54 to +28°), a pitch (−27 to +39°),
+speed from 0 to 71 kt and back.
+
+How the datum got there: in Realistic the trim (R3, `T`, a left click) took the pedal too, with the cyclic, while the pilot
+expected it to trim the cyclic only and L3 the pedals. A thumb holding the yaw through a trim of the cyclic moved the pedals'
+datum with it, trim by trim.
+
+- **The trim is the cyclic's alone.** R3, `T` and the left click leave the pedals' datum where it is; a pedal held through it keeps
+  flying from that datum.
+- **The pedals have their own:** the left stick's press (L3), both pedal buttons or `A` + `D` together. L3 now takes a pedal that
+  stays (analog triggers) into the datum too.
+- Texts: the HUD says *Trimmed – let the stick come back*; the gamepad's button list *Trim the cyclic*; the manual's table and
+  trim section.
+
 ## 2.33.0 — 2026-12-09 · More to see at the same cost
 
 Asked for: better graphics, more elements and variety, without a loss of performance. Measured in twelve views with the

@@ -28,10 +28,8 @@
      speed, gates to fly through every 3 s of the clock; a ghost of
      the aircraft 6 s ahead in the attitude it will have then (it fades
      out while it would sit inside the aircraft itself) with a ring on the
-     ground below it; where the skids will touch the ground, their
-     footprint in the colour of the sink rate (green below 1.2 m/s, amber,
-     red from the hard-landing limit), and a red cross where the model
-     crashes;
+     ground below it; a red cross where the model crashes. Where the
+     skids will touch, the landing point (2.42.0, below), in every level;
    - in the HUD: the plan view (nose up: the past track, the predicted
      track fading with time, the ghost's outline at 6 s, the touchdown,
      the hover spot and the ground speed) and next to it the height
@@ -54,16 +52,16 @@ const PRED_PS=8;
 function predRun(m){   // m: snapshot; returns the recorded path every 0.1 s, the first touchdown and a crash
   S=m.S;Object.assign(SAS,m.SAS);Object.assign(TRIM,m.TRIM);Object.assign(AP_MAIN,m.AP);Object.assign(AFCS,m.AFCS);Object.assign(cfg,m.cfg);
   Object.assign(WIND,m.WIND);WIND.turb=0;WIND.gust=0;Object.assign(IN,m.IN);
-  const N=Math.round(m.T*60),out=new Float32Array((Math.floor(N/6)+2)*PRED_PS);let j=0,touch=null,crash=null;const tw=S.touch&&S.touch.t;
+  const N=Math.round(m.T*60),N2=Math.max(N,Math.round((m.Tt||0)*60)),out=new Float32Array((Math.floor(N/6)+2)*PRED_PS);let j=0,touch=null,crash=null;const tw=S.touch&&S.touch.t;   // Tt (2.42.0): a touchdown is looked for this far, the path recorded to T
   const rec=()=>{out[j++]=S.t-m.t0;out[j++]=S.pos[0];out[j++]=S.pos[1];out[j++]=S.pos[2];out[j++]=S.eul[2];out[j++]=S.eul[0];out[j++]=S.eul[1];out[j++]=S.hAGL;};
   rec();
-  for(let i=1;i<=N;i++){const o=sasApply(1/60,m.raw);IN.col=o.col;IN.lon=o.lon;IN.lat=o.lat;IN.ped=o.ped;
+  for(let i=1;i<=N2&&(i<=N||!touch);i++){const o=sasApply(1/60,m.raw);IN.col=o.col;IN.lon=o.lon;IN.lat=o.lat;IN.ped=o.ped;
     if(m.demo||m.locks){const a=apStep(1/60);for(const k of ['col','lon','lat','ped'])if(m.demo||m.locks[k])IN[k]=a[k];}
     else if(afcsAny())afcsApply(1/60);
     step(1/120);step(1/120);
     if(!touch&&S.touch&&S.touch.t&&S.touch.t!==tw)touch={t:S.touch.t-m.t0,vs:S.touch.vs,n:S.pos[0],e:S.pos[1],psi:S.eul[2]};
-    if(i%6===0)rec();
-    if(S.crash){if(i%6)rec();crash={t:S.t-m.t0,why:S.crash,n:S.pos[0],e:S.pos[1],d:S.pos[2]};break;}}
+    if(i%6===0&&i<=N)rec();
+    if(S.crash){if(i%6&&i<=N)rec();crash={t:S.t-m.t0,why:S.crash,n:S.pos[0],e:S.pos[1],d:S.pos[2]};break;}}
   return {t0:m.t0,T:m.T,gen:m.gen,n:j/PRED_PS,pts:out,touch,crash};}
 if(typeof self!=='undefined'&&typeof document==='undefined')self.onmessage=function(e){const t0=performance.now();
   try{const r=predRun(e.data);r.ms=performance.now()-t0;postMessage(r,[r.pts.buffer]);}catch(err){postMessage({err:String(err&&err.message||err)});}};`;
@@ -83,7 +81,7 @@ function predHorizon(){const v=cfg.predictT;if(v!==undefined&&v!=='auto'){const 
 function predSnapshot(T){const locks=TUTOR.on?{col:!!TUTOR.lockCol,lon:!!TUTOR.lockLon,lat:!!TUTOR.lockLat,ped:!!TUTOR.lockPed}:null;
   return {S,SAS:{...SAS},TRIM:{...TRIM},AP:JSON.parse(JSON.stringify(AP_MAIN)),AFCS:JSON.parse(JSON.stringify(AFCS)),
     cfg:JSON.parse(JSON.stringify(cfg)),WIND:{...WIND},IN:{col:IN.col,lon:IN.lon,lat:IN.lat,ped:IN.ped},raw:{...IN.raw},
-    t0:S.t,T,gen:PRED.gen,demo:!!UI.apDemo,locks:locks&&(locks.col||locks.lon||locks.lat||locks.ped)?locks:null};}
+    t0:S.t,T,Tt:lpWant()?lpHorizon():0,gen:PRED.gen,demo:!!UI.apDemo,locks:locks&&(locks.col||locks.lon||locks.lat||locks.ped)?locks:null};}
 /* Main-thread fallback: the prediction advances K control steps per call on its own state, the live
    globals swapped out and back around it. */
 function predMainSlice(K){
@@ -92,15 +90,15 @@ function predMainSlice(K){
   const rec=()=>P.rec.push(S.t-P.m.t0,S.pos[0],S.pos[1],S.pos[2],S.eul[2],S.eul[0],S.eul[1],S.hAGL);
   try{
     S=P.m.S;Object.assign(SAS,P.st.SAS);Object.assign(TRIM,P.st.TRIM);Object.assign(AP_MAIN,P.st.AP);Object.assign(AFCS,P.st.AFCS);Object.assign(cfg,P.m.cfg);Object.assign(WIND,P.m.WIND);WIND.turb=0;WIND.gust=0;Object.assign(IN,P.st.IN);
-    const N=Math.round(P.m.T*60);
-    for(let k=0;k<K&&P.i<N;k++){P.i++;const o=sasApply(1/60,P.m.raw);IN.col=o.col;IN.lon=o.lon;IN.lat=o.lat;IN.ped=o.ped;
+    const N=Math.round(P.m.T*60),N2=Math.max(N,Math.round((P.m.Tt||0)*60));
+    for(let k=0;k<K&&P.i<N2&&(P.i<N||!P.touch);k++){P.i++;const o=sasApply(1/60,P.m.raw);IN.col=o.col;IN.lon=o.lon;IN.lat=o.lat;IN.ped=o.ped;
       if(P.m.demo||P.m.locks){const a=apStep(1/60);for(const c of ['col','lon','lat','ped'])if(P.m.demo||P.m.locks[c])IN[c]=a[c];}else if(afcsAny())afcsApply(1/60);
       step(1/120);step(1/120);
       if(!P.touch&&S.touch&&S.touch.t&&S.touch.t!==P.tw)P.touch={t:S.touch.t-P.m.t0,vs:S.touch.vs,n:S.pos[0],e:S.pos[1],psi:S.eul[2]};
-      if(P.i%6===0)rec();
-      if(S.crash){if(P.i%6)rec();P.crash={t:S.t-P.m.t0,why:S.crash,n:S.pos[0],e:S.pos[1],d:S.pos[2]};break;}}
+      if(P.i%6===0&&P.i<=N)rec();
+      if(S.crash){if(P.i%6&&P.i<=N)rec();P.crash={t:S.t-P.m.t0,why:S.crash,n:S.pos[0],e:S.pos[1],d:S.pos[2]};break;}}
     P.st={SAS:{...SAS},TRIM:{...TRIM},AP:JSON.parse(JSON.stringify(AP_MAIN)),AFCS:JSON.parse(JSON.stringify(AFCS)),IN:{col:IN.col,lon:IN.lon,lat:IN.lat,ped:IN.ped}};
-    if(P.i>=N||S.crash){PRED.res={t0:P.m.t0,T:P.m.T,n:P.rec.length/PRED_PS,pts:Float32Array.from(P.rec),touch:P.touch,crash:P.crash};PRED.main=null;PRED.busy=false;}
+    if(P.i>=N2||(P.i>=N&&P.touch)||S.crash){PRED.res={t0:P.m.t0,T:P.m.T,n:P.rec.length/PRED_PS,pts:Float32Array.from(P.rec),touch:P.touch,crash:P.crash};PRED.main=null;PRED.busy=false;}
   }finally{S=live.S;Object.assign(SAS,live.SAS);Object.assign(TRIM,live.TRIM);for(const k in AP_MAIN)if(!(k in live.AP))delete AP_MAIN[k];Object.assign(AP_MAIN,live.AP);
     Object.assign(AFCS,live.AFCS);Object.assign(cfg,live.cfg);Object.assign(WIND,live.WIND);Object.assign(IN,live.IN);}}
 function predStartMain(T){const m=predSnapshot(T);m.S=structuredClone(S);
@@ -113,7 +111,7 @@ function predPast(){const P=PRED.past;let l=P[P.length-1];
 /* Called once per frame after the controls are set. sync: run a whole prediction now, on this thread
    (screenshots and tests). */
 function predStep(sync){
-  if(!cfg.predict||REPLAY.on||!S||S.crash){PRED.res=null;return;}
+  if(!(cfg.predict||lpWant())||REPLAY.on||!S||S.crash){PRED.res=null;return;}   // (2.42.0) for the landing point too, with the path switched off
   if(!PRED.mode)predInit();
   predPast();
   const T=PRED.T=predHorizon();
@@ -195,7 +193,10 @@ function predGhost(){if(PD.T<1)return null;const t=Math.min(PRED_GHOST,PD.T),q=d
   const as=sm(1.5,5,sep);let a=as;
   if(cfg.view==='cockpit'){const c=R3.cam.pos;a*=sm(14,24,Math.hypot(q.n-c[0],q.e-c[1],q.d-c[2]));}   // from the seat only once it is well ahead
   return {q,t,a,as};}   // as: without the cockpit's distance (for the ring on the ground below it)
-function predTouchCol(vs){return vs<1.2?HUD_COL.ok:vs<H.gear.hardVs?HUD_COL.amber:HUD_COL.hot;}
+/* (2.42.0) the touchdown's colour everywhere (the band's end, the plan view, the profile, the landing point) is the landing
+   aid's traffic light (90_hud.js). Until 2.41 it was the sink rate the touchdown would have with nothing changed: red through
+   most of an approach that was going well, while the aid beside it was green. */
+function predTouchCol(){return HUD_COL[gpNow()];}
 function hexRgb(h){const v=parseInt(h.slice(1),16);return [(v>>16&255)/255,(v>>8&255)/255,(v&255)/255];}
 
 /* ---- in the view (WebGL), called from render() in the transparent pass ---- */
@@ -229,7 +230,7 @@ function predGL(){
      last 1.5 s before a touchdown it takes the touchdown's colour. */
   const skid=q=>{const R=qmat(qfromEuler(q.phi,q.th,q.psi));return vadd([q.n,q.e,q.d],vscl([R[2],R[5],R[8]],SKID));};
   const fadeT=(t,pt)=>{let f=1-0.55*t/T;if(cockpit)f*=sm(30,90,vlen(vsub(pt,cam.pos)));return f;};   // from the seat it starts out where the flight path marker is: nearer it would hang down across the view
-  const n=P.length,pos=P.map(skid),side=[],tan=[],hw=[],fade=[],low=[],col=[],ev={touch:PD.touch,crash:PD.crash},tdCol=ev.touch&&!ev.crash?hexRgb(predTouchCol(ev.touch.vs)):null;
+  const n=P.length,pos=P.map(skid),side=[],tan=[],hw=[],fade=[],low=[],col=[],ev={touch:PD.touch,crash:PD.crash},tdCol=ev.touch&&!ev.crash?hexRgb(predTouchCol()):null;
   const across=(q,t,pt)=>{const R=qmat(qfromEuler(q.phi,q.th,q.psi)),yb=[R[1],R[4],R[7]],zb=[R[2],R[5],R[8]];
     let c=vcross(zb,t);const cl=vlen(c);c=cl>1e-6?vscl(c,1/cl):yb;if(vdot(c,yb)<0)c=vscl(c,-1);
     const sb=vnorm(vadd(vscl(c,sm(0.2,0.5,cl)),vscl(yb,1-sm(0.2,0.5,cl))));
@@ -277,18 +278,77 @@ function predGL(){
     const P4=(u,v)=>vadd(c,vadd(vscl(y,u),vscl(z,v))),W=6,Z0=-2.8,Z1=1.5,ax=2.2,az=1.2,w=mk.m%15===0?2.6:2;
     for(const [sy,sz] of [[-1,0],[1,0],[-1,1],[1,1]]){const Y=sy*W,Zc=sz?Z1:Z0,dz=sz?-az:az;
       pgLine(P4(Y,Zc),P4(Y-sy*ax,Zc),w,w,WHITE,0.8*f,0.8*f);pgLine(P4(Y,Zc),P4(Y,Zc+dz),w,w,WHITE,0.8*f,0.8*f);}}
-  // where the skids will touch, coloured by the sink rate; a cross where the model crashes
-  if(ev.touch&&!ev.crash){const tq=ev.touch,col=hexRgb(predTouchCol(tq.vs)),c=Math.cos(tq.psi),s=Math.sin(tq.psi);
-    for(const y of [-1.05,1.05]){const A=pgGround(tq.n-1.7*c-y*s,tq.e-1.7*s+y*c,0.1),B=pgGround(tq.n+1.7*c-y*s,tq.e+1.7*s+y*c,0.1);pgFlat(A,B,0.22,2.5,col,0.95);}
-    let prev=null;for(let k=0;k<=36;k++){const a=k/36*2*Math.PI,g=pgGround(tq.n+2.6*Math.cos(a),tq.e+2.6*Math.sin(a),0.1);if(prev)pgFlat(prev,g,0.18,2,col,0.75);prev=g;}}
-  if(ev.crash){const cq=ev.crash,col=hexRgb(HUD_COL.hot);for(const a of [Math.PI/4,-Math.PI/4]){const dx=3.2*Math.cos(a),dy=3.2*Math.sin(a);
-    pgFlat(pgGround(cq.n-dx,cq.e-dy,0.12),pgGround(cq.n+dx,cq.e+dy,0.12),0.45,3.5,col,0.95);}}
   // (2.5 to 2.5.4 drew a see-through ghost of the aircraft 6 s ahead here, with a ring on the ground below it; left out in 2.6 as hard to read)
   // draw
   if(PGL.n){const pr=R3.pr.pred;gl.useProgram(pr.p);gl.bindBuffer(gl.ARRAY_BUFFER,PGL.buf);gl.bufferData(gl.ARRAY_BUFFER,PGL.a.subarray(0,PGL.n),gl.DYNAMIC_DRAW);
     gl.enableVertexAttribArray(pr.a.aP);gl.vertexAttribPointer(pr.a.aP,3,gl.FLOAT,false,28,0);gl.enableVertexAttribArray(pr.a.aC);gl.vertexAttribPointer(pr.a.aC,4,gl.FLOAT,false,28,12);
     gl.uniformMatrix4fv(pr.u.uMVP,false,R3.vp);gl.uniform3fv(pr.u.uCam,cam.pos);gl.uniform3fv(pr.u.uFog,R3.fog);gl.drawArrays(gl.TRIANGLES,0,PGL.n/7);}
 }
+
+/* ---- (2.42.0) the landing point: painted on the ground, in every level ----
+   One mark takes the place of the footprint, its label ('touchdown 4.2 s · 240 fpm') and their colours of 2.5 to 2.41:
+   - a ring (2.6 m, the skids' size) with the two skids in it, where the skids will touch with the controls held; farther away
+     it keeps 1.4° of radius, so it is seen from the start of the approach. Its colour is the landing aid's traffic light;
+   - the tilt, once slow and low (fading in from 20 to 12 kt and from 100 to 75 ft): a dot in the ring, its middle the attitude in
+     which the aircraft stands still, not level: this rotor's Fenestron pushes to the right, so the hover hangs about 3.3° left
+     and 3.1° nose up (left rear skid lowest). The dot stands where the disc is tipped from there, the ring's edge at 10°: 1° is
+     0.17 m/s² that way, 2 m in 5 s. Inside the small circle (2.5°) it is right, amber from there, red beyond 6°. Not during the
+     approach: there the nose comes up on purpose to slow down.
+     The standing attitude is learned from the flight itself: the attitude less the acceleration it gives, over 6 s, so a wind,
+     a slope wind or another loading moves the middle with it;
+   - from the seat the point slides under the nose in the last metres, and a vertical descent's is there from the start: the
+     floor hides it (as in the aircraft). Then the mark stays in front, on the first ground over the glareshield, straight
+     ahead, its ring broken: not 'you will touch here' but 'this is how you stand now'. It is drawn out lengthwise there like
+     a road marking, to be read at a flat angle, and grows as the ground comes up. From outside the mark stays where it is true.
+   The red cross where the model will crash stays (with its label when the predicted path is on). */
+/* how far ahead a touchdown is looked for: 10 s in the hover (50 ft at 300 fpm; farther ahead 1 % of stick moves the spot by
+   metres), 30 s from 40 kt (300 ft at 600 fpm), where those metres are a small part of the way */
+function lpHorizon(){const v=mrot(qmat(S.q),S.vb);return Math.round(10+20*sm(12,40,Math.hypot(v[0],v[1])/KT));}
+const LP={t:-1,S:null,ref:null,w:0,a:0,low:0,last:null,d:0,tilt:[0,0]};
+/* the crash the view warns of: one without a touchdown before it (blades, trees, wires, water) as soon as it is predicted; one that
+   follows a touchdown (an approach's speed and sink rate with nothing changed) only within 5 s: earlier it is the approach that
+   is meant to be slowed, and the ring says where it leads */
+function predCross(ev){return ev.crash&&(!ev.touch||ev.crash.t<5)?ev.crash:null;}
+function lpWant(){return !!cfg.landPt&&!!S&&!!S.gear&&!REPLAY.on&&!S.crash&&!(typeof tutorDark==='function'&&tutorDark())&&gpH()<GP_TOP*FT&&!(S.onGround&&S.gear.contact>=4);}
+/* the attitude in which the aircraft stands still, and how far it is tipped from it: [forward, right], rad */
+function lpTilt(){const dt=LP.S!==S||S.t<LP.t||S.t-LP.t>1?-1:S.t-LP.t;LP.t=S.t;LP.S=S;
+  if(dt<0||!LP.ref){const h=TRIM.hover;LP.ref=h?[h.th,h.phi]:[3.1*DEG,H.rotor.s*3.3*DEG];}
+  const vN=mrot(qmat(S.q),S.vb),gs=Math.hypot(vN[0],vN[1])/KT,[phi,th,psi]=S.eul;
+  if(gs<20&&!S.onGround&&S.ias<35*KT){const A=hcAccN(),c=Math.cos(psi),s=Math.sin(psi),af=(A[0]*c+A[1]*s)/9.81,ar=(-A[0]*s+A[1]*c)/9.81,k=dt<0?1:Math.min(1,dt/6);
+    LP.ref[0]=clamp(LP.ref[0]+(th+af-LP.ref[0])*k,-6*DEG,12*DEG);LP.ref[1]=clamp(LP.ref[1]+(phi-ar-LP.ref[1])*k,-10*DEG,10*DEG);}
+  LP.low=sm(20,12,gs)*sm(100,75,gpH()/FT);
+  return LP.tilt=[LP.ref[0]-th,phi-LP.ref[1]];}
+/* from the seat: how far ahead of the eye the ground comes into view over the glareshield (its top 15.6° under the nose line, measured in the picture; 0.4° more for a margin), on level ground */
+function lpAhead(){const c=R3.cam,hE=Math.max(0.8,-c.pos[2]-terrainH(S.pos[0],S.pos[1]));let d;
+  if(!cfg.panel3d&&HUD.panelA>0.5&&!DEV.look.on)d=vadd(c.f,vscl(c.u,Math.tan(c.fov/2)*(1-2*HUD.panelTop/Math.max(1,R3.h))));
+  else d=mrot(qmat(S.q),[Math.cos(15.2*DEG),0,Math.sin(15.2*DEG)]);
+  return hE/clamp(d[2]/Math.max(0.05,Math.hypot(d[0],d[1])),0.09,0.6);}
+function landPtGL(){const gl=R3.gl;if(!gl||!S)return;const t0=LP.t,fresh=LP.S!==S||S.t<LP.t,tilt=lpTilt(),dt=fresh?1:clamp(S.t-t0,0,0.2);
+  const want=lpWant(),crash=predCross(PD),cockpit=cfg.view==='cockpit',tq=want&&!crash?PD.touch:null;PGL.n=0;
+  if(!R3.pr.pred){R3.pr.pred=glProg(gl,VS_PRED,FS_PRED);R3.pr.ghost=glProg(gl,VS_LIT,FS_GHOST);}if(!PGL.buf)PGL.buf=gl.createBuffer();
+  const ps=S.eul[2],u=[Math.cos(ps),Math.sin(ps)],r=[-u[1],u[0]],E=cockpit?R3.cam.pos:S.pos,ST=3.5;
+  // where the mark stands when it cannot be at its true place: in front (from the seat), under the aircraft (from outside)
+  let hf=0,hR=2.6;if(cockpit){const da=lpAhead();LP.d=fresh||!LP.d?da:LP.d+(da-LP.d)*Math.min(1,dt/0.5);hR=Math.max(2.6,0.13*LP.d);hf=LP.d+1.05*ST*hR;}
+  let s=0;if(tq){LP.last=[tq.n,tq.e,tq.psi];if(cockpit){const f=(tq.n-E[0])*u[0]+(tq.e-E[1])*u[1];s=sm(LP.d,1.15*LP.d+3,f-Math.max(2.6,0.0244*Math.abs(f)));}else s=1;}   // its near edge over the glareshield
+  const kE=1-Math.exp(-dt/0.25);LP.w+=((tq?s:0)-LP.w)*(fresh?1:kE);LP.a+=((want&&!crash?Math.max(s,LP.low):0)-LP.a)*(fresh?1:kE);
+  if(crash){const col=hexRgb(HUD_COL.hot);for(const a of [Math.PI/4,-Math.PI/4]){const dx=3.2*Math.cos(a),dy=3.2*Math.sin(a);
+    pgFlat(pgGround(crash.n-dx,crash.e-dy,0.12),pgGround(crash.n+dx,crash.e+dy,0.12),0.45,3.5,col,0.95);}}
+  if(LP.a>0.01){const w=1-(1-LP.w)*LP.low,L=LP.last||[E[0],E[1],ps];
+    const df=(L[0]-E[0])*u[0]+(L[1]-E[1])*u[1],dl=(L[0]-E[0])*r[0]+(L[1]-E[1])*r[1],f=lerp(hf,cockpit&&LP.low>0?Math.max(df,LP.d*LP.low):df,w),l=dl*w;
+    const C=[E[0]+u[0]*f+r[0]*l,E[1]+u[1]*f+r[1]*l],g0=pgGround(C[0],C[1]),dist=vlen(vsub(g0,R3.cam.pos));
+    const Rr=lerp(hR,Math.max(2.6,0.0244*dist),w),st=cockpit?lerp(ST,1,w):1,psi=ps+wrapPi(L[2]-ps)*w,c=Math.cos(psi),sn=Math.sin(psi),k=Rr/2.6;
+    const at=(x,y,lift)=>pgGround(C[0]+(x*c*st-y*sn),C[1]+(x*sn*st+y*c),lift),col=hexRgb(HUD_COL[gpNow()]),A=LP.a;
+    for(const [cl,wd,px,al,lf] of [[[0.03,0.04,0.05],0.36,5,0.45,0.09],[col,0.18,2.5,0.9,0.1]]){   // a dark edge under it: readable on white paint, concrete and snow
+      let prev=null;for(let i=0;i<=48;i++){const a=i/48*2*Math.PI,g=at(Rr*Math.cos(a),Rr*Math.sin(a),lf);if(prev)pgFlat(prev,g,wd*k,px,cl,al*A*((i-1)%6<3?1:w));prev=g;}   // broken where the mark is not at its true place
+      for(const y of [-1.02,1.02])pgFlat(at(-1.55*k,y*k,lf),at(1.45*k,y*k,lf),wd*1.2*k,px,cl,al*A);}
+    const aT=A*LP.low;if(aT>0.02){const m=Rr/(10*DEG),mg=Math.hypot(tilt[0],tilt[1]),q=Math.min(1,0.93*10*DEG/Math.max(1e-6,mg)),c2=Math.cos(ps-psi),s2=Math.sin(ps-psi);
+      const tx=(tilt[0]*c2-tilt[1]*s2)*m*q,ty=(tilt[0]*s2+tilt[1]*c2)*m*q,cT=hexRgb(mg<2.5*DEG?HUD_COL.ok:mg<6*DEG?HUD_COL.amber:HUD_COL.hot),W=[1,1,1];
+      let p1=null;for(let i=0;i<=24;i++){const a=i/24*2*Math.PI,g=at(Rr*0.25*Math.cos(a),Rr*0.25*Math.sin(a),0.11);if(p1)pgFlat(p1,g,0.05*k,1.5,W,0.75*aT);p1=g;}
+      if(mg>2.5*DEG)pgFlat(at(0,0,0.12),at(tx,ty,0.12),0.10*k,2,cT,0.9*aT);
+      const rd=0.13*Rr,o=at(tx,ty,0.13);let p2=null;for(let i=0;i<=16;i++){const a=i/16*2*Math.PI,g=at(tx+rd*Math.cos(a),ty+rd*Math.sin(a),0.13);if(p2){pgPush(o,cT,aT);pgPush(p2,cT,aT);pgPush(g,cT,aT);}p2=g;}}}
+  if(PGL.n){const pr=R3.pr.pred,cam=R3.cam;gl.useProgram(pr.p);gl.bindBuffer(gl.ARRAY_BUFFER,PGL.buf);gl.bufferData(gl.ARRAY_BUFFER,PGL.a.subarray(0,PGL.n),gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(pr.a.aP);gl.vertexAttribPointer(pr.a.aP,3,gl.FLOAT,false,28,0);gl.enableVertexAttribArray(pr.a.aC);gl.vertexAttribPointer(pr.a.aC,4,gl.FLOAT,false,28,12);
+    gl.uniformMatrix4fv(pr.u.uMVP,false,R3.vp);gl.uniform3fv(pr.u.uCam,cam.pos);gl.uniform3fv(pr.u.uFog,R3.fog);gl.drawArrays(gl.TRIANGLES,0,PGL.n/7);}}
 
 /* ---- in the HUD (2D): the labels the view needs ---- */
 function predLabel(x,X,Y,text,col,al){x.save();x.globalAlpha=al===undefined?1:al;x.font='bold 12px "Arial Narrow",sans-serif';const w=x.measureText(text).width+10;
@@ -298,8 +358,7 @@ function predDraw3D(x){
   const vis=p=>p&&p[0]>-40&&p[0]<R3.w+40&&p[1]>-20&&p[1]<R3.h+20;
   let gl=null;
   if(T>2&&!ev.crash){const q=dispAt(T-0.05);const s=q&&project([q.n,q.e,q.d-1.2]);if(vis(s)&&(!gl||Math.hypot(s[0]-gl[0],s[1]-gl[1])>40))predLabel(x,s[0],s[1],`${Math.round(T)} s`,'#fff',0.75);}
-  if(ev.touch&&!ev.crash){const tq=ev.touch,s=project(pgGround(tq.n,tq.e,0.1));if(vis(s))predLabel(x,s[0],s[1]+22,`touchdown ${tq.t.toFixed(1)} s · ${Math.round(tq.vs/FPM)} fpm`,predTouchCol(tq.vs));}
-  if(ev.crash){const cq=ev.crash,s=project([cq.n,cq.e,cq.d]);if(vis(s))predLabel(x,s[0],s[1]-24,`${cq.why.toLowerCase()} in ${cq.t.toFixed(1)} s`,HUD_COL.hot);}
+  if(predCross(ev)){const cq=ev.crash,s=project([cq.n,cq.e,cq.d]);if(vis(s))predLabel(x,s[0],s[1]-24,`${cq.why.toLowerCase()} in ${cq.t.toFixed(1)} s`,HUD_COL.hot);}
 }
 
 /* ---- the plan view, a radar scope (2.5.3): nose up, the aircraft at the centre. The track flown in the
@@ -356,7 +415,7 @@ function scopeContent(x,sn,cx,cy,R,al){
     if(T>PRED_GHOST+1){const q=sn.track[sn.track.length-1],p=P(q.n,q.e);if(inR(p)){x.fillStyle='rgba(255,255,255,0.75)';x.font='10px "Arial Narrow",sans-serif';x.textAlign=p[0]>=cx?'left':'right';x.fillText(`${Math.round(T)} s`,p[0]+(p[0]>=cx?7:-7),p[1]-5);}}}
   // touchdown and crash
   if(sn.touch&&!sn.crash){const p=P(sn.touch.n,sn.touch.e),h=wrapPi(sn.touch.psi-psi);
-    x.save();x.translate(p[0],p[1]);x.rotate(h);x.strokeStyle=predTouchCol(sn.touch.vs);x.lineWidth=2.5;const L=clamp(1.7*k,6,11),Wd=clamp(1.05*k,4,7);x.beginPath();x.moveTo(-Wd,-L);x.lineTo(-Wd,L);x.moveTo(Wd,-L);x.lineTo(Wd,L);x.stroke();x.restore();}
+    x.save();x.translate(p[0],p[1]);x.rotate(h);x.strokeStyle=predTouchCol();x.lineWidth=2.5;const L=clamp(1.7*k,6,11),Wd=clamp(1.05*k,4,7);x.beginPath();x.moveTo(-Wd,-L);x.lineTo(-Wd,L);x.moveTo(Wd,-L);x.lineTo(Wd,L);x.stroke();x.restore();}
   if(sn.crash){const p=P(sn.crash.n,sn.crash.e);x.strokeStyle=HUD_COL.hot;x.lineWidth=3;x.beginPath();x.moveTo(p[0]-6,p[1]-6);x.lineTo(p[0]+6,p[1]+6);x.moveTo(p[0]+6,p[1]-6);x.lineTo(p[0]-6,p[1]+6);x.stroke();}
   // the ground speed at the ping, from the aircraft
   {const v=[sn.vel[0]*c+sn.vel[1]*s,-sn.vel[0]*s+sn.vel[1]*c],sp=Math.hypot(v[0],v[1]);
@@ -400,7 +459,7 @@ function profContent(x,sn,L,Rr,top,bot,T,al){const m=profMap(sn,top,bot),age=S.t
   x.save();x.globalAlpha=al;
   if(sn.track.length){x.lineCap='round';let pr=[X(-age),m.Y(sn.prof.near?sn.h0:sn.alt0)];
     for(const q of sn.track){const t=q.t-age,p=[X(t),m.Y(m.val(q))],f=(1-0.65*q.t/T)*q.fa;if(t<0){pr=p;continue;}x.strokeStyle=`rgba(255,255,255,${(0.95*f).toFixed(3)})`;x.lineWidth=1.2+2.3*f;x.beginPath();x.moveTo(pr[0],pr[1]);x.lineTo(p[0],p[1]);x.stroke();pr=p;}x.lineCap='butt';}
-  if(sn.touch&&!sn.crash&&sn.prof.near){const tx=X(sn.touch.t-age);x.fillStyle=predTouchCol(sn.touch.vs);x.beginPath();x.arc(tx,bot,4.5,0,7);x.fill();
+  if(sn.touch&&!sn.crash&&sn.prof.near){const tx=X(sn.touch.t-age);x.fillStyle=predTouchCol();x.beginPath();x.arc(tx,bot,4.5,0,7);x.fill();
     x.font='bold 10px "Arial Narrow",sans-serif';const rgt=tx>(L+Rr)/2;x.textAlign=rgt?'right':'left';x.fillText(`${Math.round(sn.touch.vs/FPM)} fpm`,tx+(rgt?-6:6),bot-6);}
   if(sn.crash){const tx=X(sn.crash.t-age);x.strokeStyle=HUD_COL.hot;x.lineWidth=2.5;x.beginPath();x.moveTo(tx-5,bot-5);x.lineTo(tx+5,bot+5);x.moveTo(tx+5,bot-5);x.lineTo(tx-5,bot+5);x.stroke();}
   x.restore();}

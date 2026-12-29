@@ -1,0 +1,61 @@
+{
+ "note": "The high-quality build's contents: what tools/hq_assets.py fetches and packs into assets/. Every source here is CC0 (public domain): nothing to attribute, free to pass on.",
+ "sources": {
+  "ambientcg": {
+   "url": "https://ambientcg.com/get?file={id}_{size}-JPG.zip",
+   "licence": "CC0 1.0",
+   "home": "https://ambientcg.com"
+  }
+ },
+ "ground": {
+  "grass": {
+   "src": "ambientcg",
+   "id": "Grass004",
+   "what": "meadow and pasture, the crops' floor"
+  },
+  "forest": {
+   "src": "ambientcg",
+   "id": "Ground023",
+   "what": "the floor under the trees: leaf litter on soil"
+  },
+  "rock": {
+   "src": "ambientcg",
+   "id": "Rock030",
+   "what": "the steep flanks and the high ridges"
+  },
+  "paved": {
+   "src": "ambientcg",
+   "id": "Asphalt015",
+   "what": "runway, taxiway, apron, roads"
+  }
+ },
+ "veg": {
+  "leaf": {
+   "kind": "leaf",
+   "seed": 7,
+   "what": "broadleaf crowns and bushes"
+  },
+  "needle": {
+   "kind": "needle",
+   "seed": 11,
+   "what": "conifers"
+  }
+ },
+ "build": {
+  "roof": {
+   "src": "ambientcg",
+   "id": "RoofingTiles006",
+   "what": "roof tiles"
+  },
+  "wood": {
+   "src": "ambientcg",
+   "id": "WoodSiding007",
+   "what": "boards of barns and gables"
+  },
+  "plaster": {
+   "src": "ambientcg",
+   "id": "Plaster003",
+   "what": "plastered walls, stone bases"
+  }
+ }
+}

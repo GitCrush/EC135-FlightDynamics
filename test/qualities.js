@@ -222,6 +222,30 @@ console.log('\n■ Vortex ring (2500 kg, 1500 m): steady descents, path independ
  const n=pull2(-0.15),r=pull2(-0.75);
  within('PHY','a 2-s collective pull in the developed ring / the same pull in a normal descent',r.dv/n.dv,-0.5,0.5,'',`vertical speed gained: ${(r.dv/0.3048*60).toFixed(0)} vs ${(n.dv/0.3048*60).toFixed(0)} fpm (ring depth ${r.w.toFixed(2)})`);}
 
+console.log('\n■ (2.41.0) Where the ring begins: a held collective, the lamp, the ground');
+/* Until 2.40 a vertical descent with the collective held 4 % below the hover's (about 0.3 vh) ran away into the ring by
+   itself and the lamp came on at 0.2 vh: the ring's own terms hung on the inflow curve's blend weight, which rises from
+   the hover on. Measured and modelled boundaries: roughness from 0.3-0.45 vh, loss of heave damping with the collective
+   ineffective from about 0.45 vh (Johnson, NASA TP-2005-213477, table 4); the ring's upper boundary in flight tests at about
+   a third of vh (Taghizad's Dauphin: about 4 m/s). */
+{const vh=E=>Math.sqrt(2500*9.81/(2*E.atmo(1500,0).rho*E.H.rotor.A));
+ const held=(dc,sec)=>{const E=mk();E.reset('high');E.S.pos[2]=-1500;const {AP,IN,DT}=E;
+   Object.assign(AP,{on:true,mode:'hover',auto:false,alt:-E.S.pos[2],vs:0,hdg:0,vN:0,vE:0,posN:E.S.pos[0],posE:E.S.pos[1]});
+   for(let t=0;t<10;t+=DT){const o=E.apStep(DT);IN.lon=o.lon;IN.lat=o.lat;IN.ped=o.ped;IN.col=o.col;E.step(DT);}   // the hover, settled
+   const c0=IN.col;let v5=null,m=0;for(let t=0;t<sec;t+=DT){const o=E.apStep(DT);IN.lon=o.lon;IN.lat=o.lat;IN.ped=o.ped;IN.col=c0+dc;E.step(DT);
+     if(t>=sec-5&&v5===null)v5=E.S.vs;m=Math.max(m,E.S.rot.vrs);}
+   return {x:E.S.vs/vh(E),drift:(E.S.vs-v5)/E.S.vs,m};};
+ for(const dc of [-0.03,-0.04]){const r=held(dc,30);
+   within('PHY',`collective held ${(-dc*100).toFixed(0)} % below the hover's: a steady vertical descent at ${(-r.x).toFixed(2)} vh, its change over the last 5 s`,Math.abs(r.drift)*100,0,6,'%','below the ring a descent settles (heave damping)');
+   within('PHY',`… the lamp dark (VRS at most)`,r.m,0,0.2,'','the lamp at about 0.34 vh');}
+ const apd=(x,h0,sec)=>{const E=mk();E.reset('high');E.S.pos[2]=-1500;if(h0)E.placeAt(0,0,h0,0,0);const {AP,IN,DT}=E;
+   Object.assign(AP,{on:true,mode:'hover',auto:false,alt:null,vs:0,hdg:0,vN:0,vE:0,posN:E.S.pos[0],posE:E.S.pos[1]});let m=0,n=0,mLow=0;
+   for(let t=0;t<sec&&!E.S.onGround;t+=DT){AP.vs=x*vh(E)*Math.min(1,t/6);const o=E.apStep(DT);IN.lon=o.lon;IN.lat=o.lat;IN.ped=o.ped;IN.col=o.col;E.step(DT);if(t>sec-5){m+=E.S.rot.vrs;n++;}if(E.S.hAGL<12*0.3048)mLow=Math.max(mLow,E.S.rot.vrs);}
+   return {m:n?m/n:0,mLow};};   // the indication over the last 5 s (the autopilot overshoots the rate at first and settles slowly)
+ within('PHY','vertical descent held at 0.3 vh: the ring indication (VRS), the last 5 s',apd(-0.3,0,30).m,0,0.2,'','roughness only begins; the HUD shows VRS % from 0.2');
+ within('PHY','vertical descent held at 0.6 vh: the ring indication (VRS), the last 5 s',apd(-0.6,0,30).m,0.65,1,'','the developed ring (the incident and the coach from 0.65)');
+ within('PHY','0.6 vh straight down to the ground from 80 ft: the ring indication below 12 ft',apd(-0.6,24,30).mLow,0,0.15,'','near the ground the wake meets it before it can roll up');}
+
 console.log('\n■ Findings of the 1.8 flight test: anti-torque in cruise and autorotation, rotor speed after a power loss, blade stall, ring roughness');
 {/* cruise as the flight-test pilot trims it (ball centred, heading held); the yaw budget splits the
     anti-torque between Fenestron, fin and fuselage. Airbus (IN 3540): the fin carries it in cruise, the

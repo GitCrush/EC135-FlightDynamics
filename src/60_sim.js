@@ -5,7 +5,7 @@ const cfg={
   sas:true, attHold:true, hdgHold:true, hoverAssist:false, assistK:1, cycLaw:'auto',   // stability augmentation (training aids); assistK blends hover assist with the raw stick; cycLaw: above 45 kt rate command (2.13.1) or attitude command
   kbdCol:'metered', kbdPed:'heading', pedRate:25,            // keyboard pilot models; yaw rate per pedal key, °/s
   mouse:true, handFeel:true, mouseMode:'stick', mouseTravel:1600, mouseCurve:'linear', mouseButtons:'look', pedSet:'auto', cockpitOnly:false, realPanel:false, padDead:0.06, padCurve:'mild', padCyc:'normal', padColSpd:'normal', padPed:'rate', padLook:'both',   // px of mouse movement for full stick (real stick: 80 mm lateral, 108 mm longitudinal per side)
-  view:'cockpit', hud:true, rotorDisc:true, fpm:true, predict:true,predictT:'auto', sound:true,volume:70, cloud:0.4,tod:11,vis:12,apr:'off',
+  view:'cockpit', hud:true, rotorDisc:true, fpm:true, predict:true, gpBar:true, colBar:true, landPt:true, predictT:'auto', sound:true,volume:70, cloud:0.4,tod:11,vis:12,apr:'off',
   engFail:'none',
   profile:'beginner', weather:'calm',   // (2.14) the setup's profile and weather preset ('custom' once a setting differs)
 };
@@ -143,6 +143,7 @@ function step(dt){
   let Ft=[0,0,0];
   if(S.tether){const k=m*10,c=2*0.7*Math.sqrt(k*m);const dN=S.pos[0]-S.tether[0],dE=S.pos[1]-S.tether[1];
     const Fn=[-k*dN-c*vNED[0],-k*dE-c*vNED[1],0];Ft=mrotT(R,Fn);}
+  S.ftet=S.tether?[Ft[0]/m,Ft[1]/m,Ft[2]/m]:null;   // (2.35.0) the pole's push, which the cues leave out: they show what the rotor would do to a free aircraft
   const F=[st.F[0]+fe.F[0]+fu.F[0]+sb.F[0]+fi.F[0]+ge.F[0]+gB[0]+Ft[0],
            st.F[1]+fe.F[1]+fu.F[1]+sb.F[1]+fi.F[1]+ge.F[1]+gB[1]+Ft[1],
            st.F[2]+fe.F[2]+fu.F[2]+sb.F[2]+fi.F[2]+ge.F[2]+gB[2]+Ft[2]];
@@ -232,7 +233,7 @@ function logger(dt){
 const INC_RULES=[
   {id:'tailfail',test:r=>S.fen.failed&&!S.onGround,
    text:r=>`Tail drive failure: no anti-torque. In the hover, lower the collective at once (less torque, less spin) and land. In cruise keep the airspeed, the fin holds the nose; plan a run-on landing and close the throttles at touchdown if the yaw cannot be held.`},
-  {id:'vrs',test:r=>r.vrs>0.35&&r.vs<-500&&r.ias<30,
+  {id:'vrs',test:r=>r.vrs>0.65&&r.vs<-500&&r.ias<30,   // (2.41.0) the developed ring (about 0.4 vh); the lamp lights earlier, at its onset
    text:r=>`Vortex ring state: sinking ${(-r.vs).toFixed(0)} fpm at ${r.ias.toFixed(0)} kt, the rotor is recirculating its own wake. More collective alone does not stop it. Recover as Airbus advises: forward cyclic decisively to gain airspeed, collective up as power allows. With no room ahead (Vuichard): take-off power, lateral cyclic to a 15–20° bank toward the side the Fenestron pushes (${H.rotor.s<0?'right with this counterclockwise rotor':'left with a clockwise rotor'}), ${H.rotor.s<0?'left':'right'} pedal to hold the heading.`},
   {id:'lownr',test:r=>r.nr<H.nr.minPowerOn-2.5&&r.fli>9.5&&S.eng.mode!=='start',
    text:r=>`Rotor speed ${r.nr.toFixed(1)} %: the collective demands more power than ${S.eng.mode==='oei'?'one engine':'the engines'} can deliver (FLI ${r.fli.toFixed(1)}). Lower the collective to recover NR, then trade airspeed for height.`},

@@ -124,13 +124,15 @@ console.log('\n■ C3 collective changes in cruise (100 kt, aids on): unwanted r
     100 kt; there the fin's force needs more reverse fan thrust than the right stop gives (Airbus IN 3540: more
     negative thrust at full pedal in autorotation; at 65 kt it fits inside the stop), so the pedal saturates and
     the ball cannot stay centred: a looser bound, and the stop is checked to be the reason. */
- for(const k of ['KeyW','KeyS']){const F=mk('cruise');const a=st(F),b0=beta(F);let phi=0,b=0,dpsi=0,pmax=-1;pipe(F,8,t=>{key(F,k,t<2.0);},(t,s)=>{phi=Math.max(phi,Math.abs(s.phi-a.phi));b=Math.max(b,Math.abs(beta(F)-b0));dpsi=Math.max(dpsi,Math.abs(((s.psi-a.psi+540)%360)-180));pmax=Math.max(pmax,F.S.ctl.ped);});
+ /* (2.47.0) the lever moves in steps: these large movements are Shift's coarse run (10 %/s), 2 s up (18 %, as the 2 s of W before) and
+    3.3 s down (32 %, as the 2 s of S before) */
+ for(const k of ['KeyW','KeyS']){const F=mk('cruise');const a=st(F),b0=beta(F),T=k==='KeyS'?3.3:2.0;let phi=0,b=0,dpsi=0,pmax=-1;pipe(F,9.3,t=>{key(F,k,t<T);key(F,'ShiftLeft',t<T);},(t,s)=>{phi=Math.max(phi,Math.abs(s.phi-a.phi));b=Math.max(b,Math.abs(beta(F)-b0));dpsi=Math.max(dpsi,Math.abs(((s.psi-a.psi+540)%360)-180));pmax=Math.max(pmax,F.S.ctl.ped);});
   const dump=k==='KeyS',lab=dump?'(cruise → lever down, autorotation entry)':'(cruise → take-off power)';
-  row(`${k} 2 s at 100 kt ${lab}: sideslip change`,b.toFixed(1)+'°',b<(dump?5:3),dump?'the pedal anticipation follows the torque; the ball goes once the pedal is at the stop':'pedal anticipation keeps the ball');
+  row(`Shift + ${k} ${T} s at 100 kt ${lab}: sideslip change`,b.toFixed(1)+'°',b<(dump?5:3),dump?'the pedal anticipation follows the torque; the ball goes once the pedal is at the stop':'pedal anticipation keeps the ball');
   if(dump)row('… right pedal reached','' +pmax.toFixed(2),pmax>0.97,'the stop: at 100 kt the fin needs more reverse thrust than the stop gives');
   row(`${k} … heading change`,dpsi.toFixed(1)+'°',dpsi<6,'cruise heading hold through the roll axis');row(`${k} … bank used for it`,phi.toFixed(1)+'°',phi<7,'small');}}
 console.log('\n■ C4 one engine fails in the hover: can the keys reach the 30-second OEI power?');
-{const F=mk('high');F.S.eng.e[0].fail=true;let fli=0,nrMin=200;pipe(F,8,t=>{key(F,'KeyW',t>1&&t<8);},(t,s)=>{fli=Math.max(fli,s.fli);nrMin=Math.min(nrMin,s.nr);});
+{const F=mk('high');F.S.eng.e[0].fail=true;let fli=0,nrMin=200;pipe(F,8,t=>{key(F,'KeyW',t>1&&t<8);key(F,'ShiftLeft',t>1&&t<8);},(t,s)=>{fli=Math.max(fli,s.fli);nrMin=Math.min(nrMin,s.nr);});   // (2.47.0) with Shift: the coarse run
  row('max FLI reached with W held (OEI scale: 10 = continuous, ~12 = 30 s)',fli.toFixed(1),fli>11.3,'the metered lever must allow the 30-second rating');row('NR minimum',nrMin.toFixed(1)+' %',nrMin>94,'');}
 console.log('\n■ C5 both engines fail at 70 kt, collective down with S at once');
 {const F=mk('cruise');F.AP.on=false;for(const en of F.S.eng.e)en.fail=true;let nrMin=200,tDown=null;const c0=F.IN.col;pipe(F,6,t=>{key(F,'KeyS',t<6);},(t,s)=>{nrMin=Math.min(nrMin,s.nr);if(tDown===null&&s.col<0.05)tDown=t;});

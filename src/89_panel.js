@@ -40,7 +40,7 @@ function panelLayout(W,Hh,up,p3){
 function panelScr(L,x,y,w,h){return [x*L.s,y*L.s,w*L.s,h*L.s];}
 /* (2.18.0, trial) the 3D panel's upper edge on the screen: the HUD's hints, boxes and lines stay above it as above the flat panel */
 function panel3dTop(Hh){if(cfg.view!=='cockpit'||!cfg.panel3d||DEV.look.on||!R3.cam||!R3.cam.f||!S.q)return Hh;const R=qmat(S.q);let t=Hh;
-  for(const y of [-0.60,-0.30,0,0.42,0.60])for(const [bx,bz] of [[2.085,-0.135],[2.055,-0.105]]){const p=project(vadd(S.pos,mrot(R,[bx,y,bz])));if(p&&p[0]>-50&&p[0]<R3.w+50)t=Math.min(t,p[1]);}   // the glareshield's outline
+  const e=-PNT.Y0+0.06;for(const y of [-e,-0.30,0,0.30,e])for(const [bx,bz] of [[HOOD_LIP.x,HOOD_LIP.z-HOOD_LIP.r],[HOOD_LIP.x-HOOD_LIP.r,HOOD_LIP.z]]){const p=project(vadd(S.pos,mrot(R,[bx,y,bz])));if(p&&p[0]>-50&&p[0]<R3.w+50)t=Math.min(t,p[1]);}   // the glareshield's outline
   return t<Hh-24?Math.max(t-2,Hh*0.25):Hh;}
 function panelVisible(){if(cfg.view!=='cockpit'||cfg.panel3d)return 0;const lk=DEV.look;if(lk.on)return 0;
   if(HT.on&&HT.ok&&!LOOK_GLANCE.on)return 1-sm(0.35,0.7,Math.abs(lk.yaw||0)+Math.max(0,lk.pitch||0)*0.8);   // (2.13) with the head tracked the panel stays for small turns and when looking down (it is down there), and goes when the head turns away
@@ -140,14 +140,14 @@ function pnlSixFaces(x,six){const D=six.D;pnlPlate(x,six.x,six.rows[0]-D/2,six.w
    for(const [kx,ky,l] of [[six.cols[2]-D/2+9,six.rows[0]+D/2-9,'BARO'],[six.cols[1]-D/2+9,six.rows[1]+D/2-9,'HDG']]){x.fillStyle='#16171a';x.beginPath();x.arc(kx,ky,7,0,7);x.fill();const kg=x.createRadialGradient(kx-2,ky-2,0,kx,ky,6);kg.addColorStop(0,'#666a70');kg.addColorStop(1,'#26282c');x.fillStyle=kg;x.beginPath();x.arc(kx,ky,5.5,0,7);x.fill();pnlLabel(x,l,kx+15,ky+2,5,'#8a8e95');}}
 }
 /* the triple tachometer and the clock, 2" each (T: cx, rows, D) */
-function pnlTachFaces(x,T){const D=T.D,cx=T.cx;pnlPlate(x,T.x+6,T.rows[0]-D/2,T.w-12,T.rows[1]-T.rows[0]+D,null);
+function pnlTachFaces(x,T){const D=T.D,cx=T.cx;if(!T.row)pnlPlate(x,T.x+6,T.rows[0]-D/2,T.w-12,T.rows[1]-T.rows[0]+D,null);   // T.row (2.44.0): in the standby row, the clock at cx2
     {const cy=T.rows[0],R=D/2-7;pnlHousing(x,cx,cy,D);x.lineWidth=4;
      for(const [a,b,col] of [[85,97,'#e3c22c'],[97,104,'#2fae4a'],[104,106,'#e3c22c']]){x.strokeStyle=col;x.beginPath();x.arc(cx,cy,R-2,PNL_TACH(a),PNL_TACH(b));x.stroke();}
      pnlTicks(x,cx,cy,R-7,R+1,PNL_TACH(106),2,'#e3342a');pnlTicks(x,cx,cy,R-7,R+1,PNL_TACH(85),2,'#e3342a');
      for(let v=0;v<=120;v+=10)pnlTicks(x,cx,cy,v%20?R-4:R-7,R,PNL_TACH(v),v%20?0.8:1.3);
      for(const v of [0,40,80,120]){const a=PNL_TACH(v);pnlLabel(x,String(v),cx+(R-13)*Math.cos(a),cy+(R-13)*Math.sin(a),7,'#ecece8');}
      pnlLabel(x,'RPM %',cx,cy+17,5,'#9ea2a8');pnlLabel(x,'NR · N2',cx,cy-17,4.6,'#9ea2a8');}
-    {const cy=T.rows[1],R=D/2-7;pnlHousing(x,cx,cy,D);for(let i=0;i<60;i++)pnlTicks(x,cx,cy,i%5?R-3:R-6,R,-Math.PI/2+i/60*Math.PI*2,i%5?0.7:1.3);
+    {const cx=T.cx2===undefined?T.cx:T.cx2,cy=T.rows[1],R=D/2-7;pnlHousing(x,cx,cy,D);for(let i=0;i<60;i++)pnlTicks(x,cx,cy,i%5?R-3:R-6,R,-Math.PI/2+i/60*Math.PI*2,i%5?0.7:1.3);
      for(const h of [12,3,6,9]){const a=-Math.PI/2+h/12*Math.PI*2;pnlLabel(x,String(h),cx+(R-12)*Math.cos(a),cy+(R-12)*Math.sin(a),7.5,'#ecece8');}}}
 /* the HSI's compass card, rendered once and turned every frame */
 function panelCard(r,k){const key=r+'|'+k;if(PANEL.card&&PANEL.cardKey===key)return PANEL.card;
@@ -247,94 +247,120 @@ function pnlTachDyn(x,T){
   {const cx=T.cx,cy=T.rows[0],R=T.D/2-7,n2=PANEL.n2||[0,0];
    for(let i=0;i<2;i++){const a=PNL_TACH(n2[i]);pnlNeedle(x,cx,cy,a,R-12,2.2,i?'#9fd0ff':'#ffd27a',4);pnlLabel(x,String(i+1),cx+(R-20)*Math.cos(a),cy+(R-20)*Math.sin(a),6,'#0d0c0a');}
    pnlNeedle(x,cx,cy,PNL_TACH(S.NR),R-2,2.8,'#f2f2ee',6);pnlGlass(x,cx,cy,R+2);}
-  {const cx=T.cx,cy=T.rows[1],R=T.D/2-7,h=((cfg.tod===undefined?11:cfg.tod)+S.t/3600)%12,m=(h%1)*60;
+  {const cx=T.cx2===undefined?T.cx:T.cx2,cy=T.rows[1],R=T.D/2-7,h=((cfg.tod===undefined?11:cfg.tod)+S.t/3600)%12,m=(h%1)*60;
    pnlNeedle(x,cx,cy,-Math.PI/2+h/12*Math.PI*2,R-12,3,'#e8e8e4',3);pnlNeedle(x,cx,cy,-Math.PI/2+m/60*Math.PI*2,R-4,2.2,'#f2f2ee',4);pnlGlass(x,cx,cy,R+2);}}
-/* ═══ (2.29.0) THE 3D COCKPIT'S INSTRUMENT PANEL: THE EC135'S T ═══
+/* ═══ (2.29.0; the instruments 2.44.0: see THE FLIGHT DISPLAYS below) THE 3D COCKPIT'S INSTRUMENT PANEL: THE EC135'S T ═══
    From photographs of EC135 P2/T2 cockpits (Christoph 2 and 23, OK-NIK): a T, the two wings under the hood, one in front of
-   each pilot, the centre column between them running down into the pedestal. Real size, 0.75 mm a nominal pixel: 1.17 m across,
-   the wings 0.24 m high, the centre column 0.35 m.
-   - The pilot's wing (right): the 3" flight instruments in two rows straight ahead (airspeed, attitude, altitude; radar
-     altitude, HSI, vertical speed), the master warning and caution above the attitude, the 2" triple tachometer and the clock
-     towards the middle, an eyeball vent under them.
-   - The copilot's wing (left), mirrored: the copilot's own set. In the trainer's profiles the navigation display (the predicted
+   each pilot, the centre column between them running down into the pedestal. Real size, 0.75 mm a nominal pixel: 0.81 m across
+   (2.46.0, the P2+ panel with displays; 1.17 m until 2.45), the wings 0.24 m high at their outer edge and 0.30 m beside the column,
+   the centre column 0.35 m.
+   - The pilot's wing (right): the PFD over the ND (2.44.0; until 2.43 six 3" instruments), the master warning and caution
+     beside the PFD with the registration under them, an eyeball vent under the ND beside the column.
+   - The copilot's wing (left): the copilot's own PFD and ND. In the trainer's profiles the navigation display (the predicted
      path) and the rotor state sit there instead.
-   - The centre column: the EMER OFF switches at the top, the warning unit, the CAD (in the trainer's profiles the control
-     positions) over the VEMD, beside them the standby horizon, the engines' main switches (OFF, IDLE, FLIGHT) with the FADEC's
-     training selector, GEN I, BAT MSTR, GEN II and the fuel pumps; the light switches along its foot.
+   - The centre column: the EMER OFF switches at the top, the warning unit, the five standby instruments in a row (clock,
+     airspeed, horizon, altimeter, triple tachometer), under them the CAD (in the trainer's profiles the control positions)
+     with the switch unit below it (the engines' main switches OFF, IDLE, FLIGHT, the FADEC's training selector, GEN I,
+     BAT MSTR, GEN II) and beside them the VEMD's two screens; the light keys at its foot.
    The plane carries two textures: the static one (the plate, the housings, the dials, the placards), drawn once, and the moving
    parts, drawn into three rectangles of their own (the pilot's wing, the centre, the copilot's wing) packed into one texture and
    laid over the static one; the copilot's at a third of the rate. */
-const PNT={W:1560,H:470,WH:320,C0:540,C1:1020,K:0.75,Y0:-0.585};   // nominal px: the T's width and height, the wings' height, the centre column's edges; mm a px; its left edge (body y)
-const PNT_VENT=[[1082,284],[478,284]];                              // the eyeball vents (nominal px), the pilot's and the copilot's
-function panelLayoutT(){const real=!!cfg.realPanel,L={s:1,Wn:PNT.W,Hn:PNT.H,t:0,W:PNT.W,Hh:PNT.H,p3:true,T:true,real};
-  L.six={x:1184,w:328,cols:[1236,1348,1460],rows:[96,208],D:104};
-  L.tach={x:1046,w:72,cx:1082,rows:[84,168],D:72};
-  L.cpds={x:552,w:224,wu:{x:556,y:46,w:448,h:44},vemd:{x:552,y:262,w:224,h:156}};
-  L.ctl={x:552,y:102,w:224,h:150};L.ctl.cx=L.ctl.x+54;L.ctl.cy=L.ctl.y+62;
-  L.sby={cx:898,cy:148,D:88};
-  L.sw={x:794,y:204,w:210,h:214};
-  if(real){L.six2={x:48,w:328,cols:[100,212,324],rows:[96,208],D:104};L.tach2={x:442,w:72,cx:478,rows:[84,168],D:72};}
-  else{L.nav={x:14,y:36,w:330,h:208};L.nav.plan={cx:L.nav.x+92,cy:L.nav.y+94,R:72};L.nav.prof=[L.nav.x+182,L.nav.y+14,136,160];
-    L.rot={x:354,y:36,w:176,h:208};L.rot.cx=L.rot.x+88;L.rot.cy=L.rot.y+94;}
+/* nominal px: the T's width and height; the wings' height at their outer edge (WH) and beside the column (WL, over LW px: the vents sit
+   there), their lower edge sloping between the two; the centre column's edges; mm a px; the left edge (body y).
+   (2.46.0) the P2+ panel with displays as wide as the aircraft's: 0.81 m, each wing a display unit and its lamps wide. Until 2.45 the
+   displays stood on the round-instrument fit's plate (1.17 m, wings of 0.405 m with 0.2 m of bare plate each). */
+const PNT={W:1080,H:470,WH:320,WL:404,LW:92,C0:300,C1:780,K:0.75,Y0:-0.405};
+const PNT_VENT=[[PNT.C1+44,356],[PNT.C0-44,356]];                   // the eyeball vents (nominal px), the pilot's and the copilot's: under the NDs, beside the column
+const PNT_EMER=[PNT.C0+26,PNT.C0+398];                              // the EMER OFF switches' plates (their left edges)
+function panelOutlineT(){const N=PNT;return [[0,0],[N.W,0],[N.W,N.WH],[N.C1+N.LW,N.WL],[N.C1,N.WL],[N.C1,N.H],[N.C0,N.H],[N.C0,N.WL],[N.C0-N.LW,N.WL],[0,N.WH]];}   // the plate's outline, clockwise from its top left corner
+function panelLayoutT(realArg){const real=realArg===undefined?!!cfg.realPanel:!!realArg,c0=PNT.C0,c1=PNT.C1,L={s:1,Wn:PNT.W,Hn:PNT.H,t:0,W:PNT.W,Hh:PNT.H,p3:true,T:true,real,fcds:true};
+  L.pfd={x:c1+72,y:20,w:164,h:128};L.nd={x:c1+72,y:176,w:164,h:128};L.mw={x:c1+10,y:24};   // the pilot's displays (their active areas, 123 × 96 mm) in the outer part of the wing, master warning and caution beside the PFD; (2.46.0) 12 cm inboard of the eye, as in the aircraft
+  L.row={cy:136,D:72,cx:[48,144,240,336,432].map(v=>c0+v)};                              // the standby row: clock, airspeed, horizon, altimeter, triple tachometer
+  L.tach={x:0,w:0,cx:c0+432,cx2:c0+48,rows:[136,136],D:72,row:true};L.sby={cx:c0+240,cy:136,D:72};
+  L.cpds={x:c0+12,w:224,wu:{x:c0+16,y:46,w:448,h:44},vemd:{x:c0+246,y:182,w:224,h:156},sys:{x:c0+246,y:342,w:224,h:84}};
+  L.ctl={x:c0+12,y:182,w:224,h:150};L.ctl.cx=L.ctl.x+54;L.ctl.cy=L.ctl.y+62;
+  L.sw={x:c0+12,y:338,w:224,h:124};
+  if(real){L.pfd2={x:44,y:20,w:164,h:128};L.nd2={x:44,y:176,w:164,h:128};L.mw2={x:247,y:24};}   // the copilot's: a mirror image, the lamps beside the column
+  else{   // the trainer's two screens, (2.46.0) one over the other and drawn smaller (s): the navigation display, the rotor's state
+    L.nav={x:12,y:10,w:276,h:158,s:0.79,plan:{cx:86,cy:88,R:72},prof:[176,8,136,160]};L.nav.o=[L.nav.x+6+(L.nav.w-12-318*L.nav.s)/2,L.nav.y+6];   // plan and profile in the screen's own px, from its glass's corner o
+    L.rot={x:12,y:176,w:134,h:134,s:0.72};L.rot.cx=L.rot.x+L.rot.w/2;L.rot.cy=L.rot.y+L.rot.h/2;}
   // the moving parts' rectangles (nominal px) and where each sits in the atlas
-  L.dyn=[{id:'c',r:[546,38,464,386],a:[0,0]},{id:'p',r:[1038,18,486,252],a:[468,0]},{id:'o',r:real?[36,18,486,252]:[4,24,532,232],a:[468,256]}];
-  L.AW=1024;L.AH=492;
+  L.dyn=[{id:'c',r:[c0+6,38,470,428],a:[0,0]},{id:'p',r:[c1+4,16,240,292],a:[474,0]},{id:'o',r:real?[38,16,262,292]:[6,6,288,310],a:[716,0]}];
+  L.AW=1024;L.AH=532;
   return L;}
+/* (2.45.0) what stands proud of the T, for the 3D cockpit to build as geometry (one layout for the picture and for its relief): the displays'
+   bezels [x, y, w, h, corner], the lower frames of the warning unit and the switch unit, the round instruments' rings [cx, cy, R], the red
+   guards of the EMER OFF switches, the brightness knobs; nominal px. side 'p': the centre column and the pilot's wing, the same in every
+   profile; 'o': the other wing as the profile has it (the copilot's displays, or the trainer's two screens) */
+function panelReliefT(L,side){const o={disp:[],low:[],ring:[],slab:[],knob:[]},bz=a=>[a.x-12,a.y-12,a.w+44,a.h+24,6],kn=a=>[a.x+a.w+17,a.y+26];
+  if(side==='o'){if(L.real){o.disp.push(bz(L.pfd2),bz(L.nd2));o.knob.push(kn(L.pfd2),kn(L.nd2));}
+    else if(L.nav&&L.rot)o.disp.push([L.nav.x,L.nav.y,L.nav.w,L.nav.h,6],[L.rot.x,L.rot.y,L.rot.w,L.rot.h,6]);
+    return o;}
+  const c=L.cpds;o.disp.push(bz(L.pfd),bz(L.nd),[L.ctl.x,L.ctl.y,L.ctl.w,L.ctl.h,6],[c.vemd.x,c.vemd.y,c.vemd.w,c.vemd.h,6],[c.sys.x,c.sys.y,c.sys.w,c.sys.h,6]);o.knob.push(kn(L.pfd),kn(L.nd));
+  o.low.push([c.wu.x,c.wu.y,c.wu.w,c.wu.h,4],[L.sw.x,L.sw.y,L.sw.w,L.sw.h,4]);
+  for(const cx of L.row.cx)o.ring.push([cx,L.row.cy,L.row.D/2-4]);
+  for(const X of PNT_EMER)o.slab.push([X+14,12,24,18,2]);
+  return o;}
 /* the switches of the centre column: the engines' main switches (a lever with a yellow knob: FLIGHT up, IDLE, OFF down), the FADEC's
    training selector, GEN I, BAT MSTR, GEN II, the fuel pumps (nominal px) */
-function panelSwT(L){const s=L.sw,X=s.x,Y=s.y;return {eng:[[X+38,Y+52],[X+s.w-38,Y+52]],train:[X+s.w/2,Y+52],gen:[[X+36,Y+132],[X+s.w/2,Y+132],[X+s.w-36,Y+132]],pump:[[X+28,Y+188],[X+78,Y+188],[X+132,Y+188],[X+182,Y+188]]};}
+function panelSwT(L){const s=L.sw,X=s.x,Y=s.y;return {eng:[[X+42,Y+45],[X+s.w-42,Y+45]],train:[X+s.w/2,Y+45],gen:[[X+42,Y+100],[X+s.w/2,Y+100],[X+s.w-42,Y+100]],pump:[]};}   // (2.44.0) the switch unit under the CAD; the fuel pumps' switches are overhead
 function pnlToggle(x,X,Y,up,col){x.fillStyle='#0c0d0f';x.beginPath();x.arc(X,Y,6.5,0,7);x.fill();const g=x.createRadialGradient(X-1.5,Y-1.5,0,X,Y,5.5);g.addColorStop(0,'#9a9ea5');g.addColorStop(1,'#3a3c41');x.fillStyle=g;x.beginPath();x.arc(X,Y,5.2,0,7);x.fill();
   const ty=Y+(up?-1:1)*9;x.strokeStyle='#c9ccd1';x.lineWidth=3.2;x.lineCap='round';x.beginPath();x.moveTo(X,Y);x.lineTo(X,ty);x.stroke();x.lineCap='butt';x.fillStyle=col||'#d8dbe0';x.beginPath();x.arc(X,ty,3.4,0,7);x.fill();}
 /* the T's static texture: the plate, the groups' housings, dials, bezels, placards (cached per resolution and profile) */
 function panelStaticT(L,k){const key=['T',k,!!L.real,cfg.hud!==false].join('|');if(PANEL.tKey===key&&PANEL.tCv)return PANEL.tCv;
   const cv=PANEL.tCv||document.createElement('canvas');cv.width=Math.ceil(PNT.W*k);cv.height=Math.ceil(PNT.H*k);const x=cv.getContext('2d');x.setTransform(k,0,0,k,0,0);x.clearRect(0,0,PNT.W,PNT.H);
   const W=PNT.W,Hh=PNT.H,WH=PNT.WH,C0=PNT.C0,C1=PNT.C1;
-  const tPath=()=>{x.beginPath();x.moveTo(0,0);x.lineTo(W,0);x.lineTo(W,WH);x.lineTo(C1,WH);x.lineTo(C1,Hh);x.lineTo(C0,Hh);x.lineTo(C0,WH);x.lineTo(0,WH);x.closePath();};   // the T: its corners are the 3D rim's
-  // the plate: matte black-grey, a fine grain, lighter towards its foot (the light from the windows), the hood's shade along the top
-  tPath();const g=x.createLinearGradient(0,0,0,Hh);g.addColorStop(0,'#1d1f22');g.addColorStop(0.5,'#26282c');g.addColorStop(1,'#2c2e33');x.fillStyle=g;x.fill();
-  x.save();tPath();x.clip();{let sd=29;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};for(let i=0;i<W*Hh/70;i++){const a=rnd();x.fillStyle=a<0.5?`rgba(255,255,255,${(a*0.05).toFixed(3)})`:`rgba(0,0,0,${((a-0.5)*0.12).toFixed(3)})`;x.fillRect(rnd()*W,rnd()*Hh,1.2,1.2);}}
+  const tPath=()=>{x.beginPath();panelOutlineT().forEach(([a,b],i)=>i?x.lineTo(a,b):x.moveTo(a,b));x.closePath();};   // the plate's outline: its corners are the 3D rim's
+  // the plate: matte black (2.45.0; a dark grey until then, lighter than the aircraft's), a fine grain, a little lighter towards its foot (the light from the windows), the hood's shade along the top
+  tPath();const g=x.createLinearGradient(0,0,0,Hh);g.addColorStop(0,'#0b0c0e');g.addColorStop(0.5,'#101114');g.addColorStop(1,'#15161a');x.fillStyle=g;x.fill();
+  x.save();tPath();x.clip();{let sd=29;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};for(let i=0;i<W*Hh/70;i++){const a=rnd();x.fillStyle=a<0.5?`rgba(255,255,255,${(a*0.035).toFixed(3)})`:`rgba(0,0,0,${((a-0.5)*0.12).toFixed(3)})`;x.fillRect(rnd()*W,rnd()*Hh,1.2,1.2);}}
   const sh=x.createLinearGradient(0,0,0,46);sh.addColorStop(0,'rgba(0,0,0,0.70)');sh.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=sh;x.fillRect(0,0,W,46);
   // the seams between the wings and the centre column, the edge's highlight
-  x.strokeStyle='rgba(0,0,0,0.55)';x.lineWidth=1.6;x.beginPath();x.moveTo(C0+3,4);x.lineTo(C0+3,WH);x.moveTo(C1-3,4);x.lineTo(C1-3,WH);x.stroke();
-  x.strokeStyle='rgba(255,255,255,0.06)';x.lineWidth=0.8;x.beginPath();x.moveTo(C0+4.5,4);x.lineTo(C0+4.5,WH);x.moveTo(C1-1.5,4);x.lineTo(C1-1.5,WH);x.stroke();
+  x.strokeStyle='rgba(0,0,0,0.55)';x.lineWidth=1.6;x.beginPath();x.moveTo(C0+3,4);x.lineTo(C0+3,PNT.WL);x.moveTo(C1-3,4);x.lineTo(C1-3,PNT.WL);x.stroke();
+  x.strokeStyle='rgba(255,255,255,0.06)';x.lineWidth=0.8;x.beginPath();x.moveTo(C0+4.5,4);x.lineTo(C0+4.5,PNT.WL);x.moveTo(C1-1.5,4);x.lineTo(C1-1.5,PNT.WL);x.stroke();
   for(const [sx,sy] of [[12,12],[W-12,12],[12,WH-12],[W-12,WH-12],[C0+12,Hh-12],[C1-12,Hh-12],[C0-12,WH-12],[C1+12,WH-12],[C0+12,12],[C1-12,12]])pnlScrew(x,sx,sy,2.6);
   x.restore();
   tPath();x.strokeStyle='rgba(255,255,255,0.10)';x.lineWidth=1.2;x.stroke();
   // the centre column: its plate, the EMER OFF switches under red guards and the standby horizon's button along the top
-  pnlPlate(x,552,44,452,374,null);
-  for(const [X,l] of [[566,'EMER OFF SW 1'],[938,'EMER OFF SW 2']]){pnlRR(x,X,10,52,22,3);x.fillStyle='#141517';x.fill();pnlRR(x,X+14,12,24,18,2);x.fillStyle='#8e1a14';x.fill();x.strokeStyle='rgba(0,0,0,0.6)';x.stroke();
+  pnlPlate(x,C0+12,44,452,418,null);
+  for(const [X,l] of [[PNT_EMER[0],'EMER OFF SW 1'],[PNT_EMER[1],'EMER OFF SW 2']]){pnlRR(x,X,10,52,22,3);x.fillStyle='#141517';x.fill();pnlRR(x,X+14,12,24,18,2);x.fillStyle='#8e1a14';x.fill();x.strokeStyle='rgba(0,0,0,0.6)';x.stroke();
     x.fillStyle='rgba(255,255,255,0.18)';x.fillRect(X+16,13,20,3);pnlLabel(x,l,X+26,38,5.2,'#c9ccd1');}
-  {pnlRR(x,654,12,30,18,3);x.fillStyle='#2a2c30';x.fill();x.strokeStyle='rgba(255,255,255,0.15)';x.stroke();pnlLabel(x,'STBY',669,18,5,'#d8dbe0');pnlLabel(x,'HOR',669,25,5,'#d8dbe0');
-   pnlRR(x,700,12,200,18,2);x.fillStyle='#101113';x.fill();pnlLabel(x,'OBSERVE THE LIMITATIONS OF THE FLIGHT MANUAL',800,21,4.6,'#7c8088');
-   pnlRR(x,912,12,20,18,3);x.fillStyle='#2a2c30';x.fill();pnlLabel(x,'TEST',922,21,4.6,'#d8dbe0');}
+  {pnlRR(x,C0+114,12,30,18,3);x.fillStyle='#2a2c30';x.fill();x.strokeStyle='rgba(255,255,255,0.15)';x.stroke();pnlLabel(x,'STBY',C0+129,18,5,'#d8dbe0');pnlLabel(x,'HOR',C0+129,25,5,'#d8dbe0');
+   pnlRR(x,C0+160,12,200,18,2);x.fillStyle='#101113';x.fill();pnlLabel(x,'OBSERVE THE LIMITATIONS OF THE FLIGHT MANUAL',C0+260,21,4.6,'#7c8088');
+   pnlRR(x,C0+372,12,20,18,3);x.fillStyle='#2a2c30';x.fill();pnlLabel(x,'TEST',C0+382,21,4.6,'#d8dbe0');}
   // the warning unit, the CAD (or the trainer's control positions), the VEMD
   {const wu=L.cpds.wu;pnlRR(x,wu.x,wu.y,wu.w,wu.h,3);x.fillStyle='#121315';x.fill();x.strokeStyle='rgba(255,255,255,0.08)';x.stroke();}
   if(L.real){pnlScreen(x,L.ctl.x,L.ctl.y,L.ctl.w,L.ctl.h,null,null);pnlLabel(x,'CAD',L.ctl.x+L.ctl.w-14,L.ctl.y+L.ctl.h-4,6.5,'#6f747c');}
   else pnlScreen(x,L.ctl.x,L.ctl.y,L.ctl.w,L.ctl.h,null,['STICK','COLL','PED','SKID']);
-  {const v=L.cpds.vemd;pnlRR(x,v.x,v.y,v.w,v.h,5);x.fillStyle='#16181b';x.fill();x.strokeStyle='rgba(255,255,255,0.09)';x.stroke();x.fillStyle='#030405';pnlRR(x,v.x+7,v.y+7,v.w-14,v.h-26,3);x.fill();
+  {const v=L.cpds.vemd;pnlRR(x,v.x,v.y,v.w,v.h,5);x.fillStyle='#1d1f23';x.fill();x.strokeStyle='rgba(255,255,255,0.09)';x.stroke();x.fillStyle='#030405';pnlRR(x,v.x+7,v.y+7,v.w-14,v.h-26,3);x.fill();
    ['SCROLL','RESET','SELECT','+','–','OFF'].forEach((kk,i)=>{const kw=(v.w-14)/6,kx=v.x+7+i*kw;pnlRR(x,kx+1.5,v.y+v.h-16,kw-3,10,2);x.fillStyle='#3a3d43';x.fill();pnlLabel(x,kk,kx+kw/2,v.y+v.h-11,6,'#c8ccd2');});
    pnlLabel(x,'VEMD',v.x+v.w-18,v.y+v.h-26+9,6.5,'#6f747c');}
   // the standby horizon (2.5"): its housing, the bank scale, the fixed aircraft are drawn with the ball
   {const b=L.sby;pnlHousing(x,b.cx,b.cy,b.D);pnlLabel(x,'STBY',b.cx+b.D/2-16,b.cy+b.D/2-6,5,'#6f747c');}
-  // the switch panel: the engines' main switches with their positions, the FADEC's training selector, GEN I, BAT MSTR, GEN II, the fuel pumps
+  // the standby row (2.44.0): the clock and the triple tachometer at its ends, airspeed and altimeter beside the horizon
+  pnlTachFaces(x,L.tach);pnlMiniFaces(x,L);
+  // the VEMD's lower screen
+  {const v=L.cpds.sys;pnlRR(x,v.x,v.y,v.w,v.h,5);x.fillStyle='#1d1f23';x.fill();x.strokeStyle='rgba(255,255,255,0.09)';x.stroke();x.fillStyle='#030405';pnlRR(x,v.x+7,v.y+7,v.w-14,v.h-14,3);x.fill();}
+  // the switch unit under the CAD: the engines' main switches with their positions, the FADEC's training selector, GEN I, BAT MSTR, GEN II
   {const s=L.sw,P=panelSwT(L);pnlRR(x,s.x,s.y,s.w,s.h,4);x.fillStyle='#17181b';x.fill();x.strokeStyle='rgba(255,255,255,0.10)';x.lineWidth=1;x.stroke();
-   for(const yy of [s.y+96,s.y+160]){x.strokeStyle='rgba(255,255,255,0.10)';x.beginPath();x.moveTo(s.x+8,yy);x.lineTo(s.x+s.w-8,yy);x.stroke();}
-   P.eng.forEach(([X,Y],i)=>{pnlRR(x,X-22,Y-32,44,64,4);x.strokeStyle='rgba(255,255,255,0.22)';x.stroke();pnlLabel(x,'FLIGHT',X+(i?-1:1)*0,Y-38,5,'#e0e2e6');pnlLabel(x,'IDLE',X+(i?-15:15),Y,4.6,'#c9ccd1');pnlLabel(x,'OFF',X,Y+38,5,'#c9ccd1');pnlLabel(x,i?'ENG II':'ENG I',X,Y+48,6.2,'#e8eaee');
-     x.fillStyle='#0b0c0e';pnlRR(x,X-4,Y-24,8,48,3);x.fill();});
-   {const [X,Y]=P.train;pnlLabel(x,'FADEC',X,Y-36,5,'#c9ccd1');pnlLabel(x,'NORM',X,Y-24,4.6,'#c9ccd1');pnlLabel(x,'TRAIN',X,Y+22,4.6,'#c9ccd1');pnlLabel(x,'SEL',X,Y+29,4.6,'#c9ccd1');}
-   pnlLabel(x,'NORM',s.x+s.w/2,s.y+108,4.8,'#c9ccd1');
-   P.gen.forEach(([X,Y],i)=>{pnlLabel(x,['GEN I','BAT MSTR','GEN II'][i],X,Y+20,5.6,'#e8eaee');pnlLabel(x,'RESET',X,Y+28,4.4,'#9a9ea6');});
-   pnlLabel(x,'FUEL PUMPS',s.x+s.w/2,s.y+168,5,'#9a9ea6');
-   P.pump.forEach(([X,Y],i)=>pnlLabel(x,['PRIME 1','XFER F','XFER A','PRIME 2'][i],X,Y+16,4.6,'#c9ccd1'));}
-  // along the column's foot: the light switches
-  ['LDG LT','SRCH LT','A-COLL','NAV LT','PITOT','CPDS'].forEach((t,i)=>{const X=566+i*72;pnlRR(x,X,432,58,26,3);x.fillStyle='#202226';x.fill();x.strokeStyle='rgba(255,255,255,0.14)';x.stroke();pnlRR(x,X+6,436,46,8,2);x.fillStyle='#2c2f26';x.fill();pnlLabel(x,t,X+29,452,5.4,'#d8dbe0');});
-  // the pilot's wing: the flight instruments, the triple tachometer and the clock, the selector buttons under the instruments
-  pnlSixFaces(x,L.six);pnlTachFaces(x,L.tach);
-  const btns=(cx0,list)=>list.forEach((t,i)=>{const X=cx0+i*40;pnlRR(x,X,282,34,18,3);x.fillStyle='#24262a';x.fill();x.strokeStyle='rgba(255,255,255,0.14)';x.stroke();pnlLabel(x,t,X+17,291,5,'#d8dbe0');});
-  btns(1236,['GPS','VOR','HSI','DIM']);pnlLabel(x,'USE OF GPS LIMITED TO DAY VFR ONLY',1440,291,4.6,'#9a9ea6');
-  if(L.real){pnlSixFaces(x,L.six2);pnlTachFaces(x,L.tach2);btns(64,['GPS','VOR','HSI','DIM']);}
-  else if(cfg.hud!==false){pnlScreen(x,L.nav.x,L.nav.y,L.nav.w,L.nav.h,null,['MAP','PROF','RNG+','RNG–','PRED']);pnlScreen(x,L.rot.x,L.rot.y,L.rot.w,L.rot.h,null,['AoA','STALL','μ λ']);}
-  else{pnlPlate(x,L.nav.x+40,L.nav.y+20,L.nav.w+L.rot.w-60,L.nav.h-40,null);}
+   for(const [sx,sy] of [[s.x+5,s.y+5],[s.x+s.w-5,s.y+5],[s.x+5,s.y+s.h-5],[s.x+s.w-5,s.y+s.h-5]])pnlScrew(x,sx,sy,2);
+   x.strokeStyle='rgba(255,255,255,0.10)';x.beginPath();x.moveTo(s.x+10,s.y+84);x.lineTo(s.x+s.w-10,s.y+84);x.stroke();
+   P.eng.forEach(([X,Y],i)=>{pnlRR(x,X-21,Y-27,42,54,4);x.strokeStyle='rgba(255,255,255,0.22)';x.stroke();pnlLabel(x,'FLIGHT',X+(i?-36:36),Y-19,4.6,'#e0e2e6');pnlLabel(x,'IDLE',X+(i?-33:33),Y,4.6,'#c9ccd1');pnlLabel(x,'OFF',X+(i?-32:32),Y+19,4.6,'#c9ccd1');pnlLabel(x,i?'ENG II':'ENG I',X,Y+33,5.8,'#e8eaee');
+     x.fillStyle='#0b0c0e';pnlRR(x,X-4,Y-23,8,46,3);x.fill();});
+   {const [X,Y]=P.train;pnlLabel(x,'FADEC',X,Y-32,4.6,'#c9ccd1');pnlLabel(x,'NORM',X,Y-17,4.4,'#c9ccd1');pnlLabel(x,'TRAIN',X,Y+17,4.4,'#c9ccd1');pnlLabel(x,'SEL',X,Y+33,5.2,'#e8eaee');}
+   P.gen.forEach(([X,Y],i)=>pnlLabel(x,['GEN I','BAT MSTR','GEN II'][i],X,Y+15,5.4,'#e8eaee'));}
+  // under the VEMD: the light keys
+  ['LDG LT','SRCH LT','A-COLL'].forEach((t,i)=>{const X=C0+250+i*74;pnlRR(x,X,432,62,26,3);x.fillStyle='#202226';x.fill();x.strokeStyle='rgba(255,255,255,0.14)';x.stroke();pnlRR(x,X+6,436,50,8,2);x.fillStyle='#2c2f26';x.fill();pnlLabel(x,t,X+31,452,5.4,'#d8dbe0');});
+  // the wings (2.44.0): each pilot's two displays, the PFD over the ND; under the pilot's lamps the registration (2.46.0: the limitations' placard is the one on the column's top)
+  const wing=(a,b,mw)=>{fcdsBezel(x,a,'PFD');fcdsBezel(x,b,'ND');for(const [dy,t] of [[0,'WARN'],[20,'CAUT']]){pnlRR(x,mw.x-1,mw.y+dy-1,46,17,3);x.fillStyle='#0c0d0f';x.fill();pnlLabel(x,t,mw.x+22,mw.y+dy+7.5,6.4,'#5d4a40');}};
+  wing(L.pfd,L.nd,L.mw);
+  {const X=C1+8;pnlRR(x,X,78,50,15,2);x.fillStyle='#e9e9e4';x.fill();pnlLabel(x,'D-HSIM',X+25,86,8.6,'#141414');pnlLabel(x,'EC135 P2+',X+25,104,5,'#5f646c');
+   for(const [sx,sy] of [[W-12,WH/2],[12,WH/2],[C1+12,WH+72],[C0-12,WH+72]])pnlScrew(x,sx,sy,2.2);}
+  if(L.real)wing(L.pfd2,L.nd2,L.mw2);
+  else if(cfg.hud!==false){pnlScreen(x,L.nav.x,L.nav.y,L.nav.w,L.nav.h,null,null);pnlScreen(x,L.rot.x,L.rot.y,L.rot.w,L.rot.h,null,null);
+    const X=L.rot.x+L.rot.w+18,Y=L.rot.y+8;pnlRR(x,X,Y,112,30,2);x.fillStyle='#0d0e10';x.fill();x.strokeStyle='rgba(255,255,255,0.25)';x.lineWidth=0.6;x.stroke();   // what these two are
+    ['TRAINING DISPLAYS','NOT PART OF THE AIRCRAFT'].forEach((t,i)=>pnlLabel(x,t,X+56,Y+10+i*10,4.8,'#c9ccd1'));}
+  else{pnlPlate(x,L.nav.x+30,L.nav.y+24,L.nav.w-60,L.nav.h+L.rot.h-40,null);}
   // the eyeball vents' recesses (the vents themselves are 3D)
   for(const [X,Y] of PNT_VENT){const rg=x.createRadialGradient(X,Y,18,X,Y,34);rg.addColorStop(0,'#050506');rg.addColorStop(0.8,'#101113');rg.addColorStop(1,'#2e3035');x.fillStyle=rg;x.beginPath();x.arc(X,Y,34,0,7);x.fill();}
   PANEL.tCv=cv;PANEL.tKey=key;return cv;}
@@ -353,9 +379,91 @@ function pnlSwDyn(x,L){const P=panelSwT(L),es=S.eng.e;
   P.gen.forEach(([X,Y])=>pnlToggle(x,X,Y,true));P.pump.forEach(([X,Y],i)=>pnlToggle(x,X,Y,i!==3||S.eng.e.length>1));}
 /* the moving parts of one of the T's rectangles, in the T's nominal coordinates */
 function panelDynT(x,L,id,k){
-  if(id==='p'){panelSix(x,L,k);pnlTachDyn(x,L.tach);return;}
-  if(id==='o'){if(L.real){panelSix(x,{six:L.six2},k);pnlTachDyn(x,L.tach2);}else if(cfg.hud!==false){hudNav(x,L.nav.plan.cx,L.nav.plan.cy,L.nav.plan.R,L.nav.prof);hudDisc(x,L.rot.cx,L.rot.cy);}return;}
-  if(id==='c'){panelCpds(x,L);if(L.real)panelCad(x,L);else if(cfg.hud!==false){hudCtl(x,L.ctl.cx,L.ctl.cy);coachCtlCues(x,L.ctl.cx,L.ctl.cy);}pnlSbyDyn(x,L.sby);pnlSwDyn(x,L);}}
+  if(id==='p'){fcdsPfd(x,L.pfd,k);fcdsNd(x,L.nd,k);fcdsMaster(x,L.mw);return;}
+  if(id==='o'){if(L.real){fcdsPfd(x,L.pfd2,k);fcdsNd(x,L.nd2,k);fcdsMaster(x,L.mw2);}else if(cfg.hud!==false){const n=L.nav,r=L.rot;x.save();x.translate(n.o[0],n.o[1]);x.scale(n.s,n.s);hudNav(x,n.plan.cx,n.plan.cy,n.plan.R,n.prof);x.restore();
+      x.save();x.translate(r.cx,r.cy);x.scale(r.s,r.s);hudDisc(x,0,0);x.restore();}return;}
+  if(id==='c'){panelCpds(x,L);if(L.real)panelCad(x,L);else if(cfg.hud!==false){hudCtl(x,L.ctl.cx,L.ctl.cy);coachCtlCues(x,L.ctl.cx,L.ctl.cy);}pnlSbyDyn(x,L.sby);pnlSwDyn(x,L);pnlTachDyn(x,L.tach);pnlMiniDyn(x,L);fcdsSys(x,L.cpds.sys);}}
+/* ═══ (2.44.0) THE FLIGHT DISPLAYS: PFD AND ND, AS IN THE P2+ WITH FCDS ═══
+   From photographs of P2+ cockpits with the FCDS (two SMD45 displays a pilot, the PFD over the ND, five round standby
+   instruments above the centre: clock, airspeed, horizon, altimeter, triple tachometer; the CAD with the switch unit under it,
+   the VEMD's two screens beside them). Until 2.43 the 3D panel had the round-instrument fit (six 3" instruments a pilot); the
+   flat 2D panel keeps it (a strip 0.18 m high cannot hold two displays one over the other).
+   - PFD: the attitude (sky, ground, pitch ladder, roll scale and pointer, the slip trapezoid under it), on its left the airspeed
+     tape (the figure boxed, the VNE red from 155 kt), on its right the altitude tape and the vertical speed scale (its pointer;
+     in the trainer's profiles the cyan mark for the rate in 6 s, as the round VSI had it). Along the top what the AFCS holds;
+     along the foot the radar height (to 2500 ft), the heading and the vertical speed in figures.
+   - ND: the compass rose under the lubber line with the autopilot's heading bug, the ground speed, the wind (direction it comes
+     from and speed) and a cyan pointer to the pad at the field's origin with its bearing and distance.
+   Everything shown is the model's own state; nothing is a fixed picture. The displays' active areas are 123 × 96 mm (the
+   SMD45's are 127 × 102). (2.46.0) The plate is the FCDS panel's own width, 0.81 m; until 2.45 the displays stood on the wide
+   plate of the round-instrument fit, with 0.2 m of bare plate beside each pair. */
+function fcdsBezel(x,a,name){const X=a.x-12,Y=a.y-12,w=a.w+44,h=a.h+24;pnlRR(x,X,Y,w,h,6);const g=x.createLinearGradient(0,Y,0,Y+h);g.addColorStop(0,'#25272c');g.addColorStop(1,'#191a1e');x.fillStyle=g;x.fill();x.strokeStyle='rgba(255,255,255,0.14)';x.lineWidth=1;x.stroke();
+  pnlRR(x,a.x-3,a.y-3,a.w+6,a.h+6,3);x.fillStyle='#050607';x.fill();x.strokeStyle='rgba(0,0,0,0.8)';x.stroke();x.fillStyle='#020304';x.fillRect(a.x,a.y,a.w,a.h);
+  for(const [sx,sy] of [[X+6,Y+6],[X+w-6,Y+6],[X+6,Y+h-6],[X+w-6,Y+h-6]])pnlScrew(x,sx,sy,1.9);
+  const kx=a.x+a.w+17,ky=a.y+26;pnlLabel(x,'BRT',kx,ky-15,5,'#d0d3d8');x.fillStyle='#07080a';x.beginPath();x.arc(kx,ky,9.5,0,7);x.fill();pnlLabel(x,'OFF',kx,ky+17,4.6,'#9a9ea6');pnlLabel(x,name,kx,a.y+a.h-6,5.4,'#6f747c');}
+function fcdsMaster(x,m){const warn=S.eng.e.some(e=>e.fail||!e.on)&&S.rot.Om>5||S.NR<95||S.NR>106,caut=S.eng.fli>10.95||S.fen.stall>0.5||S.rot.vrs>0.5||S.fen.failed;
+  for(const [dy,t,on,c] of [[0,'WARN',warn,'#ff3b1f'],[20,'CAUT',caut,'#ffb300']]){if(on&&Math.sin(S.t*8)>-0.3){pnlRR(x,m.x,m.y+dy,44,15,2);x.fillStyle=c;x.fill();pnlLabel(x,t,m.x+22,m.y+dy+7.5,6.4,'#120f0c');}}}
+function fcdsPfd(x,a,k){const X=a.x,Y=a.y,w=a.w,h=a.h,[phi,th,psi]=S.eul,GR='#63e06a',txt=(t,px,py,s,c,al)=>pnlLabel(x,t,px,py,s,c||'#f2f4f6',al);
+  x.save();x.beginPath();x.rect(X,Y,w,h);x.clip();x.fillStyle='#020304';x.fillRect(X,Y,w,h);
+  const ax=X+29,aw=88,ay=Y+13,ah=h-28,cx=ax+aw/2,cy=ay+ah/2,kp=1.9,rr=38;
+  // the attitude: the sky and the ground turn with the roll and move with the pitch
+  x.save();pnlRR(x,ax,ay,aw,ah,7);x.clip();x.save();x.translate(cx,cy);x.rotate(-phi);x.translate(0,th*RAD*kp);
+  x.fillStyle='#2f86d6';x.fillRect(-130,-280,260,280);x.fillStyle='#a8641f';x.fillRect(-130,0,260,280);x.strokeStyle='#fff';x.lineWidth=1.2;x.beginPath();x.moveTo(-130,0);x.lineTo(130,0);x.stroke();
+  x.lineWidth=0.9;for(const d of [-30,-20,-10,-5,5,10,20,30]){const y=-d*kp,l=d%10?6:d%20?11:16;x.beginPath();x.moveTo(-l,y);x.lineTo(l,y);x.stroke();if(!(d%10)){txt(String(Math.abs(d)),-l-6,y,5.4);txt(String(Math.abs(d)),l+6,y,5.4);}}
+  x.restore();
+  for(const d of [-60,-45,-30,-20,-10,0,10,20,30,45,60])pnlTicks(x,cx,cy,rr,rr+(d%30?4:7),-Math.PI/2+d*DEG,d%30?0.9:1.4,'#fff');
+  {const an=-Math.PI/2-phi,p=(r,da)=>[cx+r*Math.cos(an+da),cy+r*Math.sin(an+da)];x.fillStyle='#fff';x.beginPath();x.moveTo(...p(rr-1,0));x.lineTo(...p(rr-8,-0.11));x.lineTo(...p(rr-8,0.11));x.closePath();x.fill();
+   const sl=clamp(-(S.ay||0)/9.81*70,-9,9),q=(r,o)=>{const c=p(r,0);return [c[0]+o*Math.cos(an+Math.PI/2),c[1]+o*Math.sin(an+Math.PI/2)];};   // the slip: the lateral specific force, 1 px for 0.014 g
+   x.beginPath();x.moveTo(...q(rr-10,sl-5));x.lineTo(...q(rr-10,sl+5));x.lineTo(...q(rr-13,sl+6));x.lineTo(...q(rr-13,sl-6));x.closePath();x.fill();}
+  x.strokeStyle='#ffd21f';x.lineWidth=2.6;x.lineJoin='round';x.beginPath();x.moveTo(cx-27,cy);x.lineTo(cx-10,cy);x.lineTo(cx-5,cy+5);x.moveTo(cx+27,cy);x.lineTo(cx+10,cy);x.lineTo(cx+5,cy+5);x.stroke();x.fillStyle='#ffd21f';x.fillRect(cx-2,cy-2,4,4);
+  x.restore();
+  // the airspeed tape
+  {const v=Math.max(0,S.ias/KT),ks=1.15,x1=X+27;x.save();x.beginPath();x.rect(X+1,ay,27,ah);x.clip();x.fillStyle='#161a1f';x.fillRect(X+1,ay,27,ah);
+   for(let vt=Math.max(0,Math.floor((v-50)/10)*10);vt<=v+50;vt+=10){const y=cy-(vt-v)*ks;x.strokeStyle=vt>155?'#ff4a3a':'#e8eef2';x.lineWidth=vt%20?0.7:1.1;x.beginPath();x.moveTo(x1-(vt%20?4:7),y);x.lineTo(x1,y);x.stroke();if(!(vt%20))txt(String(vt),x1-9,y,6,vt>155?'#ff4a3a':'#e8eef2','right');}
+   {const yv=cy-(155-v)*ks;if(yv>ay){x.fillStyle='#ff4a3a';x.fillRect(x1-2,ay,2,Math.min(ah,yv-ay));}}
+   x.restore();pnlRR(x,X+1,cy-8,27,16,2);x.fillStyle='#020304';x.fill();x.strokeStyle='#f2f4f6';x.lineWidth=1;x.stroke();txt(String(Math.round(v)),X+14.5,cy+0.5,9.5,v>155?'#ff4a3a':'#f2f4f6');txt('KT',X+14.5,ay+ah+7.5,4.8,'#8fd6e8');}
+  // the altitude tape and the vertical speed scale
+  {const al=S.alt/FT,ka=0.11,x0=X+119;x.save();x.beginPath();x.rect(x0,ay,32,ah);x.clip();x.fillStyle='#161a1f';x.fillRect(x0,ay,32,ah);
+   for(let at=Math.floor((al-480)/100)*100;at<=al+480;at+=100){const y=cy-(at-al)*ka;x.strokeStyle='#e8eef2';x.lineWidth=at%200?0.7:1.1;x.beginPath();x.moveTo(x0,y);x.lineTo(x0+(at%200?4:6),y);x.stroke();if(!(at%200))txt(String(at),x0+8,y,5.6,'#e8eef2','left');}
+   x.restore();pnlRR(x,x0,cy-8,32,16,2);x.fillStyle='#020304';x.fill();x.strokeStyle='#f2f4f6';x.lineWidth=1;x.stroke();txt(String(Math.round(al/10)*10),x0+16,cy+0.5,8,'#f2f4f6');txt('FT',x0+16,ay+ah+7.5,4.8,'#8fd6e8');
+   const vx=X+153,vy=f=>cy-Math.sign(f)*(Math.min(1000,Math.abs(f))*0.030+Math.max(0,Math.min(1000,Math.abs(f)-1000))*0.015);x.fillStyle='#161a1f';x.fillRect(vx,ay,10,ah);
+   for(const f of [-2000,-1000,-500,0,500,1000,2000]){const y=vy(f);x.strokeStyle='#e8eef2';x.lineWidth=f?0.8:1.4;x.beginPath();x.moveTo(vx,y);x.lineTo(vx+(f%1000?3:5),y);x.stroke();}
+   if(PRED.vsTr!=null){const y=vy(PRED.vsTr/FPM);x.fillStyle='#6fd3e0';x.beginPath();x.moveTo(vx+1,y);x.lineTo(vx+10,y-4);x.lineTo(vx+10,y+4);x.closePath();x.fill();}   // where the pointer will be in 6 s, controls held
+   {const y=vy(S.vs/FPM);x.fillStyle='#f2f4f6';x.beginPath();x.moveTo(vx+1,y);x.lineTo(vx+10,y-3.2);x.lineTo(vx+10,y+3.2);x.closePath();x.fill();}}
+  // along the top what the AFCS holds, along the foot the radar height, the heading, the vertical speed
+  {const m=[];if(cfg.sas===false)m.push(['SAS OFF','#ffb300']);else m.push([cfg.attHold?'ATT':'SAS',GR]);if(AFCS.alt)m.push(['ALT',GR]);if(AFCS.vs)m.push(['V/S',GR]);if(AFCS.hdg||cfg.hdgHold)m.push(['HDG',GR]);if(AFCS.ias)m.push(['IAS',GR]);if(AFCS.hov)m.push(['HOV',GR]);
+   m.slice(0,4).forEach(([t,c],i)=>txt(t,X+22+i*40,Y+6.5,6.4,c));}
+  {const ra=Math.max(0,S.hAGL/FT),fy=ay+ah+7.5;if(ra<=2500){txt('RA',ax+2,fy,4.8,'#8fd6e8','left');txt(String(ra<50?Math.round(ra):Math.round(ra/10)*10),ax+13,fy,7.6,GR,'left');}
+   pnlRR(x,cx-13,fy-6,26,12,2);x.strokeStyle='#f2f4f6';x.lineWidth=0.8;x.stroke();txt(String(Math.round(((psi*RAD)%360+360)%360)%360).padStart(3,'0'),cx,fy+0.3,7.6);
+   const f=S.vs/FPM,r=Math.abs(f)<20?0:Math.round(f/10)*10;txt((r>0?'+':'')+r,ax+aw-1,fy,6.6,'#f2f4f6','right');}
+  x.restore();}
+function fcdsNd(x,a,k){const X=a.x,Y=a.y,w=a.w,h=a.h,psi=S.eul[2],cx=X+70,cy=Y+70,r=46,CY='#46d2ff',txt=(t,px,py,s,c,al)=>pnlLabel(x,t,px,py,s,c||'#f2f4f6',al),d3=v=>String(Math.round(((v%360)+360)%360)%360).padStart(3,'0');
+  x.save();x.beginPath();x.rect(X,Y,w,h);x.clip();x.fillStyle='#020304';x.fillRect(X,Y,w,h);
+  const card=panelCard(r,k);x.fillStyle='#0b0f14';x.beginPath();x.arc(cx,cy,r+1,0,7);x.fill();
+  const vN=mrot(qmat(S.q),S.vb),dn=-S.pos[0],de=-S.pos[1],dist=Math.hypot(dn,de),brg=Math.atan2(de,dn);
+  x.save();x.translate(cx,cy);x.rotate(-psi);x.drawImage(card,-r-1/k,-r-1/k,card.width/k,card.height/k);
+  if(AFCS.hdg){x.save();x.rotate(AFCS.tHdg);x.fillStyle=AFC_COL.hdg;x.fillRect(-4,-r,8,5);x.restore();}
+  if(dist>30){x.rotate(brg);x.strokeStyle=CY;x.lineWidth=1.6;x.beginPath();x.moveTo(0,r-16);x.lineTo(0,14);x.moveTo(0,-14);x.lineTo(0,-r+16);x.moveTo(-4,-r+23);x.lineTo(0,-r+16);x.lineTo(4,-r+23);x.stroke();}   // to the pad: its head at the bearing
+  x.restore();
+  x.fillStyle='#f2f4f6';x.beginPath();x.moveTo(cx,cy-r+1);x.lineTo(cx-4,cy-r-6);x.lineTo(cx+4,cy-r-6);x.closePath();x.fill();
+  x.strokeStyle='#ffd21f';x.lineWidth=2;x.beginPath();x.moveTo(cx,cy-9);x.lineTo(cx,cy+9);x.moveTo(cx-8,cy-2);x.lineTo(cx+8,cy-2);x.moveTo(cx-4,cy+8);x.lineTo(cx+4,cy+8);x.stroke();
+  txt('HDG',X+3,Y+8,4.8,'#8fd6e8','left');txt(d3(psi*RAD),X+3,Y+17,8,'#f2f4f6','left');
+  const rx=X+w-3;txt('GS',rx,Y+8,4.8,'#8fd6e8','right');txt(String(Math.round(Math.hypot(vN[0],vN[1])/KT)),rx,Y+17,8,'#f2f4f6','right');txt('KT',rx,Y+25,4.4,'#8fd6e8','right');
+  txt('WIND',rx,Y+50,4.8,'#8fd6e8','right');txt(WIND.spd>0.5?d3(WIND.dir)+'/'+Math.round(WIND.spd):'CALM',rx,Y+59,6.6,'#f2f4f6','right');
+  txt('PAD',rx,Y+92,4.8,CY,'right');txt(dist>30?d3(brg*RAD)+'°':'---',rx,Y+101,6.6,CY,'right');txt((dist/1852).toFixed(dist<18520?1:0)+' NM',rx,Y+110,6.6,CY,'right');
+  x.restore();}
+/* the VEMD's lower screen: what the performance depends on, from the model's state */
+function fcdsSys(x,v){const X=v.x+7,Y=v.y+7,at=atmo(S.alt,cfg.dT),pa=(1-Math.pow(at.p/101325,0.190263))*44330.8/FT,da=(1-Math.pow(at.rho/1.225,0.234969))*44330.8/FT,row=(t,val,i)=>{const ly=Y+13+i*15;x.font='bold 7.5px Arial,sans-serif';x.textBaseline='middle';x.textAlign='left';x.fillStyle='#8fd6e8';x.fillText(t,X+8,ly);x.textAlign='right';x.fillStyle='#e8eef2';x.fillText(val,X+v.w-22,ly);};
+  row('OAT',(at.T-273.15>=0?'+':'')+(at.T-273.15).toFixed(0)+' °C',0);row('PRESS ALT',Math.round(pa/10)*10+' ft',1);row('DENS ALT',Math.round(da/10)*10+' ft',2);row('GROSS MASS',Math.round(S.m||cfg.mass)+' kg',3);}
+/* the standby row's airspeed indicator and altimeter (2"): their faces and their needles */
+function pnlMiniFaces(x,L){const D=L.row.D,R=D/2-7,cy=L.row.cy;
+  {const cx=L.row.cx[1];pnlHousing(x,cx,cy,D);for(let v=0;v<=170;v+=10)pnlTicks(x,cx,cy,v%20?R-4:R-7,R,PNL_ASI(v),v%20?0.8:1.3);pnlTicks(x,cx,cy,R-8,R+1,PNL_ASI(155),2,'#e3342a');
+   for(const v of [40,80,120,160]){const a=PNL_ASI(v);pnlLabel(x,String(v),cx+(R-13)*Math.cos(a),cy+(R-13)*Math.sin(a),6.4,'#ecece8');}pnlLabel(x,'KT',cx,cy+12,5,'#9ea2a8');}
+  {const cx=L.row.cx[3];pnlHousing(x,cx,cy,D);for(let i=0;i<50;i++)pnlTicks(x,cx,cy,i%5?R-3:R-6,R,-Math.PI/2+i/50*Math.PI*2,i%5?0.7:1.3);
+   for(let i=0;i<10;i++){const a=-Math.PI/2+i/10*Math.PI*2;pnlLabel(x,String(i),cx+(R-12)*Math.cos(a),cy+(R-12)*Math.sin(a),6.4,'#ecece8');}pnlLabel(x,'ALT',cx,cy-9,4.6,'#9ea2a8');pnlLabel(x,'100 FT',cx,cy+11,4.2,'#9ea2a8');}}
+function pnlMiniDyn(x,L){const D=L.row.D,R=D/2-7,cy=L.row.cy;
+  {const cx=L.row.cx[1];pnlNeedle(x,cx,cy,PNL_ASI(Math.max(0,S.ias/KT)),R-3,2.4,'#f2f2ee',5);pnlGlass(x,cx,cy,R+2);}
+  {const cx=L.row.cx[3],a=S.alt/FT,ah=-Math.PI/2+((a%1000+1000)%1000)/1000*Math.PI*2,at=-Math.PI/2+((a%10000+10000)%10000)/10000*Math.PI*2;pnlNeedle(x,cx,cy,at,R-13,3.4,'#d8d8d4',4);pnlNeedle(x,cx,cy,ah,R-2,2.2,'#f2f2ee',6);pnlGlass(x,cx,cy,R+2);}}
 /* the whole panel; returns the layout, or null when it is not drawn. The trainer's screens are drawn
    by their own code inside the panel's scale (90_hud.js) */
 function panelDraw2D(x,W,Hh,k){

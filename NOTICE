@@ -16,3 +16,7 @@ The page embeds the B612 typeface (regular and bold, Latin subset, from
 fontsource 5.3.0): Copyright 2012 The B612 Project Authors
 (https://github.com/polarsys/b612), licensed under the SIL Open Font
 License, Version 1.1; the licence text is in index.html next to the font.
+
+The high-quality build's ground, roof, board and plaster textures (assets/)
+come from ambientCG (https://ambientcg.com), released under CC0 1.0; its
+foliage textures are drawn by tools/hq_assets.py.

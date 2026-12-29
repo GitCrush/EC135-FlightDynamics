@@ -32,7 +32,11 @@ function trimKey(){trimSet();if(typeof HUD!=='undefined'){HUD.trimT=performance.
   /* (2.22.1) A spring stick cannot stay where the trim put the cyclic: held deflected through the trim, it would add its deflection
      a second time, and let go, take it away again. As the force trim of the real cyclic holds the stick where it was: from the trim
      on the controller's cyclic is ignored (and its lag emptied) until the stick is back at its centre, then it flies from there. */
-  if(typeof PAD!=='undefined'){PAD.trimHold=true;PAD.cf={lat:0,lon:0};if(yawDirectLaw()&&(cfg.pedSet==='spring'||DEV.pedMode==='press'))PAD.trimHoldP=true;}}
+  /* (2.33.1) The trim is the cyclic's alone. Until 2.33.0 in Realistic it took the pedal too: a thumb holding the yaw on the left
+     stick while R3 trimmed the cyclic moved the pedals' datum with it, trim by trim, once to 96 % right (a pilot's log: the left
+     thumb then held against it all the time, the Fenestron swung from stop to stop and the aircraft with it). The pedals have
+     their own (pedTrim): the left stick's press, both pedal buttons or keys together. */
+  if(typeof PAD!=='undefined'){PAD.trimHold=true;PAD.cf={lat:0,lon:0};}}
 /* (2.32.0) The hand on the cyclic. A thumb stick springs from the stop to the centre and a mouse flicks across the whole travel in
    a few hundredths of a second; a hand on a cyclic cannot (the arm's mass, the control's friction). With cfg.handFeel (Controls,
    Mouse) a large quick move is carried out at a hand's pace: about 25 cm/s at the cyclic, gathered and stopped at 3 m/s². The
@@ -59,7 +63,7 @@ const PAD_PRESETS={
   /* (2.27.0) the pilot's layout: the pedals on the left stick across (a position: the stick's deflection the pedal's push from the
      datum, fully over the stop), the collective on the triggers (right up, left down; digital ones as the W / S keys, a tap fine,
      held faster), the left stick's press trims the pedals (the datum takes the pedal, the stick goes back to the centre), the
-     right stick's press trims all. The left stick up and down does nothing: a thumb pushing the pedals across does not move
+     right stick's press the cyclic (2.33.1; until 2.33.0 all). The left stick up and down does nothing: a thumb pushing the pedals across does not move
      the collective. Look around has no button by default (LB and RB glance). */
   gamepad:{lat:{d:0,a:2,inv:false},lon:{d:0,a:3,inv:true},ped:{d:0,a:0,inv:false},pedR:null,pedL:null,col:null,colU:{d:0,b:7},colD:{d:0,b:6},lookX:null,lookY:null,trig:false,
     btn:{trim:{d:0,b:11},pedTrim:{d:0,b:10},glanceL:{d:0,b:4},glanceR:{d:0,b:5},beepU:{d:0,b:12},beepD:{d:0,b:13},beepL:{d:0,b:14},beepR:{d:0,b:15},pause:{d:0,b:9},reset:{d:0,b:8},apdemo:{d:0,b:3},view:{d:0,b:1},hover:{d:0,b:2}}},
@@ -83,7 +87,10 @@ const PAD_PRESETS={
    (id) as well as its place in the browser's list (d), so a stick, a throttle and pedals plugged in another order still find their
    own controls. The profile's kind, 'gamepad' (thumb sticks) or 'stick' (long travel), sets the cyclic's curve, lag and rate. */
 PAD_PRESETS.empty={lat:null,lon:null,ped:null,col:null,trig:false,btn:{}};
-const PAD_TPL={gamepad:'Gamepad · standard layout (Xbox, PlayStation, GameSir …)','gamepad-ff':'Gamepad · Firefox with 8 axes (e.g. GameSir G7 Pro)','gamepad-raw':'Gamepad · Linux without the standard layout',
+/* (2.36.0) The recommended controller is the GameSir G7 Pro: the gamepad templates are its layout (2.27.0, 2.33.1), made on it;
+   any gamepad in the standard layout (Xbox, PlayStation) gets the same. A controller seen for the first time gets one of them
+   unless its name says it is a joystick */
+const PAD_TPL={gamepad:'GameSir G7 Pro · recommended (standard layout: Xbox, PlayStation fit too)','gamepad-ff':'GameSir G7 Pro · Firefox with 8 axes','gamepad-raw':'GameSir G7 Pro · Linux without the standard layout',
   joystick:'Joystick · stick, twist grip as pedals, throttle as collective',empty:'Empty · assign every function yourself'};
 function padTplKind(t){return t==='joystick'?'stick':'gamepad';}
 function padShort(id){return String(id||'').replace(/\s*\((?:STANDARD GAMEPAD\s*)?Vendor:.*$/i,'').replace(/^[0-9a-f]{4}-[0-9a-f]{4}-/i,'').trim()||String(id||'controller');}
@@ -91,7 +98,7 @@ function padShort(id){return String(id||'').replace(/\s*\((?:STANDARD GAMEPAD\s*
    preset: RB trim, LB held look around, the D-pad the beep trim, Start pause, Back reset, Y the autopilot
    demonstration, X the hover assist, B the next view; the joystick: the trigger trims, the thumb button looks).
    'edge' acts once per press, 'hold' while held. Learned like the axes: press the button. */
-const PAD_BTN=[['trim','Trim (release)','edge'],['pedTrim','Trim the pedals (Realistic: the datum takes the pedal; the stick is ignored until back at the centre)','edge'],['glanceL','Glance left (held)','hold'],['glanceR','Glance right (held)','hold'],['approach','Approach view on / off (key 4)','edge'],['cockpit3d','3D cockpit / flat panel (key 5)','edge'],['look','Look around (a click: on / off; held: while held; the look stick pans the head)','hold'],['beepU','Beep trim forward','hold'],['beepD','Beep trim aft','hold'],
+const PAD_BTN=[['trim','Trim the cyclic (release)','edge'],['pedTrim','Trim the pedals (Realistic: the datum takes the pedal; the stick is ignored until back at the centre)','edge'],['glanceL','Glance left (held)','hold'],['glanceR','Glance right (held)','hold'],['approach','Approach view on / off (key 4)','edge'],['cockpit3d','3D cockpit / flat panel (key 5)','edge'],['look','Look around (a click: on / off; held: while held; the look stick pans the head)','hold'],['beepU','Beep trim forward','hold'],['beepD','Beep trim aft','hold'],
   ['beepL','Beep trim left','hold'],['beepR','Beep trim right','hold'],['pause','Pause','edge'],['reset','Reset','edge'],['apdemo','Autopilot demonstration','edge'],['view','Next view','edge'],['hover','Hover assist','edge']];
 const PAD={map:JSON.parse(JSON.stringify(PAD_PRESETS.gamepad)),prof:{},active:'default',learn:null,pads:[],blocked:false,colPosSeen:null,seen:{},known:{},wiz:null,pair:{},mv:{}};
 PAD.prof.default={name:'',kind:'gamepad',tpl:'gamepad',edited:false,map:PAD.map};   // (2.21.0) until a controller claims it
@@ -110,6 +117,39 @@ function padProfOn(key){return !!key&&PAD.pads.some(p=>p&&p.connected&&p.id===ke
 function padPreset(name){if(!PAD_PRESETS[name])return;PAD.map=JSON.parse(JSON.stringify(PAD_PRESETS[name]));PAD.colPosSeen=null;
   const p=padProf();if(p){p.map=PAD.map;p.tpl=name;p.edited=false;p.kind=padTplKind(name);padBind(p);}DEV.padMap=name;padSave();}
 function padSave(){try{localStorage.setItem('ec135fd.pad',JSON.stringify({v:12,prof:PAD.prof,active:PAD.active,map:PAD.map,dead:cfg.padDead,curve:cfg.padCurve,cyc:cfg.padCyc,colSpd:cfg.padColSpd,ped:cfg.padPed,look:cfg.padLook,preset:DEV.padMap}));}catch(e){}}
+/* (2.36.0) The mappings as a file: every controller's mapping and the controller settings, the same record the browser keeps
+   (padSave), to carry to another browser or computer or to keep. An import is checked field by field (numbers, flags, short
+   names; nothing else is taken), joins the mappings kept here (one of the same controller is replaced) and is kept at once. */
+const PAD_FILE='ec135fd-controller-mapping';
+function padExportJSON(){return JSON.stringify({format:PAD_FILE,app:APP_VERSION,saved:new Date().toISOString(),v:12,prof:PAD.prof,active:PAD.active,
+  dead:cfg.padDead,curve:cfg.padCurve,cyc:cfg.padCyc,colSpd:cfg.padColSpd,ped:cfg.padPed,look:cfg.padLook},null,1);}
+function padClean(v,dep){if(typeof v==='number')return isFinite(v)?v:0;if(typeof v==='boolean')return v;if(typeof v==='string')return v.slice(0,200);
+  if(v===null||dep>5)return null;if(Array.isArray(v))return v.slice(0,8).map(e=>typeof e==='number'&&isFinite(e)?e:0);
+  if(typeof v==='object'){const o={};for(const k of Object.keys(v).slice(0,60))if(/^[A-Za-z][A-Za-z0-9_]{0,23}$/.test(k))o[k]=padClean(v[k],dep+1);return o;}return null;}
+function padImportJSON(text){let j;try{j=JSON.parse(text);}catch(e){return {ok:false,msg:'Not a mapping file: it is not JSON.'};}
+  if(!j||typeof j!=='object'||!j.prof||typeof j.prof!=='object'||Array.isArray(j.prof)||(j.format!==undefined&&j.format!==PAD_FILE))return {ok:false,msg:'Not a mapping file of this simulator.'};
+  const got=[];for(const k of Object.keys(j.prof).slice(0,32)){const pr=j.prof[k];if(!pr||typeof pr!=='object'||!pr.map||typeof pr.map!=='object')continue;
+    const map=padClean(pr.map,0);if(!map.btn||typeof map.btn!=='object')map.btn={};
+    const key=String(k).slice(0,200);PAD.prof[key]={name:typeof pr.name==='string'?pr.name.slice(0,200):'',kind:pr.kind==='stick'?'stick':'gamepad',tpl:typeof pr.tpl==='string'&&PAD_TPL[pr.tpl]?pr.tpl:'',edited:pr.edited!==false||!PAD_TPL[pr.tpl],map};got.push(key);}
+  if(!got.length)return {ok:false,msg:'The file holds no mapping.'};
+  if(typeof j.dead==='number'&&isFinite(j.dead)&&j.dead>=0&&j.dead<=0.25)cfg.padDead=j.dead;   // the settings: the dead zone in its range, the others one of their words (95_ui.js)
+  for(const [f,k,ok] of [['curve','padCurve',['linear','mild','strong']],['cyc','padCyc',['gentle','normal','sharp']],['colSpd','padColSpd',['slow','normal','fast']],['ped','padPed',['rate','direct']],['look','padLook',['both','hold']]])
+    if(ok.includes(j[f]))cfg[k]=j[f];
+  /* in use: a connected controller's mapping from the file; else, where the connected controller has only its template (the same
+     controller under another browser's name, or a fresh private window), the file's own given to it; a mapping of its own stays */
+  const on=PAD.pads.filter(p=>p&&p.connected),mine=on.find(p=>got.includes(p.id)),src=got.includes(j.active)?j.active:got[0];let tail='';
+  if(mine)padUse(mine.id);
+  else if(on.length){const g=on[0],cur=PAD.prof[g.id];if(!cur||!cur.edited){padTakeOver(src);tail=` Given to ${padShort(g.id)}, which this browser names differently.`;}
+    else{padUse(g.id);tail=' The connected controller keeps its own mapping: to fly with an imported one, choose it under “Mappings in this browser” and “Give to this controller”.';}}
+  else padUse(src);
+  return {ok:true,n:got.length,msg:`Imported: ${got.length} mapping${got.length>1?'s':''} (${got.map(k=>k&&k!=='default'?padShort(k):'not yet a controller’s').join(', ')}) and the settings, kept in this browser.`+tail};}
+/* a mapping made under another name (another browser names the same controller differently, or another computer's): copied to the
+   controller connected now, its bindings of the old controller moved to it; a stick, throttle or pedals it also names keep theirs */
+function padTakeOver(key){const pr=PAD.prof[key],g=PAD.pads.find(p=>p&&p.connected);if(!pr)return 'No such mapping.';if(!g)return 'No controller connected: connect it and press a button on it.';
+  if(key===g.id)return 'This is already its mapping.';const old=pr.name,cp=JSON.parse(JSON.stringify(pr));cp.name=g.id;
+  const set=m=>{if(m&&typeof m==='object'&&(!m.id||m.id===old||m.id===key)){m.id=g.id;if(typeof g.index==='number')m.d=g.index;}};
+  for(const k in cp.map){if(k==='btn'){for(const b in cp.map.btn)set(cp.map.btn[b]);}else set(cp.map[k]);}
+  PAD.prof[g.id]=cp;padUse(g.id);return 'Mapping given to '+padShort(g.id)+'.';}
 function padLoad(){try{const j=JSON.parse(localStorage.getItem('ec135fd.pad')||'null');
   /* (2.21.2) 'Cyclic response' saved before 2.21.1 meant less (the rate command only): it starts at normal again, the default */
   if(j&&(j.v||1)>=9&&j.prof&&typeof j.prof==='object'&&Object.keys(j.prof).length){   // (2.21.0) a mapping per controller
@@ -209,7 +249,7 @@ function padPedOut(ped,pedT,direct){const st=Math.sign(ped)*Math.pow(Math.abs(pe
 function padTrig(m){const u=padSrc(m);if(m&&u>0.1&&u<0.9)(PAD.trigAn||(PAD.trigAn={}))[m.d]=true;return u<0.04?0:(u-0.04)/0.96;}   // a small dead band: a trigger at rest is not quite 0
 /* (2.26.2) an analog trigger shows itself by passing through the middle of its travel; a digital one (the Switch Pro controller's ZL
    and ZR, a button mapped to the pedals) is only ever 0 or 1 */
-function pedTrim(){if(SAS.stkPed!==undefined)TRIM.ped=clamp(SAS.stkPed,-1,1);DEV.pedDig=0;DEV.pedHT=0;DEV.pedSide=0;DEV.pedBT=0;PAD.trimHoldP=true;
+function pedTrim(){if(SAS.stkPed!==undefined)TRIM.ped=clamp(SAS.stkPed,-1,1);DEV.pedDig=0;DEV.pedHT=0;DEV.pedSide=0;DEV.pedBT=0;DEV.pedSet=0;DEV.kbd.ped=0;PAD.trimHoldP=true;   // (2.33.1) a pedal that stays (pedSet) goes into the datum too: the only pedal trim now
   if(typeof HUD!=='undefined'){HUD.trimT=performance.now()/1000;HUD.trimPed=true;}}
 function padTrigAnalog(m1,m2){const M=PAD.map,a=PAD.trigAn||{};if(m1===undefined){m1=M.pedR;m2=M.pedL;}return !!((m1&&a[m1.d])||(m2&&a[m2.d]));}
 function padAxis(m,stick){
@@ -253,18 +293,27 @@ function padLearnTStep(dt){const L=PAD.learnT;if(!L)return;L.t+=dt;if(L.t>10){PA
   PAD.pads.forEach((p,d)=>{if(got||!p||!p.connected||!L.bt[d])return;p.buttons.forEach((b,i)=>{if(!got&&(+b.value||0)>0.5&&(L.bt[d][i]||0)<0.2)got={d,b:i};});
     if(!got)p.axes.forEach((v,a)=>{const b0=L.ax[d][a]||0;if(!got&&Math.abs(v-b0)>0.5&&Math.abs(v)>0.5)got={d,a,rest:b0<-0.5?-1:Math.round(b0*100)/100,full:v>b0?1:-1};});});
   if(got){got.id=padIdAt(got.d);PAD.map[L.f]=got;PAD.map.trig=false;PAD.learnT=null;padEdited();}}
-function padLearnBStart(f){padPoll();PAD.learn=null;PAD.learnT=null;PAD.learnB={f,base:PAD.pads.map(p=>p&&p.connected?p.buttons.map(b=>b.value>0.5):null),t:0};}
+function padLearnBStart(f){padPoll();PAD.learn=null;PAD.learnT=null;PAD.learnB={f,base:PAD.pads.map(p=>p&&p.connected?p.buttons.map(b=>b.value>0.5):null),ax:PAD.pads.map(p=>p&&p.connected?p.axes.slice():null),t:0};}
 function padLearnBStep(dt){const L=PAD.learnB;L.t+=dt;if(L.t>10){PAD.learnB=null;return;}
-  PAD.pads.forEach((p,d)=>{if(!PAD.learnB||!p||!p.connected||!L.base[d])return;p.buttons.forEach((b,i)=>{if(PAD.learnB&&b.value>0.5&&!L.base[d][i]){if(!PAD.map.btn)PAD.map.btn={};PAD.map.btn[L.f]={d,b:i,id:padIdAt(d)};PAD.learnB=null;PAD.bst=PAD.bst||{};PAD.bst[L.f]=true;padEdited();}});});}
+  PAD.pads.forEach((p,d)=>{if(!PAD.learnB||!p||!p.connected||!L.base[d])return;p.buttons.forEach((b,i)=>{if(PAD.learnB&&b.value>0.5&&!L.base[d][i]){if(!PAD.map.btn)PAD.map.btn={};PAD.map.btn[L.f]={d,b:i,id:padIdAt(d)};PAD.learnB=null;PAD.bst=PAD.bst||{};PAD.bst[L.f]=true;padEdited();}});});
+  /* (2.37.0) a D-pad some controllers report as two axes (Linux without the standard layout): an axis that jumps past 0.6 is a
+     button on its side */
+  if(PAD.learnB&&L.ax)PAD.pads.forEach((p,d)=>{if(!PAD.learnB||!p||!p.connected||!L.ax[d])return;p.axes.forEach((v,a)=>{const b0=L.ax[d][a]||0;
+    if(PAD.learnB&&Math.abs(v-b0)>0.6&&Math.abs(v)>0.6){if(!PAD.map.btn)PAD.map.btn={};PAD.map.btn[L.f]={d,a,dir:v>0?1:-1,id:padIdAt(d)};PAD.learnB=null;PAD.bst=PAD.bst||{};PAD.bst[L.f]=true;padEdited();}});});}
 /* (2.18.3) Setting up step by step: each function learned in turn (the right stick, the collective, the two triggers, trim and
    look); a step not answered within 10 s is skipped and keeps what it had */
 function padWizSteps(){return padKind()==='stick'?PAD_WIZ_STICK:PAD_WIZ;}   // (2.27.0) the pedals on the left stick, the collective on the triggers
 const PAD_WIZ=[['lat','ax','Move the RIGHT stick to the right'],['lon','ax','Push the RIGHT stick forward'],['ped','ax','Push the LEFT stick to the right (right pedal)'],
-  ['colU','tr','Squeeze the RIGHT trigger (collective up)'],['colD','tr','Squeeze the LEFT trigger (collective down)'],['trim','bt','Press the trim button (press the right stick)'],['pedTrim','bt','Press the pedal trim (press the left stick)'],['glanceL','bt','Press the button for a glance to the left (LB)'],['glanceR','bt','Press the button for a glance to the right (RB)']];
+  ['colU','tr','Squeeze the RIGHT trigger (collective up)'],['colD','tr','Squeeze the LEFT trigger (collective down)'],['trim','bt','Press the trim button (press the right stick)'],['pedTrim','bt','Press the pedal trim (press the left stick)'],['glanceL','bt','Press the button for a glance to the left (LB)'],['glanceR','bt','Press the button for a glance to the right (RB)'],
+  /* (2.37.0) and the rest of the recommended layout (the GameSir's), so a controller nobody measured ends up with all of it */
+  ['beepU','bt','Press the D-pad UP (beep trim forward)'],['beepD','bt','Press the D-pad DOWN (beep trim aft)'],['beepL','bt','Press the D-pad LEFT (beep trim left)'],['beepR','bt','Press the D-pad RIGHT (beep trim right)'],
+  ['pause','bt','Press Start / Menu (pause)'],['reset','bt','Press Back / View (repeat)'],['apdemo','bt','Press Y / triangle (autopilot demonstration)'],['view','bt','Press B / circle (next view)'],['hover','bt','Press X / square (hover assist)']];
 // (2.21.0) a long-travel stick: the pedals on an axis (rudder pedals or the twist grip), the collective on the throttle
 const PAD_WIZ_STICK=[['lat','ax','Move the stick to the right'],['lon','ax','Push the stick forward'],['col','ax','Move the collective (the throttle lever) up / forward'],['ped','ax','Push the right pedal (or twist the stick to the right)'],
   ['trim','bt','Press the trim button (the trigger, say)'],['look','bt','Press the look-around button'],['glanceL','bt','Press the button for a glance to the left'],['glanceR','bt','Press the button for a glance to the right']];
 function padWizStart(){padPoll();PAD.learn=PAD.learnT=PAD.learnB=null;PAD.wiz={i:0,steps:padWizSteps(),pending:true,qT:0,rest:PAD.pads.map(p=>p&&p.connected?p.axes.slice():null)};}
+// (2.37.0) a control the controller has not, or one to leave as it is: on to the next step (Space on the mapping screen)
+function padWizSkip(){const W=PAD.wiz;if(!W)return;W.pending=false;PAD.learn=PAD.learnT=PAD.learnB=null;}
 /* the control just learned let go for 0.3 s before the next step listens (2.18.5: only that one: Firefox reports a trigger axis as 0
    until it is first touched and at -1 after, so 'everything back where it was' never came) */
 function padQuiet(){const W=PAD.wiz,L=W.last;if(!L)return PAD.pads.every(p=>!p||!p.connected||p.buttons.every(b=>(+b.value||0)<0.2));const p=PAD.pads[L.d];if(!p||!p.connected)return true;
@@ -279,18 +328,27 @@ function padWizStep(dt){const W=PAD.wiz;if(!W)return;
 function padSeen(g){const P=PAD.prof,cur=P[PAD.active];if(!g.id){padAutoLayout(g);return;}   // nameless: the mapping in use
   if(P[g.id]){if(PAD.active!==g.id&&!(PAD.active!=='default'&&padProfOn(PAD.active))){padUse(g.id);dlNote(`Controller: ${padShort(g.id)} · its own mapping`);}else if(PAD.active===g.id)padAutoLayout(g);return;}
   if(padAside(g.id)){dlNote(`Controller connected: ${padShort(g.id)} · its controls can be assigned in the controller mapping`);return;}   // pedals, a throttle: beside a stick, never its own
+  if(PAD.active==='default'&&cur&&!cur.edited&&padUnknown(g)){delete P.default;padNew(g);return;}   // (2.37.0) the first controller seen, unknown: set up, not the gamepad template
   if(PAD.active==='default'&&cur){delete P.default;P[g.id]=cur;cur.name=g.id;PAD.active=g.id;if(!cur.edited)padBind(cur);padSave();padAutoLayout(g);return;}
   if(cur&&padProfOn(PAD.active)){dlNote(`Controller connected: ${padShort(g.id)} · its controls can be assigned in the controller mapping`);return;}
   padNew(g);}
 // a mapping of its own for a controller, from the template its layout and name suggest
-function padNew(g){const tpl=padGuess(g);PAD.prof[g.id]={name:g.id,kind:padTplKind(tpl),tpl,edited:false,map:JSON.parse(JSON.stringify(PAD_PRESETS[tpl]))};padUse(g.id);padBind(PAD.prof[g.id]);padSave();padAutoLayout(g);}
+/* (2.37.0) A controller no template knows (no standard layout, not the GameSir, not a joystick by its name) gets nothing assigned,
+   rather than the gamepad template's numbers, which on it would be other controls (a reset on some button); the mapping screen
+   opens and the setup asks for the recommended layout one control after the other (95_ui.js pcAutoSetup) */
+function padUnknown(g){return !!g&&g.mapping!=='standard'&&!padGameSir(g)&&padGuess(g)==='gamepad';}
+function padNew(g){const unk=padUnknown(g),tpl=unk?'empty':padGuess(g);PAD.prof[g.id]={name:g.id,kind:padTplKind(tpl),tpl,edited:false,map:JSON.parse(JSON.stringify(PAD_PRESETS[tpl]))};padUse(g.id);padBind(PAD.prof[g.id]);padSave();
+  if(!unk){padAutoLayout(g);return;}
+  dlNote(`New controller: ${padShort(g.id)} · set it up in the recommended layout (the mapping screen asks for each control)`);if(typeof pcAutoSetup==='function')pcAutoSetup(g.id);}
 /* a controller that goes beside a stick: pedals or a throttle by its name, or one whose controls another controller's mapping
    uses */
 function padUses(pr,id){const M=pr&&pr.map;if(!M)return false;for(const k in M){if(k==='btn'){for(const b in M.btn)if(M.btn[b]&&M.btn[b].id===id)return true;}else if(M[k]&&M[k].id===id)return true;}return false;}
 function padAside(id){return /pedal|rudder|throttle|crosswind|quadrant|\btpr\b|tfrp|twcs/i.test(String(id))||Object.keys(PAD.prof).some(k=>k!==id&&padUses(PAD.prof[k],id));}
 // the template a controller's layout and name suggest
+function padGameSir(g){return /gamesir|vendor: ?3537|^3537-/i.test(String(g&&g.id||''));}   // (2.36.0) by its name or its maker's number (Chrome: Vendor: 3537, Firefox: 3537-…)
 function padGuess(g){const n=String(g.id||'').toLowerCase();
   if(g.mapping==='standard')return g.axes.length>=6?'gamepad-ff':'gamepad';
+  if(padGameSir(g))return g.axes.length>=6?'gamepad-raw':'gamepad';   // (2.37.0) the GameSir without the standard layout: Linux's form, recognised by name (its triggers read 0 until first touched)
   if(/joystick|flight|stick|hotas|throttle|t\.?16000|t\.?flight|x5[256]|extreme 3d|warthog|saitek|vkb|virpil|winwing|thrustmaster|ch products|sidewinder|cyborg/.test(n))return 'joystick';
   if(g.axes.length>=6&&g.axes[2]<-0.5&&g.axes[5]<-0.5)return 'gamepad-raw';
   return 'gamepad';}
@@ -298,7 +356,7 @@ function padGuess(g){const n=String(g.id||'').toLowerCase();
    sidebar's line what it does or that it wants setting up */
 function padAutoLayout(g){if(!g||(DEV.padMap!=='gamepad'&&DEV.padMap!=='gamepad-raw'&&DEV.padMap!=='gamepad-ff')){if(g)dlNote(`Controller: ${padShort(g.id)} · `+(DEV.padMap==='custom'?'its own mapping':DEV.padMap==='joystick'?'joystick template: check it in Menu › Controls › Controller mapping':'nothing assigned yet: Menu › Controls › Controller mapping'));return;}
   let pre=null;if(g.mapping==='standard')pre=g.axes.length>=6?'gamepad-ff':'gamepad';else if(g.axes.length>=6&&g.axes[2]<-0.5&&g.axes[5]<-0.5)pre='gamepad-raw';   // (2.18.5) a 'standard' with more than 4 axes: Firefox passing the driver's on
-  if(pre){if(DEV.padMap!==pre){DEV.padMap=pre;padPreset(pre);}dlNote('Gamepad: right stick cyclic · left stick across the pedals · triggers the collective (right up, left down) · R3 trim · L3 trims the pedals · LB / RB glance');}
+  if(pre){if(DEV.padMap!==pre){DEV.padMap=pre;padPreset(pre);}dlNote((padGameSir(g)?'GameSir recognised, the recommended layout':'Gamepad, the GameSir layout')+': right stick cyclic · left stick across the pedals · triggers the collective in steps (right up, left down; pressed home: coarse) · R3 trims the cyclic · L3 trims the pedals · LB / RB glance');}
   else dlNote('Controller without the standard layout: Menu › Controls › Controller mapping › “Set up step by step”');}
 /* (2.13.3) The stick wants the mouse's own movement: with the system's pointer acceleration a quick move out and a
    slow one back do not meet, and the stick creeps. Chrome passes the raw movement where it can (unadjustedMovement:
@@ -356,7 +414,7 @@ function inputInit(stage){
        notches within a quarter second), so a large lever movement does not take fifty notches. */
     const px=e.deltaY*(e.deltaMode===1?33:e.deltaMode===2?400:1),n=clamp(px/100,-3,3),now=performance.now(),W=DEV.wh||(DEV.wh={t:now,r:0});
     W.r=W.r*Math.exp(-Math.max(0,now-W.t)/250)+Math.abs(n);W.t=now;
-    DEV.kbd.col=clamp(DEV.kbd.col-n*0.004*clamp(1+(W.r-2)/2,1,4),0,1);DEV.wheel=true;e.preventDefault();},{passive:false});
+    DEV.kbd.col=clamp(DEV.kbd.col-n*COL_STEP*clamp(1+(W.r-2)/2,1,4),0,1);DEV.colPend=0;DEV.wheel=true;e.preventDefault();},{passive:false});   // (2.47.0) a notch is one step of the lever, 0.5 % (was 0.4 %)
   window.addEventListener('gamepadconnected',e=>{DEV.pad=e.gamepad.index;PAD.connectedT=performance.now();padPoll();});   // (2.18.3) padPoll sees it new and says what it does
   padLoad();
 }
@@ -396,6 +454,9 @@ function keyAction(code){
     KeyN:()=>tutorNext(),Enter:()=>tutorNext(),KeyB:()=>tutorBack(),KeyQ:()=>{if(DEV.keys.ShiftLeft||DEV.keys.ShiftRight)tutorStop();}};   // (2.13) Shift+Q: Q alone is the glance left
   if(map[code])map[code]();
 }
+/* (2.47.0) the collective's steps (see inputStep): a step and a coarse step of the lever (0..1), the hold's delay (s), the fine and
+   the coarse rate held (1/s), the speed a step is made at, an analog trigger 'pressed home' */
+const COL_STEP=0.005,COL_STEP_COARSE=0.02,COL_DELAY=0.30,COL_FINE=0.025,COL_COARSE=0.10,COL_STEP_V=0.10,COL_HOME=0.80;
 /* Reads all devices and fills IN.raw; the models turn keys into limbs. */
 function inputStep(dt){
   if(REPLAY.on)return;
@@ -403,7 +464,7 @@ function inputStep(dt){
   const [phi,th,psi]=S.eul;
   // ---- gamepad(s), through the learned or preset mapping
   padPoll();padLearnStep(dt);
-  let gLon=0,gLat=0,gPed=0,gPedT=0,gBoth=0,gColRate=0,gColPos=null,padActive=false,padColKey=0;
+  let gLon=0,gLat=0,gPed=0,gPedT=0,gBoth=0,gColRate=0,gColPos=null,padActive=false,padColKey=0,padColCoarse=false;
   if(PAD.pads.some(p=>p&&p.connected)&&!PAD.learn){
     const M=PAD.map,G=padSample();gLat=G.lat;gLon=G.lon;gPed=G.ped;gPedT=G.pedT;gBoth=Math.min(G.tL,G.tR);
     /* (2.19.0) looking around with the controller as with the right mouse button: the cyclic stick pans the head (its deflection the
@@ -427,10 +488,12 @@ function inputStep(dt){
     if(cv!==null){if(M.col&&M.col.mode==='position'){const pos=clamp((cv+1)/2,0,1);if(PAD.colPosSeen===null)PAD.colPosSeen=pos;if(Math.abs(pos-PAD.colPosSeen)>0.02)PAD.colPosSeen=-1;if(PAD.colPosSeen===-1)gColPos=pos;}   // a slider takes over once it has been moved
       else{const k=cfg.padColSpd==='slow'?0.2:cfg.padColSpd==='fast'?0.6:0.36;gColRate=Math.sign(cv)*cv*cv*k;}}   // (2.18.3) a thumb stick has a few millimetres: squared and a third of the keys' rate, full stick 10 %/s, half 2.5 %/s (about 300 fpm a second)
     if(M.trig){const p=padDev(M.lat)||PAD.pads[0];const bt=p&&p.buttons;if(bt){const up=bt[7]?bt[7].value:0,dn=bt[6]?bt[6].value:0;if(up>0.05)gColRate+=up;if(dn>0.05)gColRate-=dn;}}
-    /* (2.27.0) the collective on two triggers or buttons (colU up, colD down): analog ones a rate by the squeeze (as the thumb stick:
-       squared, full 10 %/s at 'normal'), digital ones as the W / S keys (a tap 0.25 %, held 0.6 s finely, then faster, metered) */
-    if(G.colT){if(padTrigAnalog(M.colU,M.colD)){const k=cfg.padColSpd==='slow'?0.2:cfg.padColSpd==='fast'?0.6:0.36;gColRate+=Math.sign(G.colT)*G.colT*G.colT*k;}
-      else if(Math.abs(G.colT)>0.3)padColKey=Math.sign(G.colT);}
+    /* (2.27.0) the collective on two triggers or buttons (colU up, colD down). (2.47.0) They are the W / S keys' steps (see the
+       collective below): a digital one as a key; an analog one from 15 % of its travel (off below 8 %), and pressed home (past 80 %,
+       back under 70 %) its hold runs at the coarse rate. Until 2.46 an analog trigger was a rate by the square of the squeeze. */
+    if(G.colT){const a=Math.abs(G.colT);if(padTrigAnalog(M.colU,M.colD)){PAD.colTOn=a>(PAD.colTOn?0.08:0.15);PAD.colTHome=a>(PAD.colTHome?0.70:COL_HOME);if(PAD.colTOn){padColKey=Math.sign(G.colT);padColCoarse=PAD.colTHome;}}
+      else if(a>0.3)padColKey=Math.sign(G.colT);}
+    else{PAD.colTOn=false;PAD.colTHome=false;}
     padActive=Math.abs(gLon)+Math.abs(gLat)+Math.abs(gPed)+Math.abs(gPedT)+Math.abs(gColRate)+Math.abs(padColKey)>0.02||gColPos!==null;
     if(padActive)DEV.lastPad=S.t;
   }
@@ -445,35 +508,42 @@ function inputStep(dt){
     if(H_.lat&&(k.ArrowLeft||k.ArrowRight||Math.abs(gLat)>0.15||ov.lat>0.016))afcsPilotTakes('lat');}
   DEV.wheel=false;
   // ---- collective
-  let colKey=clamp((k.KeyW?1:0)-(k.KeyS?1:0)+padColKey,-1,1);const keyed=colKey!==0&&!(Math.abs(gColRate)>0);
+  /* (2.47.0) THE LEVER IN STEPS. A real collective is a position: the hand sets it, it stays, and the aircraft follows it with its
+     lag. Keys and triggers can only say 'more' or 'less', and until 2.46 how much depended on how long: 9 % of the rate for 0.6 s,
+     then a ramp to the full rate by 2 s (0.5 s of W 1.3 %, 1 s 3.2 %, 1.5 s 10 %, 2 s 18 %; S 1.4 times that). Half a second more
+     on the key trebled the lever's travel, and at the release the vertical speed showed an eighth of what the lever had been given:
+     nothing for a long time, then it shot off (asked 2.46.1). Now the lever moves in steps that can be counted:
+     - a press is one step of 0.5 % (about 70 fpm in the end, in the hover), whatever its length up to 0.3 s;
+     - held longer it runs on at 2.5 %/s, five steps a second, without getting faster; let go, it finishes the step it is in, so
+       every press and every hold moves it a whole number of steps;
+     - the same up and down (lowering was 1.4 times faster);
+     - coarse, for the large movements (lifting off, a go-around, a quick stop): Shift with W / S, or an analog trigger pressed home:
+       steps of 2 %, held 10 %/s. On the ground, with weight on the skids, a hold runs coarse by itself (flat pitch to light on
+       the skids and back), and fine again once the skids carry less than 15 % of the weight.
+     Unchanged: raising slows and stops at the first limit (metered), engines out or the rotor drooping the lever is thrown down,
+     a thumb stick on the collective is a rate by its deflection, a joystick's lever is the lever's position. */
+  const shiftK=!!(k.ShiftLeft||k.ShiftRight),kc=(k.KeyW?1:0)-(k.KeyS?1:0);
+  let colKey=clamp(kc+padColKey,-1,1);const coarseAsk=kc!==0?shiftK:padColCoarse,keyed=colKey!==0&&!(Math.abs(gColRate)>0),sgPrev=DEV.colSign||0;
   if(Math.abs(gColRate)>0)colKey=gColRate;
   DEV.colHold=keyed&&Math.sign(colKey)===DEV.colSign?(DEV.colHold||0)+dt:0;DEV.colSign=keyed?Math.sign(colKey):0;   // (2.12.7) how long W or S has been held
-  if(gColPos!==null&&padActive){DEV.kbd.col=gColPos;}
-  else if(colKey!==0){
-    /* raising: full lever in ~3.5 s. Lowering: finely metered in normal
-       flight, but with the engines out or the rotor drooping the hand throws
-       the lever down, as trained: that is the escape from every rotor emergency. */
-    let rate=colKey<0?((cfg.kbdCol==='metered'&&(S.eng.mode==='off'||S.NR<96))?1.4:0.4):0.28;
-    if(cfg.kbdCol==='metered'){
-      /* The metered lever: the pilot watches the FLI and the rotor. Raising
-         slows down near the limit and stops when the rotor droops; lowering
-         is never metered (that is the escape from every rotor emergency). */
-      if(colKey>0){
-        const fli=Math.max(S.eng.fli,S.eng.fliDem||0), lim=S.eng.mode==='oei'?12:11;   // the demand leads the gauge: metering on the gauge alone overshot into the limit and drooped NR to 96 %   // the top of the scale: take-off, or the OEI 30-s rating
-        rate*=clamp((lim-0.15-fli)/1.5,0,1);   // stops just short of the limit: the governor needs some margin to hold NR
-        if(S.NR<H.nr.minPowerOn+0.5&&S.eng.mode!=='off')rate=0;
-      }
+  {const L=S.gear&&S.gear.loads,w=S.onGround&&L?clamp((L[0]+L[1]+L[2]+L[3])/(S.m*9.81),0,1.5):S.onGround?1:0;DEV.wos=DEV.wos===undefined?w:DEV.wos+(w-DEV.wos)*(1-Math.exp(-dt/0.2));}   // the share of the weight on the skids, over 0.2 s
+  if(gColPos!==null&&padActive){DEV.kbd.col=gColPos;DEV.colPend=0;DEV.colRun=0;}
+  else{
+    const metered=cfg.kbdCol==='metered',throwDown=colKey<0&&metered&&(S.eng.mode==='off'||S.NR<96);
+    /* The metered lever: the pilot watches the FLI and the rotor. Raising slows down near the limit and stops when the rotor
+       droops; lowering is never metered (that is the escape from every rotor emergency). */
+    let m=1;if(metered&&colKey>0){const fli=Math.max(S.eng.fli,S.eng.fliDem||0),lim=S.eng.mode==='oei'?12:11;   // the demand leads the gauge: metering on the gauge alone overshot into the limit and drooped NR to 96 %; the top of the scale: take-off, or the OEI 30-s rating
+      m=clamp((lim-0.15-fli)/1.5,0,1);if(S.NR<H.nr.minPowerOn+0.5&&S.eng.mode!=='off')m=0;}   // stops just short of the limit: the governor needs some margin to hold NR
+    if(throwDown){DEV.kbd.col=clamp(DEV.kbd.col+colKey*1.4*dt,0,1);DEV.colPend=0;DEV.colRun=0;}   // with the engines out or the rotor drooping the hand throws the lever down, as trained
+    else if(Math.abs(gColRate)>0){DEV.kbd.col=clamp(DEV.kbd.col+gColRate*0.28*m*dt,0,1);DEV.colPend=0;DEV.colRun=0;}   // a thumb stick: full deflection 10 %/s at 'normal', (2.47.0) the same down as up
+    else{
+      if(keyed){const sg=Math.sign(colKey),coarse=coarseAsk||DEV.wos>0.15,f=padColKey&&!kc?(cfg.padColSpd==='slow'?0.6:cfg.padColSpd==='fast'?1.6:1):1;
+        if(DEV.colHold===0){DEV.colRun=0;DEV.colPend=m>0.02?sg*(kc!==0&&shiftK?COL_STEP_COARSE:COL_STEP):0;DEV.colPendV=COL_STEP_V;}   // the press: one step (the coarse one with Shift only: a trigger pressed home at once is still one fine step)
+        else if(DEV.colHold>=COL_DELAY&&!DEV.colPend){const v=(coarse?COL_COARSE:COL_FINE)*f*m,d=v*dt;DEV.kbd.col=clamp(DEV.kbd.col+sg*d,0,1);DEV.colRun+=d;DEV.colPendV=Math.max(v,COL_FINE);}}   // held: it runs on, evenly
+      else if(DEV.colRun>0){const r=DEV.colRun/COL_STEP,rest=(Math.ceil(r-1e-6)-r)*COL_STEP;DEV.colPend=sgPrev*rest;DEV.colRun=0;}   // let go: the step it is in is finished
+      if(DEV.colPend){const lim=DEV.colPend>0?m:1,d=Math.sign(DEV.colPend)*Math.min(Math.abs(DEV.colPend),(DEV.colPendV||COL_STEP_V)*dt),c0=DEV.kbd.col;
+        if(lim<=0.02)DEV.colPend=0;else{DEV.kbd.col=clamp(c0+d,0,1);DEV.colPend=Math.abs(DEV.colPend-d)<1e-9||DEV.kbd.col===c0?0:DEV.colPend-d;}}
     }
-    /* (2.12.7) A tap is fine, a hold is fast. Until 2.12.6 a tap moved the lever 3-4 % (~400-500 fpm).
-       (2.13.2) The fine part is longer and even: for 0.6 s the lever moves at 9 % of the rate, 2.5 %/s up
-       (about 320 fpm a second of holding in the hover, a 0.1 s tap 0.25 %, ~30 fpm), then the rate rises to
-       the full one by 2 s. 2.12.7 rose from 0.25 s to 1 s: 0.5 s of W gave 2 %, 0.75 s 6 %, 1 s 12 %
-       (270, 730, 1400 fpm), too steep to meter a height correction by the length of a press. Now 0.5 s 1.3 %,
-       1 s 3.2 %, 1.5 s 10 % (160, 400, 1200 fpm); the full lever takes about 5 s (4 before). The emergency throw
-       (engines out, rotor drooping) is not slowed. */
-    const throwDown=colKey<0&&cfg.kbdCol==='metered'&&(S.eng.mode==='off'||S.NR<96);
-    if(keyed&&!throwDown)rate*=0.09+0.91*sm(0.6,2.0,DEV.colHold);
-    DEV.kbd.col=clamp(DEV.kbd.col+colKey*rate*dt,0,1);
   }
   raw.col=DEV.kbd.col;
   engSeqStep();   // (2.16) Shift+E's sequence, one step when the engines are ready
@@ -495,15 +565,15 @@ function inputStep(dt){
      at the full rate, the whole travel in half a second, and every correction overshot to the other side; the yaw then answered
      the integral of the button, and could not be flown. What a button can give is a foot pushing while it is pressed: the pedal
      goes over from the datum as long as the button is held, a tap a tenth of the travel, a second 0.6, then to the stop, and
-     comes back to the datum when it is let go. The datum is the trim's: the trim button takes the pedal where it is, and the
-     held button is ignored until it is let go (as the cyclic). 'auto' (the default) chooses by what the device is: buttons, keys
+     comes back to the datum when it is let go. The datum is the pedals' trim's (both together, 2.26.3; until 2.33.0 the trim button
+     took it too), and the held button is ignored until it is let go (as the cyclic). 'auto' (the default) chooses by what the device is: buttons, keys
      and digital triggers press, analog triggers and a thumb stick's axis set a pedal that stays. */
   raw.pAbs=false;
   const trigOn=padActive&&Math.abs(gPedT)>0,axOn=padActive&&Math.abs(gPed)>0,pedStick=padActive&&padKind()==='stick';
   if(pedDirect&&!pedStick&&(trigOn||axOn||pedKey||pedBothKeys||gBoth>0.3)){
     const dig=trigOn||gBoth>0.3?!padTrigAnalog():axOn?false:true,axis=!(trigOn||gBoth>0.3)&&axOn;
     /* (2.27.0) a thumb stick's axis in 'auto' is a position: the stick springs back, its deflection the push from the datum, fully
-       over to the stop; the stick's press (pedTrim) or the trim keeps the pedal where it is */
+       over to the stop; the stick's press (pedTrim) keeps the pedal where it is (2.33.1: that alone) */
     const m=cfg.pedSet==='stay'?'stay':cfg.pedSet==='spring'?(dig?'press':'spring'):(dig?'press':axis?'spring':'stay');
     if(m!==DEV.pedMode){if(m==='press')DEV.pedDig=DEV.pedMode==='stay'?(DEV.pedSet||0):0;if(m==='stay')DEV.pedSet=DEV.pedMode==='press'?(DEV.pedDig||0):(DEV.pedSet||0);DEV.pedMode=m;}
     DEV.pedDigital=dig;}

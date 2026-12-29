@@ -17,7 +17,8 @@ For a next iteration (a larger model change)
   wake took a part of it in 2.32.0). The phase delay is matched since 2.16.0 (an equivalent delay
   of 25 ms in the pitch channel: 95 ms against 92). The rest needs a source: DLR's identified
   derivatives (Seher-Weiss, JAHS 2019) as numbers.
-- Retreating blade stall: the limit matches (VAL since 2.3, peak C_T/sigma 0.175 against 0.176);
+- Retreating blade stall: the limit holds within 10 % (VAL since 2.3; since 2.32 the pull-up reaches
+  C_T/sigma 0.213 against 0.199 at its advance ratio, 7 % above);
   the roll-off in the stall is about 1.7 times the expected bank. The retreating tip sits at 16° in
   the 1 g trim at 140 kt: radial inflow variation and tip relief are not modelled.
 
@@ -64,8 +65,7 @@ Trainer
 - Slope-landing critical angle displayed.
 
 Scene
-- Cockpit (3D since 2.29.0): the instrument panel is one plane; bezels and knobs in 3D, switches
-  that work by clicking them; a canopy reflection at low sun.
+- Cockpit (3D since 2.29.0): switches that work by clicking them; a canopy reflection at low sun.
 - Downwash: snow and sand surfaces; rotor-tip vortices in humid air.
 - Runway numbers; night (the lights come on at dusk since 2.33.0, the day ends at 19:30; a HAPI
   at the field pad since 2.15).

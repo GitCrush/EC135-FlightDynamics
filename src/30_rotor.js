@@ -232,7 +232,11 @@ function rotorStep(rt,st,dt,vb,om,omd,wb,rho,aSound,hAGL,th0,thLon,thLat,Qdrive)
   const lam=lamc+l0;
   let lam0s=l0;
   const xa=lamc/vh0;                                        // axial ratio: negative = descending
-  let w=0;if(!(xa<0&&xa>-2.6)){st.ctSlow=CT;st.lamN=0;}
+  let w=0,dev=0,ind=0;if(!(xa<0&&xa>-2.6)){st.ctSlow=CT;st.lamN=0;}
+  /* (2.41.0) Near the ground the ring cannot form: the wake meets the ground before it can roll up and recirculate. An
+     engineering assumption: the ring's own terms (not the mean-inflow curve, not the ground effect) fade in from the hub
+     one rotor radius over the ground (the skids at about 5 ft) to three radii (the skids at about 40 ft). */
+  const gR=hAGL>0?sm(R,3*R,hAGL):1;
   if(xa<0&&xa>-2.6){
     const x=Math.max(xa,-2);
     const poly=1.15-1.125*x-1.372*x*x-1.718*x*x*x-0.655*x*x*x*x;
@@ -253,14 +257,23 @@ function rotorStep(rt,st,dt,vb,om,omd,wb,rho,aSound,hAGL,th0,thLon,thLat,Qdrive)
        into the recirculating wake as extra inflow (filtered thrust as the
        reference, 4 s), so pulling alone does not stop the sink. */
     st.ctSlow=st.ctSlow===undefined?CT:st.ctSlow+(CT+rt.sigma*rt.a/4*(st.lamN||0)-st.ctSlow)*Math.min(1,dt/4);
-    const core=w*sm(-0.45,-0.8,x)*sm(-1.7,-1.35,x);
+    /* (2.41.0) The ring's own effects start where the ring does, not with the curve's blend weight w (which rises from the
+       hover on and is full at 0.5 vh): until 2.40 the feedback and the power settling below acted from about 0.25 vh, so a
+       vertical descent of 600 fpm (EC135, vh 11.3 m/s = 2200 fpm) ran away by itself and pulling did not stop it. Measured
+       and modelled boundaries: Johnson's model (NASA TP-2005-213477, table 4) leaves momentum theory at 0.2 vh and loses the
+       heave damping (the inflow curve's zero slope, point N) at 0.45 vh; flight tests found the roughness and the ring's
+       upper boundary at about a third of vh (Taghizad's Dauphin about 4 m/s; Reeder and Gustafson, NACA, roughness at
+       300 fpm and control lost at 500 fpm on a light helicopter of much lower disc loading). Now: roughness from 0.3 vh,
+       the developed ring (dev) from 0.4 to full at 0.6 vh, the core as before from 0.45 vh. */
+    dev=w*sm(-0.4,-0.6,x)*sm(-1.7,-1.35,x)*gR;
+    const core=w*sm(-0.45,-0.8,x)*sm(-1.7,-1.35,x)*gR;
     lam0s+=core*0.40*vh0*(-x-0.6);
     /* The feedback acts on the mean thrust: the share of the thrust that the
        roughness below takes away (dCT/dlambda = sigma a/4) is added back,
        otherwise the term cancelled four fifths of the fluctuation it is
        made of (until 1.8: 3-4 % of thrust against 10-40 % measured). */
     const ctN=rt.sigma*rt.a/4*(st.lamN||0);
-    lam0s+=(0.5*w+3.5*core)*(CT+ctN-st.ctSlow)/(2*vh0);   // in the core a collective change keeps about a quarter of its normal effect, either way (one-sided, it rectified the thrust fluctuations into a steady extra inflow)
+    lam0s+=(0.5*dev+3.5*core)*(CT+ctN-st.ctSlow)/(2*vh0);   // in the core a collective change keeps about a quarter of its normal effect, either way (one-sided, it rectified the thrust fluctuations into a steady extra inflow)
     /* Roughness: the ring sheds and rebuilds at a low frequency, omega ~
        0.6 vh/R (Brinson and Ellenrieder; ~1.4 rad/s here), so new levels
        come every 0.8-3 s and are smoothed over 0.4 s: irregular periods of
@@ -272,7 +285,12 @@ function rotorStep(rt,st,dt,vb,om,omd,wb,rho,aSound,hAGL,th0,thLon,thLat,Qdrive)
     /* the fluctuations peak in the ring (measured roughness is largest
        around 0.5..1.2 vh of descent) and fall off towards the turbulent-wake
        and windmill states, where the flow through the disc is steady again */
-    st.lamN=w*sm(-0.2,-0.5,x)*(1-0.7*sm(-1.2,-1.8,x))*rt.vrsN*vh0*st.noise;
+    st.lamN=w*sm(-0.3,-0.6,x)*(1-0.7*sm(-1.2,-1.8,x))*gR*rt.vrsN*vh0*st.noise;   // (2.41.0) from 0.3 vh (was 0.2), not near the ground
+    /* (2.41.0) the ring as the lamp and the displays show it: 0 below 0.2 vh, 'VRS %' from about 0.31 vh, the lamp (0.35)
+       at about 0.34 vh, some 750 fpm here, where flight tests found the ring's upper boundary (Taghizad, ONERA, Dauphin:
+       about 4 m/s below 20 km/h, a third of its vh); the developed ring (0.65, about 0.4 vh) is what the incident and the
+       coach's 'fly out' call. Until 2.40 they showed w, which lit the lamp at 500 fpm and 'VRS %' from 350 */
+    ind=w*sm(-0.2,-0.5,x)*gR;
     lam0s+=st.lamN;
   }
   /* Power settling: inside the vortex ring, collective added beyond the
@@ -286,9 +304,9 @@ function rotorStep(rt,st,dt,vb,om,omd,wb,rho,aSound,hAGL,th0,thLon,thLat,Qdrive)
   /* The reference is the collective of the last few seconds, not the
      value at entry (until 1.8): a held collective settles to the same
      flow whatever path led there, a fresh pull still goes into the ring. */
-  if(w<0.55||st.thVrs===undefined)st.thVrs=th0;else st.thVrs+=(th0-st.thVrs)*Math.min(1,dt/6);
-  lam0s+=sm(0.55,0.9,w)*0.65*Math.max(0,th0-st.thVrs);
-  st.vrs=w;
+  if(dev<0.55||st.thVrs===undefined)st.thVrs=th0;else st.thVrs+=(th0-st.thVrs)*Math.min(1,dt/6);   // (2.41.0) the developed ring (dev), not the blend weight
+  lam0s+=sm(0.55,0.9,dev)*0.65*Math.max(0,th0-st.thVrs);
+  st.vrs=ind;st.vrsW=w;
   let kG=1;
   if(hAGL>0){const z=Math.max(hAGL,0.35*R);kG=1-(R/(4*z))*(R/(4*z))/(1+Math.pow(mu/Math.max(st.lam0,0.01),2));}
   st.ge=kG;lam0s*=kG;

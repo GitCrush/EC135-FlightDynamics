@@ -364,15 +364,15 @@ body.viewmode #stage{cursor:grab}
           <canvas id="pcCv" width="760" height="300"></canvas>
           <div class="out" id="pcOut"></div>
           <h4>Mappings in this browser</h4><div class="opts" id="pcProf"></div>
-          <p class="note">Every controller keeps its own mapping, under the name the browser gives it; the first time a controller is seen it gets one from the template that fits it. A stick, a throttle and pedals can share one mapping: assign their controls in it.</p>
+          <p class="note">Every controller keeps its own mapping, under the name the browser gives it; the first time a controller is seen it gets one from the template that fits it. A stick, a throttle and pedals can share one mapping: assign their controls in it. Every change is kept in this browser at once. <b>Export…</b> saves all mappings and the settings as a file, <b>Import…</b> loads such a file into this browser (for another browser or computer); <b>Give to this controller</b> copies the chosen mapping to the controller connected now, where it has another name.</p>
           <h4>Settings</h4><div class="opts" id="pcOpt"></div>
           <h4>Every input of the controllers</h4><div class="raw" id="pcRaw"></div>
-          <p class="note">Assign: press its button, then move or press the control on the controller within 10 s (Esc stops). A control on two functions shows red. The gamepad template: the pedals on the left stick across, the collective on the triggers (right up, left down), the left stick's press trims the pedals. Pedal triggers (right minus left) can be assigned instead; with an axis as well, they add up. Nothing here flies the aircraft while this is open.</p>
+          <p class="note">Assign: press its button, then move or press the control on the controller within 10 s (Esc stops). A control on two functions shows red. The recommended controller is the GameSir G7 Pro: the gamepad templates are its layout, and any gamepad in the standard layout gets the same. A controller no template knows gets nothing assigned and this screen asks for the same layout, one control after the other (<i>Set up step by step</i>: Space skips a control it has not). The gamepad template: the pedals on the left stick across, the collective on the triggers (right up, left down), the left stick's press trims the pedals. Pedal triggers (right minus left) can be assigned instead; with an axis as well, they add up. Nothing here flies the aircraft while this is open.</p>
           <p class="note">A control that lights nothing here does not reach the browser: extra buttons such as the GameSir G7 Pro's L4 / R4 / L5 / R5 send nothing until they are given a button on the controller (hold M + the extra button until the Xbox light flashes, then press the button it should be). A trigger whose bar only jumps between empty and full is in hair-trigger mode or on its short trigger stop.</p>
         </div>
       </div>
       </div>
-      <div class="foot"><select id="pcPreset" aria-label="Template"></select><button id="pcLoad" title="This controller’s mapping starts again from the template">Load template</button><button id="pcWiz">Set up step by step</button><span class="msg" id="pcMsg"></span></div>
+      <div class="foot"><select id="pcPreset" aria-label="Template"></select><button id="pcLoad" title="This controller’s mapping starts again from the template">Load template</button><button id="pcWiz">Set up step by step</button><button id="pcSkip" style="display:none" title="A control this controller has not, or one to leave as it is">Skip <kbd>Space</kbd></button><span class="msg" id="pcMsg"></span></div>
     </div>
   </div>
   <div id="menuTab" title="Esc">Menu</div>
@@ -432,6 +432,7 @@ body.viewmode #stage{cursor:grab}
   <div class="card">
     <div class="eyebrow"><span>Coach</span><span><kbd>K</kbd></span></div>
     <div class="btns seg"><button id="coachOff">Off</button><button id="coachArrows" title="What to do: the correction as arrows (Beginner)">Arrows</button><button id="coachCues" title="What the helicopter does: velocity vector, acceleration cue, position box, radar altitude; switch on when you want them">Cues</button></div>
+    <div class="btns" style="margin-top:6px"><button id="coachLearn" title="The cue trainer: the tutor's lessons 20 to 24, the symbols alone on a dark screen">Learn the cues…</button></div>
   </div>
   <div class="card">
     <div class="eyebrow"><span>Autopilot</span><span><kbd>U</kbd><kbd>I</kbd><kbd>O</kbd><kbd>J</kbd></span></div>

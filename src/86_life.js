@@ -75,7 +75,7 @@ function lifeFlush(gl){const B=LIFE.bat;let nv=0,ni=0;for(const q of B.q)for(con
 function lifeCar(c,t){const r=c.r,L=r.L;let s=(c.s0+c.v*t)%(2*L),back=false;if(s>L){s=2*L-s;back=true;}
   let i=1;while(i<r.S.length-1&&r.S[i]<s)i++;const a=r.pts[i-1],b=r.pts[i],f=(s-r.S[i-1])/Math.max(1e-6,r.S[i]-r.S[i-1]);
   let dn=b[0]-a[0],de=b[1]-a[1];const l=Math.hypot(dn,de)||1;dn/=l;de/=l;if(back){dn=-dn;de=-de;}
-  const n=a[0]+(b[0]-a[0])*f-de*1.8,e=a[1]+(b[1]-a[1])*f+dn*1.8;let h=groundH(n,e);if(Math.abs(n-280)<6&&Math.abs(e-380)<75)h=Math.max(h,0.55);   // on the bridge's deck
+  const n=a[0]+(b[0]-a[0])*f-de*1.8,e=a[1]+(b[1]-a[1])*f+dn*1.8;let h=drawnH(n,e);if(Math.abs(n-280)<6&&Math.abs(e-380)<75)h=Math.max(h,0.55);   // on the bridge's deck
   return {n,e,h,psi:Math.atan2(de,dn)};}
 /* the parked cars (2.11: beside houses, in the farms' yards, at the hospital's car park; 85_render.js lists them) */
 function lifeParked(){if(LIFE.parkedM)return LIFE.parkedM;const rng=makeRng(79),P=[];for(const [n,e,psi,g] of (R3.parked||[]))P.push({n,e,psi,g,m:Math.floor(rng()*LIFE.carM.length)});return LIFE.parkedM=P;}
@@ -98,7 +98,7 @@ function lifeDraw(dt,rmax){const gl=R3.gl;if(!gl)return;lifeInit(gl);const t=R3.
    if(Math.hypot(n-cp[0],e-cp[1])<3000&&sphereVisible(P,[n,e,-4],9))lifePut(LIFE.boat2M,mmul(rotZ(psi),rotX(-0.09+0.04*Math.sin(t*1.1+1))),[n,e,-(L.h+0.4)+0.05*Math.sin(t*1.7+2)],-L.h,2);
    {const a=t*0.0045+0.8,n=-900+1500*Math.cos(a),e=1900*Math.sin(a),z=-(groundH(n,e)+330+60*Math.sin(t*0.011));if(sphereVisible(P,[n,e,z-12],16))lifePut(LIFE.balloonM,rotZ(t*0.02),[n,e,z],-groundH(n,e),2);}}   // the balloon: round the field 1.5 to 1.9 km out, 270 to 390 m up
   if(LIFE.tractor){const f=LIFE.tractor,m=8,W=(f.rowsE?f.sn:f.se)-2*m,Lr=(f.rowsE?f.se:f.sn)-2*m,rows=Math.max(1,Math.floor(W/3)),per=Lr/2.2,tt=t%(rows*per*2),pass=Math.floor(tt/per)%(rows*2),row=pass<rows?pass:2*rows-1-pass,u=(tt%per)/per,fwd=pass%2===0,al=m+(fwd?u:1-u)*Lr,ac=m+row*3+1.5;   // up and down the rows at 8 km/h
-    const n=f.rowsE?f.n0+ac:f.n0+al,e=f.rowsE?f.e0+al:f.e0+ac,psi=(f.rowsE?Math.PI/2:0)+(fwd?0:Math.PI),g=groundH(n,e),k=grp(Math.hypot(n-cp[0],e-cp[1]),sphereVisible(P,[n,e,-g-1.5],6),2500,RS);
+    const n=f.rowsE?f.n0+ac:f.n0+al,e=f.rowsE?f.e0+al:f.e0+ac,psi=(f.rowsE?Math.PI/2:0)+(fwd?0:Math.PI),g=drawnH(n,e),k=grp(Math.hypot(n-cp[0],e-cp[1]),sphereVisible(P,[n,e,-g-1.5],6),2500,RS);
     if(k>=0)lifePut(LIFE.tractorM,rotZ(psi),[n,e,-g],-g,k);if(LIFE.dust){LIFE.dust.p[0]=n-3.2*Math.cos(psi);LIFE.dust.p[1]=e-3.2*Math.sin(psi);LIFE.dust.p[2]=-g-0.5;}}
   lifeFlush(gl);{const B=LIFE.bat;if(B.i3>B.i1)drawMesh(R3.pr.lit,B,M4I,1,[{o:B.i1*2,n:B.i3-B.i1}]);}
   if(rmax)return;
